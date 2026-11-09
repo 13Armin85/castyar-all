@@ -1,0 +1,12 @@
+.git
+**/.git
+**/.env
+**/.env.*
+**/node_modules
+.cache
+artifacts
+backend
+identity-service
+scripts
+.github
+README.md

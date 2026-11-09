@@ -1,0 +1,18 @@
+.auth-screen { position: fixed; inset: 0; z-index: 20000; display: grid; place-items: center; background: var(--bg, #f5f5f6); padding: 24px; overflow: auto; }
+.auth-screen[hidden] { display: none; }
+.auth-card { width: min(100%, 440px); padding: 32px; display: grid; gap: 18px; }
+.auth-card h1 { font-size: 26px; margin: 0; }
+.auth-card p { color: var(--muted, #777); }
+.auth-card form { display: grid; gap: 16px; }
+.auth-card label { display: grid; gap: 7px; }
+.auth-card .btn { justify-content: center; }
+.auth-error { color: #b42318; min-height: 24px; }
+.auth-switch { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; text-decoration: underline; }
+.auth-loading { text-align: center; padding: 32px; }
+
+.profile-save-bar { position: sticky; bottom: 16px; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; margin-top: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--bg-2); box-shadow: 0 8px 28px #0002; }
+.profile-save-bar p { margin: 0; font-size: 13px; color: var(--text-2); }
+.profile-save-bar .btn { flex-shrink: 0; }
+@media(max-width:600px) { .profile-save-bar { bottom: 8px; padding: 12px; gap: 8px; flex-wrap: wrap; } .profile-save-bar .btn { margin-inline-start: auto; } }
+
+.profile-form-actions[hidden], #otherSave[hidden] { display: none !important; }

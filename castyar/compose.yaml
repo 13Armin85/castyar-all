@@ -1,0 +1,5 @@
+# Run the entire project from here. Credentials remain in backend/.env.
+name: castyar
+include:
+  - path: ./backend/compose.yaml
+    env_file: ./backend/.env

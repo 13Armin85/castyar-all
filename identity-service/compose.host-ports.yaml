@@ -1,0 +1,12 @@
+# Optional native gRPC/HTTP diagnostics; gRPC is not a browser endpoint.
+services:
+  identity-api:
+    ports:
+      - target: 50051
+        published: "${IDENTITY_GRPC_HOST_PORT:-15051}"
+        host_ip: 127.0.0.1
+        protocol: tcp
+      - target: 8081
+        published: "${IDENTITY_HEALTH_HOST_PORT:-18081}"
+        host_ip: 127.0.0.1
+        app_protocol: http
