@@ -1,0 +1,299 @@
+# Local development environment.
+#
+#   docker compose up -d --build --wait  # start the complete backend
+#   docker compose run --rm cli doctor   # run a CLI command inside the network
+#   docker compose down                  # stop (data volumes are kept)
+#
+# All credentials come from .env (see .env.example). Host ports are bound to
+# 127.0.0.1 only. See docs/DOCKER.md.
+
+name: castyar
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+
+x-app: &app
+  <<: *hardening
+  build:
+    context: .
+    args:
+      VERSION: ${VERSION:-dev}
+      GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+  image: castyar-backend:${VERSION:-dev}
+  env_file:
+    - path: .env
+      required: true
+  environment:
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    REDIS_ADDR: redis:6379
+    S3_ENDPOINT: minio:9000
+    HTTP_ADDR: 0.0.0.0:8080
+    IDENTITY_ADDR: ${IDENTITY_DOCKER_ADDR:-identity-api:50051}
+    MIGRATIONS_DIR: /app/migrations
+  read_only: true
+  cap_drop: [ALL]
+  networks: [backend]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  frontend:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: docker/frontend/Dockerfile
+    image: castyar-frontend:${VERSION:-dev}
+    restart: unless-stopped
+    ports:
+      - name: frontend
+        target: 8080
+        published: "${FRONTEND_HOST_PORT:-13000}"
+        host_ip: 127.0.0.1
+        app_protocol: http
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "5", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+      start_period: 10s
+
+  postgres:
+    <<: *hardening
+    image: postgres:18.6-alpine3.24
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env}
+      POSTGRES_USER: ${DB_USER:?set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    # Use pgadmin:5050 for browser access. Direct host connections are opt-in
+    # through compose.host-ports.yaml; Docker services still use postgres:5432.
+    expose: ["5432"]
+    volumes:
+      # PostgreSQL 18+ images keep data under /var/lib/postgresql/<major>/.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    stop_grace_period: 30s
+    networks: [backend]
+
+  pgadmin:
+    <<: *hardening
+    image: dpage/pgadmin4:9.17
+    restart: unless-stopped
+    entrypoint: ["/venv/bin/python3", "/bootstrap.py"]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@castyar.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?set PGADMIN_DEFAULT_PASSWORD in .env}
+      PGADMIN_DISABLE_POSTFIX: "true"
+      PGADMIN_LISTEN_ADDRESS: 0.0.0.0
+      PGADMIN_LISTEN_PORT: "5050"
+      PGADMIN_SERVER_JSON_FILE: /var/lib/pgadmin/servers.json
+      DB_NAME: ${DB_NAME:?set DB_NAME in .env}
+      DB_USER: ${DB_USER:?set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    ports:
+      - name: postgres-admin
+        target: 5050
+        published: "${PGADMIN_HOST_PORT:-5050}"
+        host_ip: 127.0.0.1
+        app_protocol: http
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+      - type: bind
+        source: ./docker/pgadmin/bootstrap.py
+        target: /bootstrap.py
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/venv/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5050/misc/ping', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    cap_drop: [ALL]
+    networks: [backend]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    <<: *hardening
+    image: redis:8.8.4-alpine3.23
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      # Lets redis-cli in the health check authenticate without -a.
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    # RedisInsight provides browser access; the Redis protocol stays internal.
+    expose: ["6379"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    networks: [backend]
+
+  redisinsight:
+    <<: *hardening
+    image: redis/redisinsight:3.8.0
+    restart: unless-stopped
+    environment:
+      RI_APP_HOST: 0.0.0.0
+      RI_APP_PORT: "5540"
+      RI_REDIS_HOST: redis
+      RI_REDIS_PORT: "6379"
+      RI_REDIS_ALIAS: Castyar Redis
+      RI_REDIS_USERNAME: default
+      RI_REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      RI_REDIS_DB: ${REDIS_DB:-0}
+      RI_ENCRYPTION_KEY: ${REDISINSIGHT_ENCRYPTION_KEY:?set REDISINSIGHT_ENCRYPTION_KEY in .env}
+    ports:
+      - name: redis-admin
+        target: 5540
+        published: "${REDISINSIGHT_HOST_PORT:-5540}"
+        host_ip: 127.0.0.1
+        app_protocol: http
+    volumes:
+      - redisinsight-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5540/api/health/', {signal: AbortSignal.timeout(3000)}).then(r => {if (!r.ok) process.exit(1)}).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    cap_drop: [ALL]
+    networks: [backend]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  minio:
+    <<: *hardening
+    # Community-maintained build of the MinIO server (the upstream
+    # minio/minio images are no longer published). See docs/DOCKER.md.
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+    ports:
+      - name: minio-console
+        target: 9001
+        published: "${MINIO_CONSOLE_HOST_PORT:-19001}"
+        host_ip: 127.0.0.1
+        app_protocol: http
+    expose: ["9000"]
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    networks: [backend]
+
+  # Runs once before the API starts; safe to repeat on subsequent starts.
+  init:
+    <<: *app
+    command: ["app", "init"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command: ["app", "serve"]
+    restart: unless-stopped
+    networks: [backend, identity-rpc]
+    ports:
+      - name: backend-api
+        target: 8080
+        published: "${API_HOST_PORT:-18080}"
+        host_ip: 127.0.0.1
+        app_protocol: http
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "5", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+      start_period: 10s
+    # More than SHUTDOWN_TIMEOUT (10s by default), allowing HTTP to drain
+    # before infrastructure clients are closed.
+    stop_grace_period: 30s
+
+  # On-demand operations: docker compose run --rm cli app migrate status
+  cli:
+    <<: *app
+    profiles: ["cli"]
+    command: ["app", "help"]
+    restart: "no"
+    networks: [backend, identity-rpc]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+networks:
+  backend:
+    name: castyar-backend
+  identity-rpc:
+    external: true
+    name: ${IDENTITY_RPC_NETWORK:-castyar-identity-rpc}
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
+  pgadmin-data:
+  redisinsight-data:

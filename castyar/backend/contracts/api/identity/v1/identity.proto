@@ -1,0 +1,79 @@
+syntax = "proto3";
+package identity.v1;
+option go_package = "castyar/identity-service/api/identity/v1;identityv1";
+
+// A standalone, application-independent identity contract. Every RPC requires
+// x-service-id and authorization: Bearer <service-token> metadata over TLS in production.
+service IdentityService {
+  rpc Register(RegisterRequest) returns (Session);
+  rpc Authenticate(AuthenticateRequest) returns (Session);
+  rpc ValidateSession(ValidateSessionRequest) returns (User);
+  rpc RevokeSession(RevokeSessionRequest) returns (Empty);
+  rpc GetUser(GetUserRequest) returns (User);
+  rpc BatchGetUsers(BatchGetUsersRequest) returns (BatchGetUsersResponse);
+}
+
+message Empty {}
+message User {
+  string id = 1; // Stable UUID shared by every consuming application.
+  string email = 2;
+  string first_name = 3;
+  string last_name = 4;
+  int64 created_at_unix = 5;
+  Avatar avatar = 6;
+}
+message RegisterRequest {
+  string email = 1;
+  string password = 2;
+  string first_name = 3;
+  string last_name = 4;
+  string client_ip = 5;
+}
+message AuthenticateRequest {
+  string email = 1;
+  string password = 2;
+  string client_ip = 3;
+}
+message Session { User user = 1; string token = 2; int64 expires_at_unix = 3; }
+message ValidateSessionRequest { string token = 1; }
+message RevokeSessionRequest { string token = 1; }
+message GetUserRequest { string id = 1; }
+message BatchGetUsersRequest { repeated string ids = 1; }
+message BatchGetUsersResponse { repeated User users = 1; }
+
+// Avatars belong to the global user, not to a consuming application.
+// Writes require a live session issued to the calling service.
+service AvatarService {
+  rpc SetAvatar(SetAvatarRequest) returns (Avatar);
+  rpc GetAvatar(GetAvatarRequest) returns (AvatarContent);
+  rpc DeleteAvatar(DeleteAvatarRequest) returns (Empty);
+  // One-off data migration; disabled unless the client is explicitly allowed.
+  rpc ImportAvatar(ImportAvatarRequest) returns (Avatar);
+}
+message Avatar {
+  string id = 1;
+  string user_id = 2;
+  string name = 3;
+  string content_type = 4;
+  int64 size = 5;
+  string sha256 = 6;
+  int64 updated_at_unix = 7;
+  bool is_current = 8;
+}
+message SetAvatarRequest {
+  string session_token = 1;
+  bytes data = 2;
+  string name = 3;
+  // Empty means the user has no avatar. Prevents concurrent overwrites.
+  string expected_avatar_id = 4;
+}
+message GetAvatarRequest { string user_id = 1; string avatar_id = 2; }
+message AvatarContent { Avatar avatar = 1; bytes data = 2; }
+message DeleteAvatarRequest { string session_token = 1; string avatar_id = 2; }
+message ImportAvatarRequest {
+  string user_id = 1;
+  string source_reference = 2;
+  bytes data = 3;
+  string name = 4;
+  bool is_current = 5;
+}

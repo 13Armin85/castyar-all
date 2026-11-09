@@ -1,0 +1,493 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
+
+	"castyar/backend/internal/identity"
+	pb "castyar/backend/internal/identitypb"
+	"castyar/backend/internal/platform/storage"
+)
+
+type Application struct {
+	db       *pgxpool.Pool
+	cache    *redis.Client
+	storage  *storage.Client
+	secure   bool
+	logger   *slog.Logger
+	identity *identity.Client
+}
+
+func NewApplication(db *pgxpool.Pool, cache *redis.Client, objects *storage.Client, secure bool, logger *slog.Logger, users *identity.Client) *Application {
+	return &Application{db: db, cache: cache, storage: objects, secure: secure, logger: logger, identity: users}
+}
+
+func (a *Application) Routes() http.Handler {
+	r := chi.NewRouter()
+	r.Use(browserRequests)
+	r.Post("/auth/register", a.register)
+	r.Post("/auth/login", a.login)
+	r.Group(func(r chi.Router) {
+		r.Use(a.authenticate)
+		r.Post("/auth/logout", a.logout)
+		r.Get("/me", a.me)
+		r.Put("/me", a.updateMe)
+		r.Put("/me/account", a.updateAccount)
+		r.Put("/me/profile", a.updatePublicProfile)
+		r.Get("/me/preferences", a.preferences)
+		r.Put("/me/preferences", a.updatePreferences)
+		r.Post("/me/identity", func(w http.ResponseWriter, r *http.Request) {
+			apiError(w, 501, "سرویس استعلام هویت هنوز متصل نیست؛ هویت شما تأیید نشده است")
+		})
+		r.Get("/specialties", a.listSpecialties)
+		r.Post("/specialties", a.saveSpecialty)
+		r.Put("/specialties/{id}", a.saveSpecialty)
+		r.Post("/avatar", a.uploadAvatar)
+		r.Get("/avatar/{id}", a.getAvatar)
+		r.Delete("/avatar/{id}", a.deleteAvatar)
+		r.Post("/media", a.uploadMedia)
+		r.Get("/media/{id}", a.getMedia)
+		r.Delete("/media/{id}", a.deleteMedia)
+		r.Get("/notifications", a.notifications)
+		r.Post("/notifications/read", a.readNotifications)
+	})
+	return r
+}
+
+// A custom header and same-origin check protect cookie-authenticated writes.
+// CORS is deliberately absent: the frontend reverse proxy shares the origin.
+func browserRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+			origin := r.Header.Get("Origin")
+			if origin != "" {
+				u, err := url.Parse(origin)
+				if err != nil || u.Host != r.Host {
+					apiError(w, 403, "مبدأ درخواست مجاز نیست")
+					return
+				}
+			}
+			if r.Header.Get("X-Requested-With") != "Castyar" {
+				apiError(w, 403, "هدر درخواست نامعتبر است")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 256*1024)
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		apiError(w, 400, "ساختار درخواست نامعتبر است")
+		return false
+	}
+	if err := d.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		apiError(w, 400, "درخواست باید یک شیء JSON باشد")
+		return false
+	}
+	return true
+}
+
+func apiError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+func (a *Application) failure(w http.ResponseWriter, err error) {
+	a.logger.Error("application request failed", "error", err)
+	apiError(w, 503, "سرویس در دسترس نیست؛ دوباره تلاش کنید")
+}
+
+type userKey struct{}
+type identityKey struct{}
+
+func userID(r *http.Request) int64 { return r.Context().Value(userKey{}).(int64) }
+
+func (a *Application) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie("castyar_session")
+		if err != nil || len(cookie.Value) != 64 {
+			apiError(w, 401, "ابتدا وارد حساب شوید")
+			return
+		}
+		user, err := a.identity.API.ValidateSession(r.Context(), &pb.ValidateSessionRequest{Token: cookie.Value})
+		if err != nil {
+			a.identityError(w, err)
+			return
+		}
+		id, err := a.ensureProfile(r.Context(), user)
+		if err != nil {
+			a.failure(w, err)
+			return
+		}
+		ctx := context.WithValue(r.Context(), userKey{}, id)
+		ctx = context.WithValue(ctx, identityKey{}, user)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func (a *Application) me(w http.ResponseWriter, r *http.Request) {
+	tx, err := a.db.BeginTx(r.Context(), pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	defer func() { _ = tx.Rollback(r.Context()) }()
+	var plan string
+	var version int64
+	if err := tx.QueryRow(r.Context(), "SELECT plan,version FROM profiles WHERE id=$1", userID(r)).Scan(&plan, &version); err != nil {
+		a.failure(w, err)
+		return
+	}
+	account, err := readAccount(r.Context(), tx, userID(r))
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	profile, err := readProfile(r.Context(), tx, userID(r), false)
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		a.failure(w, err)
+		return
+	}
+	user := r.Context().Value(identityKey{}).(*pb.User)
+	var preferences Preferences
+	if err := a.db.QueryRow(r.Context(), "SELECT theme FROM profile_preferences WHERE profile_id=$1", userID(r)).Scan(&preferences.Theme); err != nil {
+		a.failure(w, err)
+		return
+	}
+	profile.Avatar = avatarURL(user.Avatar)
+	writeJSON(w, 200, map[string]any{"account": account, "profile": profile, "plan": plan, "version": version, "loginEmail": user.Email, "userId": user.Id, "nidOk": false, "preferences": preferences})
+}
+
+func (a *Application) updateMe(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Account Account `json:"account"`
+		Profile Profile `json:"profile"`
+		Version int64   `json:"version"`
+	}
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	a.saveMe(w, r, &request.Account, &request.Profile, &request.Profile.NID, request.Version)
+}
+
+func (a *Application) saveMe(w http.ResponseWriter, r *http.Request, account *Account, profile *Profile, nid *string, expectedVersion int64) {
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	defer func() { _ = tx.Rollback(r.Context()) }()
+	var plan string
+	if err := tx.QueryRow(r.Context(), "SELECT plan FROM profiles WHERE id=$1 FOR UPDATE", userID(r)).Scan(&plan); err != nil {
+		a.failure(w, err)
+		return
+	}
+	if account != nil {
+		if err := validateAccount(*account); err != nil {
+			apiError(w, 422, err.Error())
+			return
+		}
+	}
+	if profile != nil {
+		if nid == nil {
+			if err := tx.QueryRow(r.Context(), "SELECT national_id FROM profile_details WHERE profile_id=$1", userID(r)).Scan(&profile.NID); err != nil {
+				a.failure(w, err)
+				return
+			}
+		}
+		if err := validateProfile(*profile, plan); err != nil {
+			apiError(w, 422, err.Error())
+			return
+		}
+		if err := a.checkProfileMedia(r.Context(), tx, userID(r), *profile); err != nil {
+			apiError(w, 422, err.Error())
+			return
+		}
+	}
+	var version int64
+	err = tx.QueryRow(r.Context(), "UPDATE profiles SET version=version+1,updated_at=now() WHERE id=$1 AND version=$2 RETURNING version", userID(r), expectedVersion).Scan(&version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		apiError(w, 409, "اطلاعات در پنجره دیگری تغییر کرده؛ صفحه را تازه\u200cسازی کنید")
+		return
+	}
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	if account != nil {
+		if err := writeAccount(r.Context(), tx, userID(r), *account); err != nil {
+			a.failure(w, err)
+			return
+		}
+	}
+	if profile != nil {
+		if err := writeProfile(r.Context(), tx, userID(r), *profile, false); err != nil {
+			a.failure(w, err)
+			return
+		}
+	}
+	if nid != nil {
+		if _, err := tx.Exec(r.Context(), "UPDATE profile_details SET national_id=$2 WHERE profile_id=$1", userID(r), *nid); err != nil {
+			a.failure(w, err)
+			return
+		}
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		a.failure(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]int64{"version": version})
+}
+
+func (a *Application) listSpecialties(w http.ResponseWriter, r *http.Request) {
+	tx, err := a.db.BeginTx(r.Context(), pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	defer func() { _ = tx.Rollback(r.Context()) }()
+	rows, err := tx.Query(r.Context(), "SELECT id,status,group_key,step,experience,resume,resume_saved,travel_available FROM specialties WHERE profile_id=$1 ORDER BY id", userID(r))
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	defer rows.Close()
+	items := []Specialty{}
+	for rows.Next() {
+		var s Specialty
+		var travel *bool
+		if err := rows.Scan(&s.ID, &s.Status, &s.Group, &s.Step, &s.Experience, &s.Resume, &s.ResumeSaved, &travel); err != nil {
+			a.failure(w, err)
+			return
+		}
+		if travel != nil {
+			if *travel {
+				s.Travel = "yes"
+			} else {
+				s.Travel = "no"
+			}
+		}
+		items = append(items, s)
+	}
+	if err := rows.Err(); err != nil {
+		a.failure(w, err)
+		return
+	}
+	rows.Close()
+	for i := range items {
+		if err := readSpecialtyChildren(r.Context(), tx, &items[i]); err != nil {
+			a.failure(w, err)
+			return
+		}
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		a.failure(w, err)
+		return
+	}
+	for i := range items {
+		items[i].Actor.Avatar = avatarURL(r.Context().Value(identityKey{}).(*pb.User).Avatar)
+	}
+	writeJSON(w, 200, items)
+}
+
+func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
+	var s Specialty
+	if !decodeJSON(w, r, &s) {
+		return
+	}
+	submit := r.URL.Query().Get("submit") == "true"
+	var id int64
+	if raw := chi.URLParam(r, "id"); raw != "" {
+		var err error
+		id, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || id < 1 {
+			apiError(w, 400, "شناسه نامعتبر است")
+			return
+		}
+	}
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	defer func() { _ = tx.Rollback(r.Context()) }()
+	var plan string
+	if err := tx.QueryRow(r.Context(), "SELECT plan FROM profiles WHERE id=$1 FOR UPDATE", userID(r)).Scan(&plan); err != nil {
+		a.failure(w, err)
+		return
+	}
+	var oldStatus string
+	if id != 0 {
+		err = tx.QueryRow(r.Context(), "SELECT status FROM specialties WHERE id=$1 AND profile_id=$2", id, userID(r)).Scan(&oldStatus)
+		if errors.Is(err, pgx.ErrNoRows) {
+			apiError(w, 404, "تخصص یافت نشد")
+			return
+		}
+		if err != nil {
+			a.failure(w, err)
+			return
+		}
+		if !submit && oldStatus == "submitted" {
+			apiError(w, 409, "برای ویرایش تخصص ثبت\u200cشده، همه مراحل را تکمیل و ارسال کنید")
+			return
+		}
+	}
+	if err := validateSpecialty(s, submit, plan); err != nil {
+		apiError(w, 422, err.Error())
+		return
+	}
+	if err := a.checkProfileMedia(r.Context(), tx, userID(r), s.Actor); err != nil {
+		apiError(w, 422, err.Error())
+		return
+	}
+	for kind, items := range map[string][]Media{"images": s.Images, "videos": s.Videos} {
+		for _, m := range items {
+			if err := a.checkMedia(r.Context(), tx, userID(r), m, kind); err != nil {
+				apiError(w, 422, err.Error())
+				return
+			}
+		}
+	}
+	status := "draft"
+	if submit {
+		status = "submitted"
+	}
+	s.ID = id
+	s.Status = status
+	s.Saved = true
+	var travel *bool
+	if s.Travel != "" {
+		value := s.Travel == "yes"
+		travel = &value
+	}
+	if id == 0 {
+		var count int
+		if err := tx.QueryRow(r.Context(), "SELECT count(*) FROM specialties WHERE profile_id=$1", userID(r)).Scan(&count); err != nil {
+			a.failure(w, err)
+			return
+		}
+		limit := 20
+		if plan == "free" {
+			limit = 1
+		}
+		if count >= limit {
+			apiError(w, 403, "سقف تخصص\u200cهای پلن شما پر شده است")
+			return
+		}
+		err = tx.QueryRow(r.Context(), "INSERT INTO specialties(profile_id,status,group_key,step,experience,resume,resume_saved,travel_available) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id", userID(r), status, s.Group, s.Step, s.Experience, s.Resume, s.ResumeSaved, travel).Scan(&s.ID)
+	} else {
+		_, err = tx.Exec(r.Context(), "UPDATE specialties SET status=$1,group_key=$2,step=$3,experience=$4,resume=$5,resume_saved=$6,travel_available=$7,updated_at=now() WHERE id=$8 AND profile_id=$9", status, s.Group, s.Step, s.Experience, s.Resume, s.ResumeSaved, travel, id, userID(r))
+	}
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	if err := writeSpecialtyChildren(r.Context(), tx, userID(r), s); err != nil {
+		a.failure(w, err)
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		a.failure(w, err)
+		return
+	}
+	s.Actor.Avatar = avatarURL(r.Context().Value(identityKey{}).(*pb.User).Avatar)
+	writeJSON(w, 200, s)
+}
+
+func (a *Application) notifications(w http.ResponseWriter, r *http.Request) {
+	rows, err := a.db.Query(r.Context(), "SELECT id,title,unread,created_at FROM notifications WHERE profile_id=$1 ORDER BY created_at DESC LIMIT 100", userID(r))
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	defer rows.Close()
+	items := []map[string]any{}
+	for rows.Next() {
+		var id int64
+		var title string
+		var unread bool
+		var created time.Time
+		if err := rows.Scan(&id, &title, &unread, &created); err != nil {
+			a.failure(w, err)
+			return
+		}
+		items = append(items, map[string]any{"id": id, "t": title, "u": unread, "s": created.Format(time.RFC3339), "i": "bell", "tone": "accent"})
+	}
+	if err := rows.Err(); err != nil {
+		a.failure(w, err)
+		return
+	}
+	writeJSON(w, 200, items)
+}
+
+func (a *Application) readNotifications(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		ID int64 `json:"id"`
+	}
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	_, err := a.db.Exec(r.Context(), "UPDATE notifications SET unread=false WHERE profile_id=$1 AND ($2::bigint=0 OR id=$2)", userID(r), request.ID)
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+type rowQuerier interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+func (a *Application) checkMedia(ctx context.Context, query rowQuerier, user int64, m Media, kind string) error {
+	if !m.Done || m.ID < 1 || m.URL != fmt.Sprintf("/api/v1/media/%d", m.ID) {
+		return errors.New("فایل باید ابتدا بارگذاری شود")
+	}
+	var exists bool
+	if err := query.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM media WHERE id=$1 AND profile_id=$2 AND kind=$3)", m.ID, user, kind).Scan(&exists); err != nil {
+		a.logger.Error("check media ownership", "error", err)
+		return errors.New("بررسی فایل ممکن نیست؛ دوباره تلاش کنید")
+	}
+	if !exists {
+		return errors.New("فایل معتبر یا متعلق به حساب شما نیست")
+	}
+	return nil
+}
+
+func (a *Application) checkProfileMedia(ctx context.Context, query rowQuerier, user int64, p Profile) error {
+	for kind, items := range map[string][]Media{"gallery": p.Gallery, "awards": p.Awards} {
+		seen := map[int64]bool{}
+		for _, m := range items {
+			if seen[m.ID] {
+				return errors.New("فایل تکراری است")
+			}
+			seen[m.ID] = true
+			if err := a.checkMedia(ctx, query, user, m, kind); err != nil {
+				return err
+			}
+		}
+	}
+	if p.Avatar != "" && p.Avatar != avatarURL(ctx.Value(identityKey{}).(*pb.User).Avatar) {
+		return errors.New("آواتار را از مسیر مستقل آن تغییر دهید")
+	}
+	return nil
+}

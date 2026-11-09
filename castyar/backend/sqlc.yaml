@@ -1,0 +1,15 @@
+# sqlc configuration, prepared for when the first schema and queries exist.
+# `make sqlc` refuses to run while queries/ contains no .sql files.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations   # goose files; sqlc ignores the -- +goose Down sections
+    queries: queries
+    gen:
+      go:
+        package: sqlcgen
+        out: internal/platform/database/sqlcgen
+        sql_package: pgx/v5
+        emit_interface: false
+        emit_empty_slices: true
+        emit_pointers_for_null_types: true

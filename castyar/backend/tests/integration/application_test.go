@@ -1,0 +1,288 @@
+//go:build integration
+
+package integration
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"image"
+	"image/png"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"castyar/backend/internal/bootstrap"
+	"castyar/backend/internal/httpapi"
+	"castyar/backend/internal/platform/database"
+	"castyar/backend/internal/platform/logging"
+	"castyar/backend/internal/platform/storage"
+)
+
+// Uses isolated real PostgreSQL, Redis and MinIO, never the developer's data.
+func TestApplicationFlow(t *testing.T) {
+	ctx := context.Background()
+	identity := startIdentity(t, ctx)
+	cfg := loadConfig(t, merge(baseEnv(), startPostgres(t, ctx), startRedis(t, ctx), startMinio(t, ctx)))
+	if _, err := storage.New(cfg.Storage).EnsureBucket(ctx); err != nil {
+		t.Fatal(err)
+	}
+	infra, err := bootstrap.Connect(ctx, cfg, logging.Discard(), bootstrap.Requirements{Database: true, Cache: true, Storage: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := infra.Close(ctx); err != nil {
+			t.Error(err)
+		}
+	})
+	migrator, err := database.NewMigrator(infra.DB, filepath.Join("..", "..", "migrations"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := migrator.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrator.Close(); err != nil {
+		t.Fatal(err)
+	}
+	app := httpapi.NewApplication(infra.DB, infra.Redis, infra.Storage, false, logging.Discard(), identity.client)
+	server := httptest.NewServer(httpapi.NewHandler("test", "test", nil, time.Second, logging.Discard(), app))
+	defer server.Close()
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Jar: jar, Timeout: 20 * time.Second}
+	call := func(method, path string, body any, want int) []byte {
+		t.Helper()
+		var input io.Reader
+		if body != nil {
+			data, err := json.Marshal(body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			input = bytes.NewReader(data)
+		}
+		req, err := http.NewRequestWithContext(ctx, method, server.URL+"/api/v1"+path, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Requested-With", "Castyar")
+		req.Header.Set("Content-Type", "application/json")
+		response, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		data, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.StatusCode != want {
+			t.Fatalf("%s %s = %d, want %d: %s", method, path, response.StatusCode, want, data)
+		}
+		return data
+	}
+	upload := func(kind, expected string, want int) httpapi.Media {
+		t.Helper()
+		var picture, body bytes.Buffer
+		if err := png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 3, 3))); err != nil {
+			t.Fatal(err)
+		}
+		writer := multipart.NewWriter(&body)
+		part, err := writer.CreateFormFile("file", "portrait.png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write(picture.Bytes()); err != nil {
+			t.Fatal(err)
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		path := "/api/v1/media?kind=" + kind
+		switch kind {
+		case "avatar":
+			path = "/api/v1/avatar?expected=" + expected
+		case "legacy-avatar":
+			path = "/api/v1/media?kind=avatar"
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+path, &body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", writer.FormDataContentType())
+		req.Header.Set("X-Requested-With", "Castyar")
+		response, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		data, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.StatusCode != want {
+			t.Fatalf("upload = %d: %s", response.StatusCode, data)
+		}
+		if want != http.StatusCreated {
+			return httpapi.Media{}
+		}
+		var media httpapi.Media
+		if err := json.Unmarshal(data, &media); err != nil {
+			t.Fatal(err)
+		}
+		return media
+	}
+	call("GET", "/me", nil, 401)
+	credentials := map[string]string{"email": "artist@example.test", "password": "safe-integration-password", "first": "Artist", "last": "Test"}
+	call("POST", "/auth/register", credentials, 201)
+	var me struct {
+		Account     httpapi.Account     `json:"account"`
+		Profile     httpapi.Profile     `json:"profile"`
+		Version     int64               `json:"version"`
+		Preferences httpapi.Preferences `json:"preferences"`
+	}
+	if err := json.Unmarshal(call("GET", "/me", nil, 200), &me); err != nil {
+		t.Fatal(err)
+	}
+	if me.Preferences.Theme != "light" {
+		t.Fatal("new user theme is not light")
+	}
+	call("PUT", "/me/preferences", map[string]string{"theme": "dark"}, 200)
+	call("PUT", "/me/preferences", map[string]string{"theme": "system"}, 422)
+	initialVersion := me.Version
+	if err := json.Unmarshal(call("GET", "/me", nil, 200), &me); err != nil {
+		t.Fatal(err)
+	}
+	if me.Preferences.Theme != "dark" || me.Version != initialVersion {
+		t.Fatal("theme did not persist independently")
+	}
+	me.Profile.Biography = "A durable biography"
+	call("PUT", "/me", map[string]any{"account": me.Account, "profile": me.Profile, "version": me.Version}, 200)
+	call("PUT", "/me", map[string]any{"account": me.Account, "profile": me.Profile, "version": me.Version}, 409)
+	if err := json.Unmarshal(call("GET", "/me", nil, 200), &me); err != nil {
+		t.Fatal(err)
+	}
+	if me.Profile.Biography != "A durable biography" {
+		t.Fatal("profile did not persist")
+	}
+	var biography string
+	if err := infra.DB.QueryRow(ctx, "SELECT biography FROM profile_details LIMIT 1").Scan(&biography); err != nil || biography != "A durable biography" {
+		t.Fatalf("normalized biography: %q, %v", biography, err)
+	}
+	var jsonColumns, credentialColumns int
+	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb')").Scan(&jsonColumns); err != nil {
+		t.Fatal(err)
+	}
+	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND column_name IN ('password_hash','token_hash')").Scan(&credentialColumns); err != nil {
+		t.Fatal(err)
+	}
+	if jsonColumns != 0 || credentialColumns != 0 {
+		t.Fatal("application database contains document state or authentication credentials")
+	}
+	me.Account.First = "Account only"
+	call("PUT", "/me/account", map[string]any{"account": me.Account, "nid": "0012345678", "version": me.Version}, 200)
+	if err := json.Unmarshal(call("GET", "/me", nil, 200), &me); err != nil {
+		t.Fatal(err)
+	}
+	if me.Profile.Biography != "A durable biography" || me.Account.First != "Account only" {
+		t.Fatal("account save changed public profile")
+	}
+	me.Profile.Biography = "Explicit public save"
+	me.Profile.NID = "9999999999"
+	profileVersion := me.Version
+	call("PUT", "/me/profile", map[string]any{"profile": me.Profile, "version": profileVersion}, 200)
+	call("PUT", "/me/profile", map[string]any{"profile": me.Profile, "version": profileVersion}, 409)
+	if err := json.Unmarshal(call("GET", "/me", nil, 200), &me); err != nil {
+		t.Fatal(err)
+	}
+	if me.Profile.NID != "0012345678" || me.Account.First != "Account only" || me.Profile.Biography != "Explicit public save" {
+		t.Fatal("public save changed account data")
+	}
+	me.Profile.Gallery = make([]httpapi.Media, 6)
+	call("PUT", "/me", map[string]any{"account": me.Account, "profile": me.Profile, "version": me.Version}, 422)
+	me.Profile.Gallery = nil
+	me.Profile.Avatar = "https://evil.example/image.png"
+	call("PUT", "/me", map[string]any{"account": me.Account, "profile": me.Profile, "version": me.Version}, 422)
+	me.Profile.Avatar = ""
+	call("POST", "/media?kind=avatar", nil, 400)
+	avatar := upload("avatar", "", http.StatusCreated)
+	upload("avatar", "", http.StatusConflict)
+	previousAvatar := avatar
+	avatar = upload("avatar", strings.TrimPrefix(previousAvatar.URL, "/api/v1/avatar/"), http.StatusCreated)
+	call("GET", strings.TrimPrefix(previousAvatar.URL, "/api/v1"), nil, 404)
+	call("GET", strings.TrimPrefix(avatar.URL, "/api/v1"), nil, 200)
+	avatar = upload("legacy-avatar", "", http.StatusCreated)
+	call("GET", strings.TrimPrefix(avatar.URL, "/api/v1"), nil, 200)
+	if err := json.Unmarshal(call("GET", "/me", nil, 200), &me); err != nil {
+		t.Fatal(err)
+	}
+	if me.Profile.Avatar != avatar.URL {
+		t.Fatal("central avatar missing from profile")
+	}
+	// A normal profile save cannot clear the global user's avatar.
+	me.Profile.Avatar = ""
+	gallery := upload("gallery", "", http.StatusCreated)
+	me.Profile.Gallery = []httpapi.Media{gallery}
+	call("PUT", "/me", map[string]any{"account": me.Account, "profile": me.Profile, "version": me.Version}, 200)
+	call("DELETE", "/media/"+strconv.FormatInt(gallery.ID, 10), nil, 409)
+	if err := json.Unmarshal(call("GET", "/me", nil, 200), &me); err != nil {
+		t.Fatal(err)
+	}
+	if me.Profile.Avatar != avatar.URL {
+		t.Fatal("profile save erased central avatar")
+	}
+	me.Profile.Gallery = nil
+	call("PUT", "/me", map[string]any{"account": me.Account, "profile": me.Profile, "version": me.Version}, 200)
+	call("DELETE", "/media/"+strconv.FormatInt(gallery.ID, 10), nil, 200)
+	call("GET", "/media/"+strconv.FormatInt(gallery.ID, 10), nil, 404)
+	call("POST", "/me/identity", map[string]string{"nid": "0012345678"}, 501)
+	media := upload("images", "", http.StatusCreated)
+	call("GET", "/media/"+strconv.FormatInt(media.ID, 10), nil, 200)
+	s := httpapi.Specialty{Group: "acting", Step: 4, Roles: []string{"بازیگر"}, Abilities: []string{"درام"}, Experience: "interested", Travel: "no", Images: []httpapi.Media{media}, Actor: httpapi.Profile{Langs: []string{"فارسی"}, SpecialAppearanceStatus: "no", Appearance: httpapi.Appearance{Height: "۱ تا ۱٫۳ متر", Weight: "متوسط", Hair: "مشکی", Eyes: "قهوه\u200cای"}}}
+	var draft httpapi.Specialty
+	if err := json.Unmarshal(call("POST", "/specialties", s, 200), &draft); err != nil {
+		t.Fatal(err)
+	}
+	call("PUT", "/specialties/"+strconv.FormatInt(draft.ID, 10)+"?submit=true", s, 200)
+	call("POST", "/specialties?submit=true", s, 403)
+	var records []httpapi.Specialty
+	if err := json.Unmarshal(call("GET", "/specialties", nil, 200), &records); err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 || records[0].Status != "submitted" {
+		t.Fatalf("specialties did not persist: %+v", records)
+	}
+	call("POST", "/auth/logout", nil, 200)
+	call("GET", "/me", nil, 401)
+	call("POST", "/auth/login", credentials, 200)
+	if err := json.Unmarshal(call("GET", "/me", nil, 200), &me); err != nil {
+		t.Fatal(err)
+	}
+	if me.Preferences.Theme != "dark" {
+		t.Fatal("theme lost after login")
+	}
+	call("GET", "/specialties", nil, 200)
+	call("DELETE", strings.TrimPrefix(avatar.URL, "/api/v1"), nil, 200)
+	call("GET", strings.TrimPrefix(avatar.URL, "/api/v1"), nil, 404)
+	call("POST", "/auth/logout", nil, 200)
+	credentials["email"] = "another@example.test"
+	call("POST", "/auth/register", credentials, 201)
+	if err := json.Unmarshal(call("GET", "/me", nil, 200), &me); err != nil {
+		t.Fatal(err)
+	}
+	if me.Preferences.Theme != "light" {
+		t.Fatal("theme leaked across users")
+	}
+	call("GET", "/media/"+strconv.FormatInt(media.ID, 10), nil, 404)
+	call("PUT", "/specialties/"+strconv.FormatInt(draft.ID, 10)+"?submit=true", s, 404)
+}

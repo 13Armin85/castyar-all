@@ -1,0 +1,25 @@
+# Optional direct connections for Go processes and database clients on the host.
+# From backend/: docker compose -f compose.yaml -f compose.host-ports.yaml up -d --wait
+# The default stack publishes only browser endpoints in Docker Desktop.
+services:
+  postgres:
+    ports:
+      - name: postgres-client
+        target: 5432
+        published: "${POSTGRES_HOST_PORT:-5432}"
+        host_ip: 127.0.0.1
+        protocol: tcp
+  redis:
+    ports:
+      - name: redis-client
+        target: 6379
+        published: "${REDIS_HOST_PORT:-6379}"
+        host_ip: 127.0.0.1
+        protocol: tcp
+  minio:
+    ports:
+      - name: s3-client
+        target: 9000
+        published: "${MINIO_API_HOST_PORT:-19000}"
+        host_ip: 127.0.0.1
+        app_protocol: http

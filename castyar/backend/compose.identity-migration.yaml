@@ -1,0 +1,25 @@
+# One-off bridge for the verified legacy-user import. Not part of normal stacks.
+services:
+  identity-import:
+    image: castyar-identity:dev
+    profiles: [migration]
+    command: [import-legacy]
+    env_file: ${IDENTITY_ENV_FILE:?set IDENTITY_ENV_FILE only for the one-off legacy migration}
+    environment:
+      IDENTITY_DB_HOST: identity-postgres
+      IDENTITY_DB_PORT: "5432"
+      IDENTITY_REDIS_ADDR: identity-redis:6379
+      SOURCE_DB_HOST: postgres
+      SOURCE_DB_PORT: "5432"
+      SOURCE_DB_NAME: ${DB_NAME}
+      SOURCE_DB_USER: ${DB_USER}
+      SOURCE_DB_PASSWORD: ${DB_PASSWORD}
+      SOURCE_DB_SSLMODE: ${DB_SSL_MODE:-disable}
+    networks: [backend, identity-private-migration]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+networks:
+  identity-private-migration:
+    external: true
+    name: castyar-identity-private

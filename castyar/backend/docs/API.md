@@ -1,0 +1,92 @@
+# Frontend API contract
+
+Base path: `/api/v1`. JSON errors are `{ "error": "message" }`.
+The frontend uses a same-origin Nginx reverse proxy; no CORS setup or frontend
+credentials are needed. Every write requires `X-Requested-With: Castyar`.
+Requests with a different `Origin` host are rejected.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| POST | `/auth/register` | `{email,password,first,last}`; create account and session |
+| POST | `/auth/login` | `{email,password}`; create session |
+| POST | `/auth/logout` | Revoke identity session through gRPC and clear cookie |
+| GET | `/me` | `{account,profile,version,plan,loginEmail,nidOk:false}` |
+| PUT | `/me` | Legacy combined account/profile save; `{account,profile,version}` |
+| PUT | `/me/account` | `{account,nid,version}`; save account independently of public drafts |
+| PUT | `/me/profile` | `{profile,version}`; explicit public-profile save; preserves account and national ID |
+| GET/PUT | `/me/preferences` | `{theme:"light"}` or `{theme:"dark"}`; per-user database preference, independent of profile version |
+| POST | `/me/identity` | `501` until an actual verification provider is connected |
+| GET | `/specialties` | Current user's draft and submitted specialties |
+| POST | `/specialties` | Save a new draft and return its server-generated ID |
+| PUT | `/specialties/{id}` | Save an existing draft |
+| POST/PUT | `/specialties[/{id}]?submit=true` | Validate complete acting specialty and submit |
+| POST | `/avatar?expected={uuid}` | Multipart `file`; persist global avatar via gRPC, return `{name,url,done:true}`; empty expected for first upload |
+| GET | `/avatar/{uuid}` | Owner-only avatar bytes fetched through gRPC |
+| DELETE | `/avatar/{uuid}` | Delete the global avatar through gRPC |
+| POST | `/media?kind=gallery/awards/images/videos` | Multipart field `file`; return `{id,name,url,done:true}` |
+| GET | `/media/{id}` | Owner-only image/video stream; supports byte ranges |
+| DELETE | `/media/{id}` | Delete an owned, unreferenced object from MinIO and PostgreSQL |
+| GET | `/notifications` | Persisted notifications; empty for a new account |
+| POST | `/notifications/read` | `{id}` marks one read; `{id:0}` marks all read |
+
+`account` fields: `first`, `last`, `gender`, `birth:{y,m,d}` (Jalali or null),
+`province`, `city`, `email` (contact address), `instagram`, `imdb`.
+Changing the contact email does not change the login address.
+
+`profile` fields: `avatar`, `langs`, `otherLang`, `appearance:{height,weight,hair,eyes}`,
+`personalSkills`, `specialAppearanceStatus`, `specialAppearance`, `biography`,
+`profileSaved:{specialAppearance,biography,otherLang}`, `awards`, `gallery`, `nid`.
+`avatar` is read-only in `/me` and specialty responses, derived from the identity
+service's current `User.avatar`. Omit it from profile writes; use `/avatar` to
+change or delete it. An empty response value selects the frontend placeholder.
+Profile writes cannot clear or replace a global avatar. Avatar revisions use
+UUIDs and are separate from numeric Castyar media IDs. Media lists contain
+the upload response objects. A media URL must match its stored ID and owner.
+Avatar replacement requires the revision shown in the browser as `expected`;
+if another consumer or tab has changed it, the request returns `409`.
+
+Specialties contain `group`, `roles`, `step`, `actor` (profile appearance/languages),
+`abilities`, `experience`, `experiences`, `resume`, `resumeSaved`, `travel`,
+`images`, `videos`. The server assigns `id`, `saved`, and `status` (`draft` or
+`submitted`). Currently only `acting` can be persisted/submitted. Saving an
+intermediate step of an already submitted specialty is rejected; its edits are
+sent together on final submission.
+
+Authentication is delegated over authenticated gRPC to the standalone identity
+service. Password credentials and authoritative hashed sessions live only in its
+separate PostgreSQL database; its own Redis handles authentication limits.
+The browser receives a random HttpOnly SameSite=Lax cookie with a seven-day lifetime.
+Production uses Secure cookies, HTTPS and gRPC TLS. The application stores only
+the global user UUID on its local artist profile. `/me` also returns `userId`.
+See [database ownership](DATA_MODEL.md) and [external identity setup](../../../identity-service/README.md).
+`plan` and identity verification status cannot be set through profile writes.
+Free accounts can save one specialty and five gallery images; other plans allow
+20. Awards and specialty images are limited to 20; videos to five. Images must be
+real JPEG/PNG, at most 2 MiB and 25 million pixels; videos at most 50 MiB. Total
+Castyar upload retention is limited to 200 files / 1 GiB per profile. The global
+avatar is limited to one current JPEG/PNG, at most 2 MiB / 25 million pixels, and
+is stored with the user in the identity database. Uploaded files removed
+before a draft is saved may remain unattached; they can be deleted via the media
+endpoint. Submitted requests await a future review workflow.
+
+`PUT /me` uses optimistic concurrency: stale versions return `409`, and the
+frontend asks the user to reload. `401` means sign in; `403` covers plan limits
+and origin/header checks; `404` hides other users' files and specialties; `413`
+means an oversized upload; `422` means invalid content; `429` means too many
+authentication attempts; `503` indicates unavailable infrastructure. Infrastructure
+connection errors stay in backend logs.
+
+The public profile stages text, cropped avatar bytes, gallery/award additions and
+removals in browser memory. It sends writes only when Save Changes is pressed.
+Gallery objects are uploaded, the public profile is committed transactionally,
+and the global avatar is updated through gRPC. Avatar failure after profile
+commit is reported explicitly; pending changes remain available for retry.
+Account edits are staged in browser memory and committed only with its Save Changes button through the independent account endpoint. Saving either account or public profile cannot publish the other form's draft. National ID validation and identity-check clicks do not auto-save the account.
+Theme is read from the server at login and saved separately; no localStorage is
+used as its source of truth. GET /me includes preferences.
+
+For already open older browser clients, POST /media?kind=avatar delegates to the
+same gRPC avatar handler. If the old client omits expected revision metadata,
+the authenticated current user metadata supplies it. New clients send expected
+explicitly. All newly built frontend images include content hashes in script
+and stylesheet URLs so a refresh loads the matching version.

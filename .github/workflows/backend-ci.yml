@@ -1,0 +1,169 @@
+# Backend CI: build, quality gates, unit + integration tests, image build.
+# No deployment and no secrets: safe for pull requests from forks.
+name: castyar-backend-ci
+
+on:
+  push:
+    branches: [main]
+    paths: ["castyar/**", ".github/workflows/backend-ci.yml"]
+  pull_request:
+    paths: ["castyar/**", ".github/workflows/backend-ci.yml"]
+  workflow_dispatch:
+    inputs:
+      identity_image:
+        description: Released external identity image for integration tests
+        type: string
+        required: false
+
+env:
+  IDENTITY_TEST_IMAGE: ${{ inputs.identity_image || vars.IDENTITY_TEST_IMAGE }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: castyar/backend
+
+# Actions are pinned to full commit SHAs (tag in the trailing comment).
+jobs:
+  quality:
+    name: Build, lint and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: castyar/backend/go.mod
+          cache-dependency-path: castyar/backend/go.sum
+
+      - name: Verify dependencies
+        run: |
+          go mod download
+          go mod verify
+          go mod tidy -diff
+
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::These files are not gofmt-formatted:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet
+        run: |
+          go vet ./...
+          go vet -tags=integration ./...
+
+      - name: Unit tests (race detector)
+        run: go test -race -count=1 ./...
+
+      - name: Report external identity integration configuration
+        if: env.IDENTITY_TEST_IMAGE == ''
+        run: echo "::notice::Identity is a separate project. Set repository variable IDENTITY_TEST_IMAGE or workflow input identity_image to run the integration and browser jobs against its release image."
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          working-directory: castyar/backend
+
+  integration:
+    if: inputs.identity_image != '' || vars.IDENTITY_TEST_IMAGE != ''
+    name: Integration tests (Testcontainers)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: quality
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: castyar/backend/go.mod
+          cache-dependency-path: castyar/backend/go.sum
+
+      - name: Integration tests
+        run: go test -tags=integration -race -count=1 -v ./tests/integration/...
+
+  container:
+    name: Container image and compose validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: quality
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Validate compose.yaml
+        # The CI .env holds only the public development placeholders.
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          docker compose --profile cli config --quiet
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build image (linux/amd64, linux/arm64; not pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: castyar/backend
+          platforms: linux/amd64,linux/arm64
+          push: false
+          build-args: VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-test image
+        run: |
+          docker build -q --build-arg VERSION=ci -t castyar-backend:ci .
+          docker run --rm castyar-backend:ci app version
+          docker run --rm castyar-backend:ci demo
+          test "$(docker run --rm castyar-backend:ci id -u)" = "10001"
+
+  full-stack:
+    if: inputs.identity_image != '' || vars.IDENTITY_TEST_IMAGE != ''
+    name: Frontend and backend browser integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: quality
+    defaults:
+      run:
+        working-directory: castyar
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check browser JavaScript
+        run: |
+          node --check frontend/api.js
+          node --check frontend/app.js
+          node --check frontend/specialties.js
+      - name: Start complete stack
+        run: |
+          cp backend/.env.example backend/.env
+          docker compose config --quiet
+          docker compose -f backend/tests/fixtures/identity.compose.yaml up -d --wait --wait-timeout 240
+          sh scripts/start.sh
+      - name: Browser smoke test
+        run: |
+          npm install --prefix .cache/qa --no-save playwright@1.65.0
+          node .cache/qa/node_modules/playwright/cli.js install --with-deps chromium
+          node scripts/browser-smoke.cjs
+      - name: Service logs on failure
+        if: failure()
+        run: |
+          docker compose logs --tail 100 api init frontend
+          docker compose -f backend/tests/fixtures/identity.compose.yaml logs --tail 100 identity-api
+      - name: Stop test stack
+        if: always()
+        run: |
+          docker compose down
+          docker compose -f backend/tests/fixtures/identity.compose.yaml down

@@ -1,0 +1,17 @@
+# Keep the build context small and free of secrets.
+.env
+.env.*
+!.env.example
+.git
+.github
+.idea
+.vscode
+bin/
+dist/
+coverage*
+*.test
+*.out
+docs/
+tests/
+# pgAdmin has its own image; its bootstrap is bind-mounted by Compose.
+docker/pgadmin/

@@ -1,0 +1,28 @@
+name: identity-service-ci
+on:
+  push:
+    branches: [main]
+    paths: ["identity-service/**", ".github/workflows/identity-ci.yml"]
+  pull_request:
+    paths: ["identity-service/**", ".github/workflows/identity-ci.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: identity-service
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: identity-service/go.mod
+          cache-dependency-path: identity-service/go.sum
+      - run: go mod download && go mod verify && go mod tidy -diff
+      - run: test -z "$(gofmt -l .)"
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: docker build -t identity-service:ci .

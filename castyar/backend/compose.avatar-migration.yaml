@@ -1,0 +1,8 @@
+# Used only while app writers are stopped. Contains RPC credentials, no identity DB access.
+services:
+  cli:
+    env_file:
+      - path: .env
+        required: true
+      - path: ${AVATAR_MIGRATION_ENV_FILE:?set temporary RPC credential file}
+        required: true

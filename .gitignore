@@ -1,0 +1,17 @@
+# Private configuration and credentials
+**/.env
+**/.env.*
+!**/.env.example
+# Local dependencies, caches, generated binaries and data backups
+**/.cache/
+**/artifacts/
+**/node_modules/
+**/bin/
+**/dist/
+**/*.dump
+**/*.backup
+**/*.exe
+**/*.test
+**/coverage*.out
+.DS_Store
+Thumbs.db
