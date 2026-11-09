@@ -48,6 +48,8 @@ services:
       context: ..
       dockerfile: docker/frontend/Dockerfile
     image: castyar-frontend:${VERSION:-dev}
+    environment:
+      BACKEND_INTERNAL_URL: http://api:8080
     restart: unless-stopped
     ports:
       - name: frontend

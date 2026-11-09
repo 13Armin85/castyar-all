@@ -15,3 +15,7 @@
 **/coverage*.out
 .DS_Store
 Thumbs.db
+
+# Next.js generated output
+**/.next/
+**/*.tsbuildinfo

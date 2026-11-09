@@ -2,8 +2,8 @@
 
 Go backend with a running HTTP service, PostgreSQL, Redis and S3-compatible
 storage. Docker Compose builds the app, applies pending migrations, initializes
-the storage bucket and waits for live dependency readiness. The separate static
-frontend is served through Nginx. See the [project guide](../README.md).
+the storage bucket and waits for live dependency readiness. The separate React/Next.js
+frontend runs in its own Node.js container. See the [project guide](../README.md).
 
 Users are provided by the independently deployed gRPC service in
 [`identity-service`](../../identity-service/README.md), outside this checkout with a separate Docker

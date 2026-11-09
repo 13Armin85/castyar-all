@@ -1,7 +1,7 @@
 # Frontend API contract
 
 Base path: `/api/v1`. JSON errors are `{ "error": "message" }`.
-The frontend uses a same-origin Nginx reverse proxy; no CORS setup or frontend
+The frontend uses a same-origin Next.js Route Handler proxy; no CORS setup or frontend
 credentials are needed. Every write requires `X-Requested-With: Castyar`.
 Requests with a different `Origin` host are rejected.
 

@@ -10,3 +10,6 @@ identity-service
 scripts
 .github
 README.md
+
+**/.next
+**/*.tsbuildinfo

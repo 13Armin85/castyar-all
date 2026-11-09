@@ -190,3 +190,11 @@ independently. Existing documents are migrated with IDs/order preserved. A
 temporary credential source is removed only after gRPC verification of the
 idempotent import. Pre-migration dumps preserve recovery; old browser sessions
 require login again. Domain form transactions and optimistic versions remain.
+
+## ADR-014: Migrate the complete frontend to React and Next.js
+
+**Status:** Implemented; supersedes the static frontend deployment in ADR-011.
+
+**Decision.** Use React 19, Next.js App Router and TypeScript for every screen and interaction. Preserve the original CSS, fonts, markup classes and icon version. Replace HTML string rendering and manual UI event binding with React components and state. Run the standalone Next.js output in the existing independent frontend container. Keep Go/Chi, identity gRPC and domain persistence in their existing services. Forward same-origin `/api/v1` through streaming, non-caching Route Handlers; validate the external Origin before translating it to the internal upstream Host.
+
+**Consequences.** Direct page navigation and refresh work without hash routing. Legacy hashes remain compatible. Account and public-profile saves remain explicit; avatar changes remain staged until saving. Docker web links and database volumes are unchanged. No Go, database or identity credentials are bundled with the React client. Frontend CI checks lint, TypeScript and production build; browser integration exercises the real Go and gRPC services.
