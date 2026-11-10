@@ -20,6 +20,7 @@ import (
 	"castyar/backend/internal/identity"
 	pb "castyar/backend/internal/identitypb"
 	"castyar/backend/internal/platform/storage"
+	"castyar/backend/internal/profilecatalog"
 )
 
 type Application struct {
@@ -38,6 +39,7 @@ func NewApplication(db *pgxpool.Pool, cache *redis.Client, objects *storage.Clie
 func (a *Application) Routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(browserRequests)
+	r.Get("/profile-catalog", a.profileCatalog)
 	r.Post("/auth/register", a.register)
 	r.Post("/auth/login", a.login)
 	r.Group(func(r chi.Router) {
@@ -351,6 +353,26 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	group := profilecatalog.FindGroup(s.Group)
+	if group == nil {
+		apiError(w, 422, "گروه شغلی نامعتبر است")
+		return
+	}
+	allowedRoles := append([]string{}, group.Jobs...)
+	if id != 0 {
+		oldRoles, e := readStrings(r.Context(), tx, "specialty_roles", id)
+		if e != nil {
+			a.failure(w, e)
+			return
+		}
+		allowedRoles = append(allowedRoles, oldRoles...)
+	}
+	for _, role := range s.Roles {
+		if !profilecatalog.Contains(allowedRoles, role) {
+			apiError(w, 422, "عنوان شغلی برای این گروه معتبر نیست")
+			return
+		}
+	}
 	if err := validateSpecialty(s, submit, plan); err != nil {
 		apiError(w, 422, err.Error())
 		return
@@ -474,6 +496,10 @@ func (a *Application) checkMedia(ctx context.Context, query rowQuerier, user int
 }
 
 func (a *Application) checkProfileMedia(ctx context.Context, query rowQuerier, user int64, p Profile) error {
+	if err := a.checkProfessionalMedia(ctx, query, user, p.Professional); err != nil {
+		return err
+	}
+
 	for kind, items := range map[string][]Media{"gallery": p.Gallery, "awards": p.Awards} {
 		seen := map[int64]bool{}
 		for _, m := range items {

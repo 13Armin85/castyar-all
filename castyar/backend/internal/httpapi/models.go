@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"castyar/backend/internal/profilecatalog"
 	"errors"
 	"net/mail"
 	"net/url"
@@ -47,6 +48,8 @@ type SavedFields struct {
 }
 
 type Profile struct {
+	Professional *profilecatalog.Profile `json:"professional,omitempty"`
+
 	Avatar                  string      `json:"avatar"`
 	Langs                   []string    `json:"langs"`
 	OtherLang               string      `json:"otherLang"`
@@ -62,6 +65,8 @@ type Profile struct {
 }
 
 type Specialty struct {
+	SchemaAnswers map[string][]string `json:"schemaAnswers"`
+
 	ID          int64    `json:"id"`
 	Group       string   `json:"group"`
 	Roles       []string `json:"roles"`
@@ -115,6 +120,12 @@ func validateAccount(a Account) error {
 }
 
 func validateProfile(p Profile, plan string) error {
+	if p.Professional != nil {
+		if err := profilecatalog.Validate(*p.Professional); err != nil {
+			return err
+		}
+	}
+
 	limit := 20
 	if plan == "free" {
 		limit = 5
@@ -149,8 +160,11 @@ func validateProfile(p Profile, plan string) error {
 }
 
 func validateSpecialty(s Specialty, submit bool, plan string) error {
-	if s.Group != "acting" {
-		return errors.New("ثبت این گروه شغلی هنوز در دسترس نیست")
+	if profilecatalog.FindGroup(s.Group) == nil {
+		return errors.New("گروه شغلی نامعتبر است")
+	}
+	if err := profilecatalog.ValidateAnswers(s.Group, s.SchemaAnswers); err != nil {
+		return err
 	}
 	if s.Step < 1 || s.Step > 4 || len(s.Roles) > 20 || len(s.Abilities) > 20 || len(s.Experiences) > 20 || len(s.Images) > 20 || len(s.Videos) > 5 || len(s.Resume) > 20000 {
 		return errors.New("اطلاعات تخصص نامعتبر است")
@@ -159,6 +173,18 @@ func validateSpecialty(s Specialty, submit bool, plan string) error {
 		return err
 	}
 	if !submit {
+		return nil
+	}
+	if s.SchemaAnswers != nil {
+		if s.Step != 4 || len(s.Roles) == 0 {
+			return errors.New("مراحل و عنوان شغلی را کامل کنید")
+		}
+		if s.Travel != "yes" && s.Travel != "no" {
+			return errors.New("وضعیت سفر نامعتبر است")
+		}
+		if s.Experience != "experienced" && s.Experience != "interested" {
+			return errors.New("وضعیت سابقه نامعتبر است")
+		}
 		return nil
 	}
 	a := s.Actor

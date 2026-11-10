@@ -1,3 +1,4 @@
+import { emptyProfessional, type ProfessionalProfile } from "./profile-catalog";
 export type Theme = "light" | "dark";
 export interface Birth {
   y: number;
@@ -34,6 +35,7 @@ export interface SavedFields {
   otherLang: boolean;
 }
 export interface Profile {
+  professional?: ProfessionalProfile;
   avatar: string;
   langs: string[];
   otherLang: string;
@@ -48,6 +50,7 @@ export interface Profile {
   nid: string;
 }
 export interface Specialty {
+  schemaAnswers?: Record<string, string[]>;
   id: number;
   group: string;
   roles: string[];
@@ -102,6 +105,7 @@ export function normaliseProfile(input: Partial<Profile> = {}): Profile {
     biography: "",
     nid: "",
     ...input,
+    professional: input.professional || emptyProfessional(),
     appearance: {
       height: "",
       weight: "",
@@ -126,6 +130,7 @@ export function normaliseSpecialty(input: Specialty): Specialty {
     ...input,
     actor: normaliseProfile(input.actor),
     roles: input.roles || [],
+    schemaAnswers: input.schemaAnswers || {},
     abilities: input.abilities || [],
     experiences: input.experiences || [],
     images: input.images || [],

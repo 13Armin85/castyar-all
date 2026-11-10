@@ -3,3 +3,8 @@
 .env.*
 artifacts
 bin
+
+web/node_modules
+web/.next
+web/*.tsbuildinfo
+.cache

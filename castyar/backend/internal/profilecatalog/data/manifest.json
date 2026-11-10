@@ -1,0 +1,17 @@
+{
+  "profile-types.json": {
+    "sha256": "2ed57705293465df55b9722af54af70f9c672c890986ea411646971344134cee"
+  },
+  "specialty-groups.json": {
+    "sha256": "b304c1adbf983cb75b69c6fbd7879891609f243cfd36ef821daafcfd85c36a63"
+  },
+  "counts": {
+    "profileTypes": 29,
+    "subtypes": 445,
+    "fields": 104,
+    "groups": 29,
+    "jobs": 308,
+    "sections": 230,
+    "items": 3061
+  }
+}

@@ -22,6 +22,11 @@ import {
   type Specialty,
   type Theme,
 } from "@/lib/types";
+import {
+  fieldFiles,
+  missingRequired,
+  type ProfileCatalog,
+} from "@/lib/profile-catalog";
 type Phase = "loading" | "ready" | "anonymous" | "error";
 interface Toast {
   id: number;
@@ -34,6 +39,8 @@ interface AvatarDraft {
   url?: string;
 }
 function useApplication(initialMe: Me | null) {
+  const [catalog, setCatalog] = useState<ProfileCatalog | null>(null),
+    [catalogUploads, setCatalogUploads] = useState(0);
   const [phase, setPhase] = useState<Phase>("loading"),
     [connectionError, setConnectionError] = useState("");
   const [me, setMe] = useState<Me | null>(initialMe),
@@ -139,6 +146,8 @@ function useApplication(initialMe: Me | null) {
   }, [accountDirty, profileDirty, accountSaving, profileSaving]);
   const boot = useCallback(async (seed?: Me | null) => {
     try {
+      const definitions = await request<ProfileCatalog>("/profile-catalog");
+      setCatalog(definitions);
       const user = seed || (await request<Me>("/me"));
       const [records, notifications] = await Promise.all([
         request<Specialty[]>("/specialties"),
@@ -198,6 +207,22 @@ function useApplication(initialMe: Me | null) {
     setProfile((prev) => ({ ...prev, ...patch }));
     setProfileDirty(true);
   };
+  function editProfessionalField(key: string, value: unknown) {
+    setProfile((prev) => ({
+      ...prev,
+      professional: {
+        ...(prev.professional || {
+          typeId: 1,
+          subtypeIds: [],
+          fields: {},
+          status: "draft",
+        }),
+        status: "draft",
+        fields: { ...prev.professional?.fields, [key]: value },
+      },
+    }));
+    setProfileDirty(true);
+  }
   async function saveAccount() {
     if (accountSaving || !accountDirty) return;
     const normalized = { ...account };
@@ -307,8 +332,28 @@ function useApplication(initialMe: Me | null) {
     }));
     setProfileDirty(true);
   }
-  async function saveProfile() {
+  async function saveProfile(complete = true) {
     if (profileSaving || !profileDirty) return;
+    if (catalogUploads) {
+      toast("تا پایان بارگذاری فایل‌ها صبر کنید.", "circle-alert", true);
+      return;
+    }
+    const definition = catalog?.profileTypes.find(
+      (t) => t.id === profile.professional?.typeId,
+    );
+    if (complete && profile.professional && definition) {
+      const missing = missingRequired(definition, profile.professional);
+      if (missing.length) {
+        toast(
+          "تکمیل «" +
+            missing[0].label +
+            "» الزامی است؛ یا پیش‌نویس را ذخیره کنید.",
+          "circle-alert",
+          true,
+        );
+        return;
+      }
+    }
     setProfileSaving(true);
     let committed = false;
     try {
@@ -319,6 +364,12 @@ function useApplication(initialMe: Me | null) {
           );
         const snapshot: Profile = {
           ...profile,
+          professional: profile.professional
+            ? {
+                ...profile.professional,
+                status: complete ? "complete" : "draft",
+              }
+            : undefined,
           avatar: serverAvatar,
           appearance: { ...profile.appearance },
           profileSaved: { ...profile.profileSaved, biography: true },
@@ -348,7 +399,9 @@ function useApplication(initialMe: Me | null) {
         version.current = result.version;
         committed = true;
         const urls = (p: Profile) =>
-            [...p.gallery, ...p.awards].map((media) => media.url),
+            [...p.gallery, ...p.awards, ...fieldFiles(p.professional)].map(
+              (media) => media.url,
+            ),
           keep = new Set(urls(snapshot)),
           removed = urls(lastProfile.current).filter((url) => !keep.has(url));
         lastProfile.current = snapshot;
@@ -415,7 +468,9 @@ function useApplication(initialMe: Me | null) {
   async function signIn(fields: Record<string, string>, register: boolean) {
     await request("/auth/" + (register ? "register" : "login"), {
       method: "POST",
-      body: fields,
+      body: register
+        ? { ...fields, profileTypeId: Number(fields.profileTypeId || 1) }
+        : fields,
     });
     await boot();
   }
@@ -465,6 +520,9 @@ function useApplication(initialMe: Me | null) {
   }
   return {
     phase,
+    catalog,
+    catalogUploads,
+    setCatalogUploads,
     connectionError,
     boot,
     me,
@@ -481,6 +539,7 @@ function useApplication(initialMe: Me | null) {
     editAccount,
     editNid,
     editProfile,
+    editProfessionalField,
     saveAccount,
     saveProfile,
     avatar: avatarDraft

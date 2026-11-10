@@ -8,6 +8,7 @@ import "../base.css";
 import "../panel.css";
 import "../specialties.css";
 import "../integration.css";
+import "../catalog.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: { default: "کست‌یار | پنل کاربری", template: "%s | کست‌یار" },

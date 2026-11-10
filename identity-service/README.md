@@ -168,3 +168,36 @@ The Go example prints avatar metadata and can download its bytes:
 ```powershell
 go run ./examples/client -user <UUID> -avatar-output ./avatar.jpg
 ```
+
+## External gRPC consumer on the Ubuntu server
+
+The shared identity service is reachable at `185.26.32.132:15051` using HTTP/2 and TLS 1.3. Nginx terminates TLS and forwards only to the loopback Docker mapping `127.0.0.1:15052`; existing Docker consumers continue to use `identity-api:50051`. The databases and Redis remain private.
+
+The `partner-app` consumer has its own independently revocable service token. The public gateway accepts only this external consumer ID; the existing application service IDs keep their internal Docker connections. Its handover archive is `/opt/castyar-handover/partner-app/identity-grpc-partner-app.zip`. This archive contains the wire contract/generated Go client, a health example, `client.env`, and the public `ca.crt`. It contains no server private keys, database passwords, SSH credentials or Castyar token. Keep the archive private because it contains the consumer credential.
+
+The server certificate is signed by the deployment's private CA. Consumers must load the supplied `ca.crt` using `IDENTITY_TLS_CA_FILE` and enable `IDENTITY_TLS=true`; certificate verification remains enabled. The example supports `go run ./examples/client -health`. `examples/consumer-smoke` verifies the external TLS endpoint, rejects invalid credentials and privileged imports, and tests user/session/avatar operations with a disposable synthetic identity.
+
+`deploy/publish-grpc.py` provisions this endpoint, preserves existing consumer credentials, makes a private backup of identity settings, installs the loopback Compose override and builds the handover archive. The daily `castyar-identity-grpc-renew.timer` renews the server certificate before it expires while retaining the same client CA. It does not rotate consumer tokens. The private CA and TLS key remain under `/etc/castyar/identity-grpc` with root-only access.
+
+On the deployed server, ordinary `docker compose up -d --wait` in `identity-service/` automatically uses the generated `compose.override.yaml`. With explicit `-f` arguments, include both `compose.yaml` and `compose.override.yaml`. Do not enable the optional native plaintext port 15051 on this server; that host port belongs to the TLS gateway.
+## پنل وب مستقل API
+
+لینک عمومی مستندات و تست: **https://185.26.32.132/identity**
+
+پنل در `web/` با React و Next.js است. درگاه Go در `cmd/gateway` و `internal/webapi` فقط gRPC را فراخوانی می‌کند و به PostgreSQL یا Redis دسترسی مستقیم ندارد. دو ایمیج مستقل `castyar-identity-web:dev` و `castyar-identity-gateway:dev` در همان پروژهٔ Docker کاربران دیده می‌شوند. اطلاعات کاربران بدون Service ID و Bearer token قابل دریافت نیست. قرارداد Proto و وضعیت سلامت عمومی‌اند؛ ZIP دارای توکن به دانلود احراز هویت‌شده نیاز دارد.
+
+تنظیمات Compose افزوده در `deploy/compose.web.yaml` است. روی سرور `compose.override.yaml` شامل تنظیمات پورت gRPC و همین دو سرویس است؛ دستور `docker compose up -d --wait` در پوشهٔ کاربران هر دو را نیز بالا می‌آورد. هنگام تعیین صریح `-f compose.yaml`، `-f compose.override.yaml` را نیز اضافه کنید.
+
+برای نصب اولیه روی سرور مستقر، تصاویر ساخته‌شده را load کنید و `python3 deploy/publish-web.py` را اجرا کنید. این اسکریپت توکن مصرف‌کنندهٔ قبلی را حفظ می‌کند، فایل خصوصی `.env.portal` می‌سازد، فقط دو سرویس وب را راه‌اندازی می‌کند، HTTPS معتبر IP را با Certbot فعال و تمدید دو بار در روز را تنظیم می‌کند. Nginx پورت 443 را به وب روی loopback پورت 15080 متصل می‌کند؛ درگاه JSON پورت عمومی ندارد. gRPC قبلی روی 15051 و CA آن تغییر نمی‌کند.
+
+عملیات:
+```sh
+cd /opt/castyar-all/identity-service
+docker compose ps
+docker compose logs --tail=100 identity-web identity-gateway
+systemctl list-timers castyar-identity-web-renew.timer
+systemctl start castyar-identity-web-renew.service
+curl --fail https://185.26.32.132/identity/api/readyz
+```
+
+آزمون‌ها: `go test ./...`، `go vet ./...` و در `web/`، `npm ci && npm run build`. قرارداد JSON از descriptorهای Proto استخراج می‌شود؛ تکرار دستی قرارداد نداریم.

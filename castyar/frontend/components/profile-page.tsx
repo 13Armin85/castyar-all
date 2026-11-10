@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useApp } from "./app-provider";
+import { ProfessionalProfileFields } from "./professional-profile";
 import { Icon } from "./icon";
 import { DEFAULT_AVATAR, fa } from "@/lib/content";
 function Photos({ kind }: { kind: "gallery" | "awards" }) {
@@ -147,6 +148,7 @@ export function ProfilePage() {
         </span>
       </div>
       <div className="card panel-box rise">
+        <ProfessionalProfileFields />
         <section className="p-section" style={{ "--i": 0 } as CSSProperties}>
           <div className="sec-head">
             <span className="s-ico">
@@ -253,10 +255,23 @@ export function ProfilePage() {
         </p>
         <button
           type="button"
+          className="btn catalog-save-draft"
+          id="saveProfileDraft"
+          disabled={
+            app.profileSaving || !app.profileDirty || app.catalogUploads > 0
+          }
+          onClick={() => void app.saveProfile(false)}
+        >
+          ذخیره پیش‌نویس
+        </button>
+        <button
+          type="button"
           className="btn btn-accent"
           id="saveProfile"
           data-testid="save-public-profile"
-          disabled={app.profileSaving || !app.profileDirty}
+          disabled={
+            app.profileSaving || !app.profileDirty || app.catalogUploads > 0
+          }
           onClick={() => void app.saveProfile()}
         >
           {app.profileSaving ? (

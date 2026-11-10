@@ -1,3 +1,4 @@
+import { CATALOG_GROUPS } from "./catalog-groups";
 export const fa = (value: string | number) =>
   String(value).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
 export const toEn = (value: unknown) =>
@@ -44,97 +45,7 @@ export const PROVINCES: Record<string, string[]> = {
   یزد: ["یزد", "میبد", "اردکان", "بافق", "مهریز"],
 };
 
-export const GROUPS = [
-  {
-    id: "acting",
-    name: "بازیگری و اجرا",
-    icon: "drama",
-    roles: ["بازیگر", "مجری", "بازیگر تئاتر", "صداپیشه", "هنرور"],
-  },
-  {
-    id: "directing",
-    name: "کارگردانی",
-    icon: "clapperboard",
-    roles: [
-      "کارگردان",
-      "برنامه‌ریز",
-      "کارگردان تئاتر",
-      "دستیار کارگردان",
-      "منشی صحنه",
-    ],
-  },
-  {
-    id: "production",
-    name: "تهیه و تولید",
-    icon: "clipboard-list",
-    roles: ["تهیه‌کننده", "مدیر تولید", "مجری طرح", "دستیار تولید"],
-  },
-  {
-    id: "writing",
-    name: "نویسندگی",
-    icon: "pen-line",
-    roles: ["فیلمنامه‌نویس", "نمایشنامه‌نویس", "نویسنده", "بازنویس"],
-  },
-  {
-    id: "camera",
-    name: "فیلمبرداری",
-    icon: "camera",
-    roles: [
-      "مدیر فیلمبرداری",
-      "فیلمبردار",
-      "دستیار فیلمبردار",
-      "نورپرداز",
-      "عکاس پشت صحنه",
-    ],
-  },
-  {
-    id: "editing",
-    name: "تدوین",
-    icon: "scissors",
-    roles: ["تدوینگر", "دستیار تدوین", "اصلاح رنگ"],
-  },
-  {
-    id: "sound",
-    name: "صدابرداری",
-    icon: "mic",
-    roles: ["صدابردار", "دستیار صدابردار", "صداگذار", "طراح صدا"],
-  },
-  {
-    id: "vfx",
-    name: "جلوه‌های ویژه",
-    icon: "wand-sparkles",
-    roles: [
-      "جلوه‌های ویژه بصری",
-      "جلوه‌های ویژه میدانی",
-      "کامپوزیتور",
-      "انیماتور",
-    ],
-  },
-  {
-    id: "costume",
-    name: "طراحی لباس",
-    icon: "shirt",
-    roles: ["طراح لباس", "دستیار لباس", "دوخت و اجرای لباس"],
-  },
-  {
-    id: "music",
-    name: "موسیقی",
-    icon: "music",
-    roles: ["آهنگساز", "نوازنده", "خواننده", "تنظیم‌کننده"],
-  },
-  {
-    id: "makeup",
-    name: "گریم و چهره‌پردازی",
-    icon: "palette",
-    roles: ["طراح گریم", "گریمور", "دستیار گریم"],
-  },
-  {
-    id: "manager",
-    name: "مدیر برنامه",
-    icon: "contact-round",
-    roles: ["مدیر برنامه هنرمندان", "دستیار مدیر برنامه"],
-  },
-];
+export const GROUPS = CATALOG_GROUPS;
 export const ABILITIES = [
   "مونولوگ",
   "کمدی",

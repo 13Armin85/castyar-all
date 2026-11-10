@@ -19,3 +19,7 @@ Thumbs.db
 # Next.js generated output
 **/.next/
 **/*.tsbuildinfo
+
+# Python deployment helpers
+**/__pycache__/
+**/*.pyc

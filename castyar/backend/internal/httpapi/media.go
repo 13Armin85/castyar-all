@@ -63,13 +63,16 @@ func (a *Application) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		a.uploadAvatar(w, r)
 		return
 	}
-	if kind != "gallery" && kind != "awards" && kind != "images" && kind != "videos" {
+	if kind != "gallery" && kind != "awards" && kind != "images" && kind != "videos" && kind != "profile_images" && kind != "profile_videos" && kind != "profile_documents" && kind != "profile_audio" {
 		apiError(w, 422, "نوع فایل نامعتبر است")
 		return
 	}
 	limit := int64(2 * 1024 * 1024)
-	if kind == "videos" {
+	if kind == "videos" || kind == "profile_videos" || kind == "profile_audio" {
 		limit = 50 * 1024 * 1024
+	}
+	if kind == "profile_documents" {
+		limit = 20 * 1024 * 1024
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit+1024*1024)
 	reader, err := r.MultipartReader()
@@ -96,7 +99,17 @@ func (a *Application) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 413, "حجم فایل از حد مجاز بیشتر است یا فایل خالی است")
 		return
 	}
-	contentType, err := mediaType(data, kind == "videos")
+	contentType, err := mediaType(data, kind == "videos" || kind == "profile_videos")
+	if kind == "profile_documents" {
+		contentType = http.DetectContentType(data)
+		err = nil
+		if contentType != "application/pdf" {
+			err = errors.New("فقط فایل واقعی PDF مجاز است")
+		}
+	}
+	if kind == "profile_audio" {
+		contentType, err = audioType(data)
+	}
 	if err != nil {
 		apiError(w, 422, err.Error())
 		return
@@ -234,7 +247,7 @@ func (a *Application) deleteMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var referenced bool
-	err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM profile_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM specialty_media WHERE profile_id=$1 AND media_id=$2)`, owner, id).Scan(&referenced)
+	err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM profile_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM specialty_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM profile_field_media WHERE profile_id=$1 AND media_id=$2)`, owner, id).Scan(&referenced)
 	if err != nil {
 		a.failure(w, err)
 		return
@@ -257,4 +270,25 @@ func (a *Application) deleteMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// Validate audio signatures rather than trusting the browser's MIME type.
+func audioType(data []byte) (string, error) {
+	t := http.DetectContentType(data)
+	if len(data) > 12 && string(data[4:8]) == "ftyp" && strings.HasPrefix(string(data[8:12]), "M4") {
+		return "audio/mp4", nil
+	}
+	if len(data) > 4 && string(data[:4]) == "fLaC" {
+		return "audio/flac", nil
+	}
+	if strings.HasPrefix(t, "audio/") || t == "application/ogg" {
+		if t == "application/ogg" {
+			t = "audio/ogg"
+		}
+		return t, nil
+	}
+	if len(data) > 2 && data[0] == 0xff && data[1]&0xf6 == 0xf0 {
+		return "audio/aac", nil
+	}
+	return "", errors.New("فایل صوتی معتبر MP3، WAV، OGG، FLAC، AAC یا M4A انتخاب کنید")
 }

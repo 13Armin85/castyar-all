@@ -1,0 +1,8 @@
+# Keep the plaintext upstream on loopback; Nginx publishes verified TLS on 15051.
+services:
+  identity-api:
+    ports:
+      - target: 50051
+        published: "15052"
+        host_ip: 127.0.0.1
+        protocol: tcp

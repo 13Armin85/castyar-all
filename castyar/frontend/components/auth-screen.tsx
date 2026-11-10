@@ -5,7 +5,8 @@ export function AuthScreen() {
   const app = useApp(),
     [register, setRegister] = useState(false),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [profileType, setProfileType] = useState(1);
   return (
     <section
       className="auth-screen"
@@ -78,6 +79,31 @@ export function AuthScreen() {
                 </label>
               </>
             )}
+            {register && (
+              <label>
+                نوع پروفایل
+                <select
+                  name="profileTypeId"
+                  id="registerProfileType"
+                  className="select"
+                  value={profileType}
+                  onChange={(e) => setProfileType(Number(e.target.value))}
+                  required
+                  disabled={!app.catalog}
+                >
+                  {app.catalog?.profileTypes.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="auth-profile-description">
+                  {app.catalog?.profileTypes.find((t) => t.id === profileType)
+                    ?.description ||
+                    "پس از ساخت حساب، اطلاعات تخصصی پروفایل را تکمیل کنید."}
+                </span>
+              </label>
+            )}
             <label>
               ایمیل
               <input
@@ -106,7 +132,11 @@ export function AuthScreen() {
             <span className="auth-error" id="authError" role="alert">
               {error}
             </span>
-            <button className="btn btn-accent" type="submit" disabled={busy}>
+            <button
+              className="btn btn-accent"
+              type="submit"
+              disabled={busy || (register && !app.catalog)}
+            >
               {register ? "ساخت حساب" : "ورود"}
             </button>
           </form>

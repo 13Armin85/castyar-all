@@ -1,0 +1,6043 @@
+[
+    {
+        "id": 1,
+        "slug": "general",
+        "name": "کاربر عمومی",
+        "description": "پروفایل عمومی همراه با سیستم عضویت",
+        "fields": [
+            {
+                "key": "display_name",
+                "label": "نام نمایشی",
+                "type": "text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 1
+            },
+            {
+                "key": "bio",
+                "label": "درباره من",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 2
+            }
+        ],
+        "subtypes": []
+    },
+    {
+        "id": 2,
+        "slug": "actor",
+        "name": "بازیگر",
+        "description": "پروفایل بازیگران",
+        "fields": [
+            {
+                "key": "first_name",
+                "label": "نام",
+                "type": "text",
+                "options": null,
+                "is_required": true,
+                "sort_order": 1
+            },
+            {
+                "key": "last_name",
+                "label": "نام خانوادگی",
+                "type": "text",
+                "options": null,
+                "is_required": true,
+                "sort_order": 2
+            },
+            {
+                "key": "stage_name",
+                "label": "نام مستعار (هنری)",
+                "type": "text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "birth_date",
+                "label": "تاریخ تولد (شمسی)",
+                "type": "date",
+                "options": null,
+                "is_required": false,
+                "sort_order": 4
+            },
+            {
+                "key": "residence_city",
+                "label": "شهر محل سکونت",
+                "type": "select",
+                "options": {
+                    "items": [
+                        {
+                            "value": "tehran",
+                            "label": "تهران"
+                        },
+                        {
+                            "value": "karaj",
+                            "label": "کرج"
+                        },
+                        {
+                            "value": "isfahan",
+                            "label": "اصفهان"
+                        },
+                        {
+                            "value": "mashhad",
+                            "label": "مشهد"
+                        },
+                        {
+                            "value": "tabriz",
+                            "label": "تبریز"
+                        },
+                        {
+                            "value": "shiraz",
+                            "label": "شیراز"
+                        },
+                        {
+                            "value": "ahvaz",
+                            "label": "اهواز"
+                        },
+                        {
+                            "value": "qom",
+                            "label": "قم"
+                        },
+                        {
+                            "value": "kerman",
+                            "label": "کرمان"
+                        },
+                        {
+                            "value": "rasht",
+                            "label": "رشت"
+                        },
+                        {
+                            "value": "zahedan",
+                            "label": "زاهدان"
+                        },
+                        {
+                            "value": "urmia",
+                            "label": "ارومیه"
+                        },
+                        {
+                            "value": "hamedan",
+                            "label": "همدان"
+                        },
+                        {
+                            "value": "kermanshah",
+                            "label": "کرمانشاه"
+                        },
+                        {
+                            "value": "ardabil",
+                            "label": "اردبیل"
+                        },
+                        {
+                            "value": "bandar_abbas",
+                            "label": "بندرعباس"
+                        },
+                        {
+                            "value": "zanjan",
+                            "label": "زنجان"
+                        },
+                        {
+                            "value": "sanandaj",
+                            "label": "سنندج"
+                        },
+                        {
+                            "value": "qazvin",
+                            "label": "قزوین"
+                        },
+                        {
+                            "value": "yazd",
+                            "label": "یزد"
+                        },
+                        {
+                            "value": "sari",
+                            "label": "ساری"
+                        },
+                        {
+                            "value": "gorgan",
+                            "label": "گرگان"
+                        },
+                        {
+                            "value": "bushehr",
+                            "label": "بوشهر"
+                        },
+                        {
+                            "value": "khorramabad",
+                            "label": "خرم‌آباد"
+                        },
+                        {
+                            "value": "ilam",
+                            "label": "ایلام"
+                        },
+                        {
+                            "value": "birjand",
+                            "label": "بیرجند"
+                        },
+                        {
+                            "value": "shahrekord",
+                            "label": "شهرکرد"
+                        },
+                        {
+                            "value": "bojnord",
+                            "label": "بجنورد"
+                        },
+                        {
+                            "value": "arak",
+                            "label": "اراک"
+                        },
+                        {
+                            "value": "kashan",
+                            "label": "کاشان"
+                        },
+                        {
+                            "value": "abadan",
+                            "label": "آبادان"
+                        },
+                        {
+                            "value": "najafabad",
+                            "label": "نجف‌آباد"
+                        },
+                        {
+                            "value": "sabzevar",
+                            "label": "سبزوار"
+                        },
+                        {
+                            "value": "khoy",
+                            "label": "خوی"
+                        },
+                        {
+                            "value": "nationwide",
+                            "label": "سراسر کشور"
+                        },
+                        {
+                            "value": "abroad",
+                            "label": "خارج از کشور"
+                        }
+                    ],
+                    "multiple": false
+                },
+                "is_required": false,
+                "sort_order": 5
+            },
+            {
+                "key": "cities_of_activity",
+                "label": "شهرهای محل فعالیت",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "tehran",
+                            "label": "تهران"
+                        },
+                        {
+                            "value": "karaj",
+                            "label": "کرج"
+                        },
+                        {
+                            "value": "isfahan",
+                            "label": "اصفهان"
+                        },
+                        {
+                            "value": "mashhad",
+                            "label": "مشهد"
+                        },
+                        {
+                            "value": "tabriz",
+                            "label": "تبریز"
+                        },
+                        {
+                            "value": "shiraz",
+                            "label": "شیراز"
+                        },
+                        {
+                            "value": "ahvaz",
+                            "label": "اهواز"
+                        },
+                        {
+                            "value": "qom",
+                            "label": "قم"
+                        },
+                        {
+                            "value": "kerman",
+                            "label": "کرمان"
+                        },
+                        {
+                            "value": "rasht",
+                            "label": "رشت"
+                        },
+                        {
+                            "value": "zahedan",
+                            "label": "زاهدان"
+                        },
+                        {
+                            "value": "urmia",
+                            "label": "ارومیه"
+                        },
+                        {
+                            "value": "hamedan",
+                            "label": "همدان"
+                        },
+                        {
+                            "value": "kermanshah",
+                            "label": "کرمانشاه"
+                        },
+                        {
+                            "value": "ardabil",
+                            "label": "اردبیل"
+                        },
+                        {
+                            "value": "bandar_abbas",
+                            "label": "بندرعباس"
+                        },
+                        {
+                            "value": "zanjan",
+                            "label": "زنجان"
+                        },
+                        {
+                            "value": "sanandaj",
+                            "label": "سنندج"
+                        },
+                        {
+                            "value": "qazvin",
+                            "label": "قزوین"
+                        },
+                        {
+                            "value": "yazd",
+                            "label": "یزد"
+                        },
+                        {
+                            "value": "sari",
+                            "label": "ساری"
+                        },
+                        {
+                            "value": "gorgan",
+                            "label": "گرگان"
+                        },
+                        {
+                            "value": "bushehr",
+                            "label": "بوشهر"
+                        },
+                        {
+                            "value": "khorramabad",
+                            "label": "خرم‌آباد"
+                        },
+                        {
+                            "value": "ilam",
+                            "label": "ایلام"
+                        },
+                        {
+                            "value": "birjand",
+                            "label": "بیرجند"
+                        },
+                        {
+                            "value": "shahrekord",
+                            "label": "شهرکرد"
+                        },
+                        {
+                            "value": "bojnord",
+                            "label": "بجنورد"
+                        },
+                        {
+                            "value": "arak",
+                            "label": "اراک"
+                        },
+                        {
+                            "value": "kashan",
+                            "label": "کاشان"
+                        },
+                        {
+                            "value": "abadan",
+                            "label": "آبادان"
+                        },
+                        {
+                            "value": "najafabad",
+                            "label": "نجف‌آباد"
+                        },
+                        {
+                            "value": "sabzevar",
+                            "label": "سبزوار"
+                        },
+                        {
+                            "value": "khoy",
+                            "label": "خوی"
+                        },
+                        {
+                            "value": "nationwide",
+                            "label": "سراسر کشور"
+                        },
+                        {
+                            "value": "abroad",
+                            "label": "خارج از کشور"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 6
+            },
+            {
+                "key": "bio",
+                "label": "بیوگرافی کامل",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 7
+            },
+            {
+                "key": "photo_gallery",
+                "label": "گالری تصاویر",
+                "type": "gallery",
+                "options": {
+                    "max": 50
+                },
+                "is_required": false,
+                "sort_order": 8
+            },
+            {
+                "key": "video_gallery",
+                "label": "گالری ویدئو",
+                "type": "video_gallery",
+                "options": {
+                    "max": 10
+                },
+                "is_required": false,
+                "sort_order": 9
+            },
+            {
+                "key": "resume_pdf",
+                "label": "رزومه حرفه‌ای (PDF)",
+                "type": "file",
+                "options": {
+                    "accepted": "application/pdf"
+                },
+                "is_required": false,
+                "sort_order": 10
+            },
+            {
+                "key": "age",
+                "label": "سن",
+                "type": "number",
+                "options": null,
+                "is_required": false,
+                "sort_order": 11
+            },
+            {
+                "key": "height",
+                "label": "قد (سانتی‌متر)",
+                "type": "number",
+                "options": null,
+                "is_required": false,
+                "sort_order": 12
+            },
+            {
+                "key": "weight",
+                "label": "وزن (کیلوگرم)",
+                "type": "number",
+                "options": null,
+                "is_required": false,
+                "sort_order": 13
+            },
+            {
+                "key": "eye_color",
+                "label": "رنگ چشم",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "black",
+                            "label": "مشکی"
+                        },
+                        {
+                            "value": "brown",
+                            "label": "قهوه‌ای"
+                        },
+                        {
+                            "value": "hazel",
+                            "label": "فندقی"
+                        },
+                        {
+                            "value": "green",
+                            "label": "سبز"
+                        },
+                        {
+                            "value": "blue",
+                            "label": "آبی"
+                        },
+                        {
+                            "value": "gray",
+                            "label": "خاکستری"
+                        },
+                        {
+                            "value": "amber",
+                            "label": "عسلی"
+                        },
+                        {
+                            "value": "mixed",
+                            "label": "دو رنگ"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 14
+            },
+            {
+                "key": "hair_color",
+                "label": "رنگ مو",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "black",
+                            "label": "مشکی"
+                        },
+                        {
+                            "value": "dark_brown",
+                            "label": "قهوه‌ای تیره"
+                        },
+                        {
+                            "value": "light_brown",
+                            "label": "قهوه‌ای روشن"
+                        },
+                        {
+                            "value": "blonde",
+                            "label": "بلوند"
+                        },
+                        {
+                            "value": "dark_blonde",
+                            "label": "بلوند تیره"
+                        },
+                        {
+                            "value": "red",
+                            "label": "قرمز / بورزردی"
+                        },
+                        {
+                            "value": "gray",
+                            "label": "خاکستری / نقره‌ای"
+                        },
+                        {
+                            "value": "white",
+                            "label": "سفید"
+                        },
+                        {
+                            "value": "bald",
+                            "label": "تراشیده"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 15
+            },
+            {
+                "key": "edu",
+                "label": "تحصیلات",
+                "type": "select",
+                "options": {
+                    "items": [
+                        {
+                            "value": "edu-1",
+                            "label": "دیپلم"
+                        },
+                        {
+                            "value": "edu-2",
+                            "label": "لیسانس"
+                        }
+                    ],
+                    "multiple": false
+                },
+                "is_required": false,
+                "sort_order": 15
+            },
+            {
+                "key": "physical_features",
+                "label": "ویژگی‌های ظاهری",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "tall",
+                            "label": "قد بلند"
+                        },
+                        {
+                            "value": "medium_height",
+                            "label": "قد متوسط"
+                        },
+                        {
+                            "value": "short",
+                            "label": "قد کوتاه"
+                        },
+                        {
+                            "value": "athletic",
+                            "label": "اندام ورزشکاری"
+                        },
+                        {
+                            "value": "slim",
+                            "label": "لاغر"
+                        },
+                        {
+                            "value": "normal_build",
+                            "label": "اندام معمولی"
+                        },
+                        {
+                            "value": "large_build",
+                            "label": "اندام درشت"
+                        },
+                        {
+                            "value": "beard",
+                            "label": "ریش و سبیل"
+                        },
+                        {
+                            "value": "bald_head",
+                            "label": "سر طاس / نیمه‌طاس"
+                        },
+                        {
+                            "value": "tattoo",
+                            "label": "خالکوبی"
+                        },
+                        {
+                            "value": "glasses",
+                            "label": "عینک"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 16
+            },
+            {
+                "key": "physical_condition",
+                "label": "وضعیت جسمانی",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 17
+            },
+            {
+                "key": "abilities",
+                "label": "توانایی‌ها و مهارت‌ها",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "car_driving",
+                            "label": "رانندگی خودرو"
+                        },
+                        {
+                            "value": "motorcycle",
+                            "label": "رانندگی موتورسیکلت"
+                        },
+                        {
+                            "value": "boating",
+                            "label": "قایق‌رانی"
+                        },
+                        {
+                            "value": "dance",
+                            "label": "رقص"
+                        },
+                        {
+                            "value": "singing",
+                            "label": "آواز"
+                        },
+                        {
+                            "value": "acrobatics",
+                            "label": "آکروبات"
+                        },
+                        {
+                            "value": "horse_riding",
+                            "label": "اسب‌سواری"
+                        },
+                        {
+                            "value": "swimming",
+                            "label": "شنا"
+                        },
+                        {
+                            "value": "martial_arts",
+                            "label": "هنرهای رزمی"
+                        },
+                        {
+                            "value": "fencing",
+                            "label": "شمشیربازی"
+                        },
+                        {
+                            "value": "skiing",
+                            "label": "اسکی"
+                        },
+                        {
+                            "value": "climbing",
+                            "label": "کوه‌نوردی / صخره‌نوردی"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 18
+            },
+            {
+                "key": "extra_skills",
+                "label": "سایر مهارت‌های خاص",
+                "type": "list",
+                "options": {
+                    "item_label": "مهارت"
+                },
+                "is_required": false,
+                "sort_order": 19
+            },
+            {
+                "key": "languages",
+                "label": "زبان‌ها",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "fa",
+                            "label": "فارسی"
+                        },
+                        {
+                            "value": "en",
+                            "label": "انگلیسی"
+                        },
+                        {
+                            "value": "tr",
+                            "label": "ترکی"
+                        },
+                        {
+                            "value": "ar",
+                            "label": "عربی"
+                        },
+                        {
+                            "value": "fr",
+                            "label": "فرانسوی"
+                        },
+                        {
+                            "value": "de",
+                            "label": "آلمانی"
+                        },
+                        {
+                            "value": "ru",
+                            "label": "روسی"
+                        },
+                        {
+                            "value": "it",
+                            "label": "ایتالیایی"
+                        },
+                        {
+                            "value": "es",
+                            "label": "اسپانیایی"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 20
+            },
+            {
+                "key": "dialects",
+                "label": "گویش‌ها",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "azeri_turkish",
+                            "label": "ترکی آذری"
+                        },
+                        {
+                            "value": "kurdish",
+                            "label": "کردی"
+                        },
+                        {
+                            "value": "luri",
+                            "label": "لری"
+                        },
+                        {
+                            "value": "gilaki",
+                            "label": "گیلکی"
+                        },
+                        {
+                            "value": "mazandarani",
+                            "label": "مازندرانی"
+                        },
+                        {
+                            "value": "arabic_khu",
+                            "label": "عربی خوزستانی"
+                        },
+                        {
+                            "value": "baluchi",
+                            "label": "بلوچی"
+                        },
+                        {
+                            "value": "isfahani",
+                            "label": "اصفهانی"
+                        },
+                        {
+                            "value": "shirazi",
+                            "label": "شیرازی"
+                        },
+                        {
+                            "value": "tehrani",
+                            "label": "تهرانی"
+                        },
+                        {
+                            "value": "khorasani",
+                            "label": "خراسانی"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 21
+            },
+            {
+                "key": "special_abilities_desc",
+                "label": "توضیح توانایی‌های ویژه",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 22
+            },
+            {
+                "key": "special_abilities_docs",
+                "label": "مدارک توانایی‌های ویژه",
+                "type": "gallery",
+                "options": {
+                    "max": 10
+                },
+                "is_required": false,
+                "sort_order": 23
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 8,
+                "slug": "film_actor",
+                "name": "بازیگر فیلم",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 9,
+                "slug": "theater_actor",
+                "name": "بازیگر تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 10,
+                "slug": "voice_actor",
+                "name": "صداپیشه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 11,
+                "slug": "stunt_double",
+                "name": "بدلکار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 12,
+                "slug": "extras",
+                "name": "سیاهی لشکر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 13,
+                "slug": "medical_actor",
+                "name": "بازیگر پزشکی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 14,
+                "slug": "puppeteer",
+                "name": "عروسک‌گردان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 67,
+                "slug": "Child-Actor",
+                "name": "بازیگر کودک",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 69,
+                "slug": "Influencer",
+                "name": "اینفلوئنسر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 273,
+                "slug": "بازیگر سینما",
+                "name": "بازیگر سینما",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 274,
+                "slug": "بازیگر تلویزیون و سریال",
+                "name": "بازیگر تلویزیون و سریال",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 275,
+                "slug": "بازیگر نوجوان",
+                "name": "بازیگر نوجوان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 276,
+                "slug": "بازیگر تبلیغاتی",
+                "name": "بازیگر تبلیغاتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 277,
+                "slug": "هنرور",
+                "name": "هنرور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 278,
+                "slug": "مدل",
+                "name": "مدل",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 279,
+                "slug": "پرفورمر",
+                "name": "پرفورمر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 441,
+                "slug": "آهنگساز",
+                "name": "آهنگساز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 457,
+                "slug": "آهنگساز تئاتر",
+                "name": "آهنگساز تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 459,
+                "slug": "تدوینگر و میکسر دوبله",
+                "name": "تدوینگر و میکسر دوبله",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 435,
+                "slug": "مدیر اجرایی جشنواره",
+                "name": "مدیر اجرایی جشنواره",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 436,
+                "slug": "گوینده نریشن",
+                "name": "گوینده نریشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 437,
+                "slug": "مجری تلویزیونی",
+                "name": "مجری تلویزیونی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 438,
+                "slug": "مجری صحنه",
+                "name": "مجری صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 439,
+                "slug": "مجری",
+                "name": "مجری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 440,
+                "slug": "مجری برنامه سینمایی",
+                "name": "مجری برنامه سینمایی",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 3,
+        "slug": "producer",
+        "name": "تهیه‌کننده",
+        "description": "پروفایل تهیه‌کنندگان و استودیوها",
+        "fields": [
+            {
+                "key": "company_name",
+                "label": "نام شرکت/استودیو",
+                "type": "text",
+                "options": null,
+                "is_required": true,
+                "sort_order": 1
+            },
+            {
+                "key": "work_history",
+                "label": "سابقه کاری و پروژه‌های قبلی",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "logo",
+                "label": "لوگو",
+                "type": "file",
+                "options": {
+                    "accepted": "image/*"
+                },
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "company_images",
+                "label": "تصاویر شرکت",
+                "type": "gallery",
+                "options": {
+                    "max": 20
+                },
+                "is_required": false,
+                "sort_order": 4
+            },
+            {
+                "key": "contact_info",
+                "label": "اطلاعات تماس حرفه‌ای",
+                "type": "json",
+                "options": null,
+                "is_required": false,
+                "sort_order": 5
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 34,
+                "slug": "executive_producer",
+                "name": "تهیه‌کننده اجرایی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 57,
+                "slug": "Investor",
+                "name": "سرمایه‌گذار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 251,
+                "slug": "line_producer",
+                "name": "مدیر تولید",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 36,
+                "slug": "unit_production_manager",
+                "name": "مدیر واحد تولید",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 58,
+                "slug": "Executive-Producer",
+                "name": "مجری طرح",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 59,
+                "slug": "Project-Manager",
+                "name": "مدیر پروژه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 35,
+                "slug": "Production-Manager",
+                "name": "مدیر تولید",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 61,
+                "slug": "Commercial-Manager",
+                "name": "مدیر بازرگانی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 62,
+                "slug": "Project-Finance-Manager",
+                "name": "مدیر امور مالی پروژه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 63,
+                "slug": "istribution-and-Exhibition-Manager",
+                "name": "مدیر پخش و اکران",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 64,
+                "slug": "Content-Distribution-Manager",
+                "name": "مدیر توزیع آثار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 65,
+                "slug": "Marketing-and-Sales-Manager",
+                "name": "مدیر بازاریابی و فروش",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 60,
+                "slug": "Procurement-Manager",
+                "name": "مدیر تدارکات",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 66,
+                "slug": "International-Affairs-Manager",
+                "name": "مدیر امور بین‌الملل",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 267,
+                "slug": "تهیه‌کننده",
+                "name": "تهیه‌کننده",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 268,
+                "slug": "تهیه‌کننده و سرمایه‌گذار",
+                "name": "تهیه‌کننده و سرمایه‌گذار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 269,
+                "slug": "سرمایه‌گذار فردی",
+                "name": "سرمایه‌گذار فردی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 270,
+                "slug": "نماینده شرکت سرمایه‌گذاری",
+                "name": "نماینده شرکت سرمایه‌گذاری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 271,
+                "slug": "نماینده برند یا سازمان",
+                "name": "نماینده برند یا سازمان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 272,
+                "slug": "شریک تجاری پروژه",
+                "name": "شریک تجاری پروژه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 451,
+                "slug": "بازیگر تئاتر",
+                "name": "بازیگر تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 458,
+                "slug": "اپراتور پخش",
+                "name": "اپراتور پخش",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 452,
+                "slug": "بازیگر سینما",
+                "name": "بازیگر سینما",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 453,
+                "slug": "دستیار اول کارگردان",
+                "name": "دستیار اول کارگردان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 454,
+                "slug": "برنامهریز",
+                "name": "برنامهریز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 455,
+                "slug": "آهنگساز تئاتر",
+                "name": "آهنگساز تئاتر",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 15,
+        "slug": "film_critic",
+        "name": "نقدکننده فیلم",
+        "description": "منتقدان و نویسندگان نقد سینمایی — برای ثبت نقد حرفه‌ای و دریافت دعوت از کارگردانان",
+        "fields": [
+            {
+                "key": "critic_bio",
+                "label": "بیوگرافی و رویکرد نقد",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 1
+            },
+            {
+                "key": "review_specialties",
+                "label": "تخصص‌های نقد",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "feature",
+                            "label": "فیلم بلند"
+                        },
+                        {
+                            "value": "short",
+                            "label": "فیلم کوتاه"
+                        },
+                        {
+                            "value": "documentary",
+                            "label": "مستند"
+                        },
+                        {
+                            "value": "animation",
+                            "label": "انیمیشن"
+                        },
+                        {
+                            "value": "festival",
+                            "label": "جشنواره‌ای"
+                        },
+                        {
+                            "value": "indie",
+                            "label": "سینمای مستقل"
+                        },
+                        {
+                            "value": "series",
+                            "label": "سریال"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "sample_reviews",
+                "label": "نمونه نقدها (لینک یا متن)",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "accepts_paid_reviews",
+                "label": "پذیرش دعوت نقد پولی",
+                "type": "select",
+                "options": {
+                    "items": [],
+                    "multiple": false
+                },
+                "is_required": false,
+                "sort_order": 4
+            },
+            {
+                "key": "typical_fee",
+                "label": "تعرفه تقریبی نقد (تومان)",
+                "type": "number",
+                "options": null,
+                "is_required": false,
+                "sort_order": 5
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 222,
+                "slug": "Film-Critic",
+                "name": "منتقد فیلم",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 223,
+                "slug": "short-movie-critic",
+                "name": "Film Critic",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 224,
+                "slug": "Documentary-Critic",
+                "name": "منتقد مستند",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 225,
+                "slug": "Entertainment-Reporter",
+                "name": "خبرنگار سینمایی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 226,
+                "slug": "Television-Reporter",
+                "name": "خبرنگار تلویزیونی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 227,
+                "slug": "Arts-Culture-Reporter",
+                "name": "خبرنگار فرهنگی و هنری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 228,
+                "slug": "Red-Carpet-Reporter",
+                "name": "خبرنگار فرش قرمز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 229,
+                "slug": "Behind-the-Scenes-Reporter",
+                "name": "خبرنگار پشت صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 230,
+                "slug": "Interviewer",
+                "name": "مصاحبه‌گر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 231,
+                "slug": "Film-Journalist",
+                "name": "روزنامه‌نگار سینمایی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 232,
+                "slug": "Multimedia-Journalist",
+                "name": "خبرنگار چندرسانه‌ای",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 233,
+                "slug": "Entertainment-Photojournalist",
+                "name": "عکاس خبری سینما",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 314,
+                "slug": "منتقد سینما",
+                "name": "منتقد سینما",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 315,
+                "slug": "تحلیل‌گر فیلم",
+                "name": "تحلیل‌گر فیلم",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 316,
+                "slug": "منتقد سریال",
+                "name": "منتقد سریال",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 317,
+                "slug": "منتقد تئاتر",
+                "name": "منتقد تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 318,
+                "slug": "منتقد انیمیشن",
+                "name": "منتقد انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 319,
+                "slug": "پژوهشگر سینما",
+                "name": "پژوهشگر سینما",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 320,
+                "slug": "نویسنده نقد",
+                "name": "نویسنده نقد",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 321,
+                "slug": "ویدیو بلاگر سینمایی",
+                "name": "ویدیو بلاگر سینمایی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 322,
+                "slug": "پادکستر سینمایی",
+                "name": "پادکستر سینمایی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 323,
+                "slug": "مدرس تحلیل فیلم",
+                "name": "مدرس تحلیل فیلم",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 324,
+                "slug": "مجری برنامه سینمایی",
+                "name": "مجری برنامه سینمایی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 325,
+                "slug": "دبیر بخش سینما",
+                "name": "دبیر بخش سینما",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 4,
+        "slug": "director",
+        "name": "کارگردان",
+        "description": "کارگردانان سینما، تئاتر و موزیک‌ویدئو",
+        "fields": [
+            {
+                "key": "artistic_bio",
+                "label": "بیوگرافی هنری",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 1
+            },
+            {
+                "key": "directing_genres",
+                "label": "ژانرهای مورد علاقه",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "drama",
+                            "label": "درام"
+                        },
+                        {
+                            "value": "comedy",
+                            "label": "کمدی"
+                        },
+                        {
+                            "value": "action",
+                            "label": "اکشن"
+                        },
+                        {
+                            "value": "thriller",
+                            "label": "هیجان‌انگیز"
+                        },
+                        {
+                            "value": "horror",
+                            "label": "ترسناک"
+                        },
+                        {
+                            "value": "romance",
+                            "label": "عاشقانه"
+                        },
+                        {
+                            "value": "documentary",
+                            "label": "مستند"
+                        },
+                        {
+                            "value": "animation",
+                            "label": "انیمیشن"
+                        },
+                        {
+                            "value": "musical",
+                            "label": "موزیکال"
+                        },
+                        {
+                            "value": "historical",
+                            "label": "تاریخی"
+                        },
+                        {
+                            "value": "sci_fi",
+                            "label": "علمی‌تخیلی"
+                        },
+                        {
+                            "value": "art_film",
+                            "label": "هنری"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "directing_style",
+                "label": "سبک و رویکرد کارگردانی",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "portfolio",
+                "label": "پورتفولیو پروژه‌ها",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 4
+            },
+            {
+                "key": "awards",
+                "label": "جوایز و افتخارات",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 5
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 1,
+                "slug": "film_director",
+                "name": "کارگردان فیلم",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 236,
+                "slug": "assistant_director",
+                "name": "دستیار کارگردان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 3,
+                "slug": "tv_director",
+                "name": "کارگردان سریال",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 4,
+                "slug": "documentary_director",
+                "name": "کارگردان مستند",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 2,
+                "slug": "assistant-Director-First-AD",
+                "name": "دستیار  اول کارگردان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 5,
+                "slug": "theater_director",
+                "name": "کارگردان تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 6,
+                "slug": "music_video_director",
+                "name": "کارگردان موزیک‌ویدئو",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 54,
+                "slug": "Production-Coordinator",
+                "name": "برنامه ریز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 7,
+                "slug": "commercial_director",
+                "name": "کارگردان تبلیغات",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 53,
+                "slug": "کارگردان-سوشال-مدیا",
+                "name": "کارگردان سوشال مدیا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 55,
+                "slug": "Behind-the-Scenes-Director",
+                "name": "کارگردان پشت صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 68,
+                "slug": "Architect-of-Moments",
+                "name": "معمار لحظه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 258,
+                "slug": "کارگردان",
+                "name": "کارگردان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 259,
+                "slug": "دستیار اول کارگردان",
+                "name": "دستیار اول کارگردان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 260,
+                "slug": "دستیار دوم کارگردان",
+                "name": "دستیار دوم کارگردان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 261,
+                "slug": "منشی صحنه",
+                "name": "منشی صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 262,
+                "slug": "برنامه‌ریز",
+                "name": "برنامه‌ریز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 263,
+                "slug": "کارگردان تیزر",
+                "name": "کارگردان تیزر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 264,
+                "slug": "کارگردان تلویزیونی",
+                "name": "کارگردان تلویزیونی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 265,
+                "slug": "کارگردان هنری",
+                "name": "کارگردان هنری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 266,
+                "slug": "کارگردان انیمیشن",
+                "name": "کارگردان انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 434,
+                "slug": "آهنگساز تئاتر",
+                "name": "آهنگساز تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 456,
+                "slug": "دستیار کارگردان تئاتر",
+                "name": "دستیار کارگردان تئاتر",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 18,
+        "slug": "Cinematography",
+        "name": "تصویر",
+        "description": null,
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 77,
+                "slug": "نورپرداز",
+                "name": "نورپرداز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 70,
+                "slug": "Director-of-Photography",
+                "name": "مدیر فیلمبرداری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 71,
+                "slug": "Camera-Operator",
+                "name": "فیلمبردار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 72,
+                "slug": "First-Assistant-Camera",
+                "name": "دستیار اول فیلمبردار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 73,
+                "slug": "Videographer",
+                "name": "تصویربردار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 74,
+                "slug": "Drone-Camera-Operator",
+                "name": "تصویربردار هوایی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 75,
+                "slug": "Unit-Still-Photographer",
+                "name": "عکاس صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 76,
+                "slug": "Advertising-Photographer",
+                "name": "عکاس تبلیغاتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 78,
+                "slug": "Focus-Puller",
+                "name": "فوکوس‌من",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 5,
+        "slug": "Makeup",
+        "name": "گریم",
+        "description": "گریمورها، نور، صدا، تدوین و عوامل فنی",
+        "fields": [
+            {
+                "key": "specialty",
+                "label": "تخصص اصلی",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "makeup",
+                            "label": "گریم"
+                        },
+                        {
+                            "value": "costume",
+                            "label": "لباس و طراحی"
+                        },
+                        {
+                            "value": "lighting",
+                            "label": "نور"
+                        },
+                        {
+                            "value": "sound",
+                            "label": "صدا"
+                        },
+                        {
+                            "value": "editing",
+                            "label": "تدوین"
+                        },
+                        {
+                            "value": "vfx",
+                            "label": "جلوه‌های بصری (VFX)"
+                        },
+                        {
+                            "value": "camera",
+                            "label": "فیلمبرداری"
+                        },
+                        {
+                            "value": "art_direction",
+                            "label": "طراحی صحنه"
+                        },
+                        {
+                            "value": "production",
+                            "label": "تهیه و مدیریت فیلمبرداری"
+                        },
+                        {
+                            "value": "stunt",
+                            "label": "بدلکاری"
+                        },
+                        {
+                            "value": "casting",
+                            "label": "کستینگ"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 1
+            },
+            {
+                "key": "portfolio_gallery",
+                "label": "نمونه‌کارها (گالری Before/After)",
+                "type": "gallery",
+                "options": {
+                    "max": 30
+                },
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "equipment",
+                "label": "تجهیزات موجود",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "lighting_kit",
+                            "label": "کیت نور"
+                        },
+                        {
+                            "value": "sound_kit",
+                            "label": "کیت صدا"
+                        },
+                        {
+                            "value": "camera_rig",
+                            "label": "ریگ دوربین"
+                        },
+                        {
+                            "value": "makeup_kit",
+                            "label": "جعبه گریم حرفه‌ای"
+                        },
+                        {
+                            "value": "costume_stock",
+                            "label": "آرشیو لباس"
+                        },
+                        {
+                            "value": "editing_suite",
+                            "label": "اتاق تدوین"
+                        },
+                        {
+                            "value": "dolly_crane",
+                            "label": "دالی / جرثقیل"
+                        },
+                        {
+                            "value": "drone",
+                            "label": "درون / هوایی"
+                        },
+                        {
+                            "value": "steadicam",
+                            "label": "استدی‌کم"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "activity_region",
+                "label": "محدوده جغرافیایی فعالیت",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "tehran",
+                            "label": "تهران"
+                        },
+                        {
+                            "value": "isfahan",
+                            "label": "اصفهان"
+                        },
+                        {
+                            "value": "shiraz",
+                            "label": "شیراز"
+                        },
+                        {
+                            "value": "mashhad",
+                            "label": "مشهد"
+                        },
+                        {
+                            "value": "tabriz",
+                            "label": "تبریز"
+                        },
+                        {
+                            "value": "karaj",
+                            "label": "کرج"
+                        },
+                        {
+                            "value": "ahvaz",
+                            "label": "اهواز"
+                        },
+                        {
+                            "value": "rasht",
+                            "label": "رشت"
+                        },
+                        {
+                            "value": "nationwide",
+                            "label": "سراسر کشور"
+                        },
+                        {
+                            "value": "abroad",
+                            "label": "خارج از کشور"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 4
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 33,
+                "slug": "makeup_artist",
+                "name": "گریمور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 90,
+                "slug": "Hair-Stylist",
+                "name": "آرایشگر مو",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 24,
+                "slug": "foley_artist",
+                "name": "فولی من",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 91,
+                "slug": "Special-Makeup-Effects-Designer",
+                "name": "طراح جلوه‌های ویژه گریم",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 92,
+                "slug": "Makeup-Assistant",
+                "name": "دستیار گریم",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 93,
+                "slug": "Mask-Designer",
+                "name": "طراح ماسک",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 29,
+        "slug": "crew",
+        "name": "عامل فنی",
+        "description": "نور، صدا، تدوین، گریم، تصویر و سایر عوامل فنی",
+        "fields": [
+            {
+                "key": "specialty",
+                "label": "تخصص اصلی",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "makeup",
+                            "label": "گریم"
+                        },
+                        {
+                            "value": "costume",
+                            "label": "لباس و طراحی"
+                        },
+                        {
+                            "value": "lighting",
+                            "label": "نور"
+                        },
+                        {
+                            "value": "sound",
+                            "label": "صدا"
+                        },
+                        {
+                            "value": "editing",
+                            "label": "تدوین"
+                        },
+                        {
+                            "value": "vfx",
+                            "label": "جلوه‌های بصری (VFX)"
+                        },
+                        {
+                            "value": "camera",
+                            "label": "فیلمبرداری"
+                        },
+                        {
+                            "value": "art_direction",
+                            "label": "طراحی صحنه"
+                        },
+                        {
+                            "value": "production",
+                            "label": "تهیه و مدیریت فیلمبرداری"
+                        },
+                        {
+                            "value": "stunt",
+                            "label": "بدلکاری"
+                        },
+                        {
+                            "value": "casting",
+                            "label": "کستینگ"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 1
+            },
+            {
+                "key": "portfolio_gallery",
+                "label": "نمونه‌کارها (گالری Before/After)",
+                "type": "gallery",
+                "options": {
+                    "max": 30
+                },
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "equipment",
+                "label": "تجهیزات موجود",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "lighting_kit",
+                            "label": "کیت نور"
+                        },
+                        {
+                            "value": "sound_kit",
+                            "label": "کیت صدا"
+                        },
+                        {
+                            "value": "camera_rig",
+                            "label": "ریگ دوربین"
+                        },
+                        {
+                            "value": "makeup_kit",
+                            "label": "جعبه گریم حرفه‌ای"
+                        },
+                        {
+                            "value": "costume_stock",
+                            "label": "آرشیو لباس"
+                        },
+                        {
+                            "value": "editing_suite",
+                            "label": "اتاق تدوین"
+                        },
+                        {
+                            "value": "dolly_crane",
+                            "label": "دالی / جرثقیل"
+                        },
+                        {
+                            "value": "drone",
+                            "label": "درون / هوایی"
+                        },
+                        {
+                            "value": "steadicam",
+                            "label": "استدی‌کم"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "activity_region",
+                "label": "محدوده جغرافیایی فعالیت",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "tehran",
+                            "label": "تهران"
+                        },
+                        {
+                            "value": "isfahan",
+                            "label": "اصفهان"
+                        },
+                        {
+                            "value": "shiraz",
+                            "label": "شیراز"
+                        },
+                        {
+                            "value": "mashhad",
+                            "label": "مشهد"
+                        },
+                        {
+                            "value": "tabriz",
+                            "label": "تبریز"
+                        },
+                        {
+                            "value": "karaj",
+                            "label": "کرج"
+                        },
+                        {
+                            "value": "ahvaz",
+                            "label": "اهواز"
+                        },
+                        {
+                            "value": "rasht",
+                            "label": "رشت"
+                        },
+                        {
+                            "value": "nationwide",
+                            "label": "سراسر کشور"
+                        },
+                        {
+                            "value": "abroad",
+                            "label": "خارج از کشور"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 4
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 237,
+                "slug": "sound_recordist",
+                "name": "صدابردار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 238,
+                "slug": "boom_operator",
+                "name": "صدابردار سر صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 239,
+                "slug": "sound_designer",
+                "name": "طراح صدا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 240,
+                "slug": "foley_artist",
+                "name": "فولی من",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 241,
+                "slug": "dubbing_mixer",
+                "name": "صداگذار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 242,
+                "slug": "editor",
+                "name": "تدوین‌گر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 243,
+                "slug": "online_editor",
+                "name": "تدوین‌گر آنلاین",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 244,
+                "slug": "colorist",
+                "name": "اصلاح رنگ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 245,
+                "slug": "motion_graphics",
+                "name": "موشن‌گرافیست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 246,
+                "slug": "vfx_artist",
+                "name": "جلوه‌های ویژه (VFX)",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 247,
+                "slug": "cinematographer",
+                "name": "فیلمبردار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 248,
+                "slug": "gaffer",
+                "name": "نورپرداز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 249,
+                "slug": "makeup_artist",
+                "name": "گریمور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 250,
+                "slug": "costume_designer",
+                "name": "طراح لباس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 326,
+                "slug": "مدیر فیلم‌برداری",
+                "name": "مدیر فیلم‌برداری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 327,
+                "slug": "فیلم‌بردار",
+                "name": "فیلم‌بردار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 328,
+                "slug": "دستیار اول دوربین",
+                "name": "دستیار اول دوربین",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 329,
+                "slug": "دستیار دوم دوربین",
+                "name": "دستیار دوم دوربین",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 330,
+                "slug": "اپراتور دوربین",
+                "name": "اپراتور دوربین",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 331,
+                "slug": "فوکس‌پولر",
+                "name": "فوکس‌پولر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 332,
+                "slug": "DIT",
+                "name": "DIT",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 333,
+                "slug": "عکاس صحنه",
+                "name": "عکاس صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 334,
+                "slug": "طراح نور",
+                "name": "طراح نور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 335,
+                "slug": "گافر",
+                "name": "گافر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 336,
+                "slug": "دستیار نور",
+                "name": "دستیار نور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 337,
+                "slug": "برق‌کار صحنه",
+                "name": "برق‌کار صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 338,
+                "slug": "اپراتور نور",
+                "name": "اپراتور نور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 339,
+                "slug": "صدابردار صحنه",
+                "name": "صدابردار صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 340,
+                "slug": "دستیار صدابردار",
+                "name": "دستیار صدابردار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 341,
+                "slug": "بوم‌من",
+                "name": "بوم‌من",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 342,
+                "slug": "تدوینگر صدا",
+                "name": "تدوینگر صدا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 343,
+                "slug": "میکسر صدا",
+                "name": "میکسر صدا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 344,
+                "slug": "مهندس صدا",
+                "name": "مهندس صدا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 345,
+                "slug": "صدابردار استودیو",
+                "name": "صدابردار استودیو",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 346,
+                "slug": "صدابردار پادکست",
+                "name": "صدابردار پادکست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 347,
+                "slug": "صدابردار اجرای زنده",
+                "name": "صدابردار اجرای زنده",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 348,
+                "slug": "مسئول پلی‌بک",
+                "name": "مسئول پلی‌بک",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 349,
+                "slug": "مسئول تجهیزات صدا",
+                "name": "مسئول تجهیزات صدا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 350,
+                "slug": "تدوینگر",
+                "name": "تدوینگر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 351,
+                "slug": "دستیار تدوین",
+                "name": "دستیار تدوین",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 352,
+                "slug": "تدوینگر تیزر",
+                "name": "تدوینگر تیزر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 353,
+                "slug": "تدوینگر مستند",
+                "name": "تدوینگر مستند",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 354,
+                "slug": "تدوینگر محتوای شبکه اجتماعی",
+                "name": "تدوینگر محتوای شبکه اجتماعی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 355,
+                "slug": "اصلاح‌گر رنگ",
+                "name": "اصلاح‌گر رنگ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 356,
+                "slug": "کالریست",
+                "name": "کالریست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 357,
+                "slug": "طراح جلوه‌های بصری",
+                "name": "طراح جلوه‌های بصری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 358,
+                "slug": "کامپوزیتور",
+                "name": "کامپوزیتور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 359,
+                "slug": "طراح تیتراژ",
+                "name": "طراح تیتراژ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 360,
+                "slug": "مسئول مدیریت فایل و خروجی",
+                "name": "مسئول مدیریت فایل و خروجی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 361,
+                "slug": "سوپروایزر VFX",
+                "name": "سوپروایزر VFX",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 362,
+                "slug": "هنرمند VFX",
+                "name": "هنرمند VFX",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 363,
+                "slug": "کامپوزیتور VFX",
+                "name": "کامپوزیتور VFX",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 364,
+                "slug": "روتوسکوپی آرتیست",
+                "name": "روتوسکوپی آرتیست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 365,
+                "slug": "ترکینگ آرتیست",
+                "name": "ترکینگ آرتیست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 366,
+                "slug": "جلوه‌های ویژه میدانی",
+                "name": "جلوه‌های ویژه میدانی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 367,
+                "slug": "طراح صحنه",
+                "name": "طراح صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 368,
+                "slug": "دکوراتور",
+                "name": "دکوراتور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 369,
+                "slug": "مدیر هنری",
+                "name": "مدیر هنری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 370,
+                "slug": "دستیار صحنه",
+                "name": "دستیار صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 371,
+                "slug": "پراپ‌مستر",
+                "name": "پراپ‌مستر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 372,
+                "slug": "سازنده دکور",
+                "name": "سازنده دکور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 373,
+                "slug": "طراح گریم",
+                "name": "طراح گریم",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 374,
+                "slug": "چهره‌پرداز",
+                "name": "چهره‌پرداز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 375,
+                "slug": "دستیار گریم",
+                "name": "دستیار گریم",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 376,
+                "slug": "گریم جلوه‌های ویژه",
+                "name": "گریم جلوه‌های ویژه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 377,
+                "slug": "کارگردان انیمیشن",
+                "name": "کارگردان انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 378,
+                "slug": "انیماتور دوبعدی",
+                "name": "انیماتور دوبعدی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 379,
+                "slug": "انیماتور سه‌بعدی",
+                "name": "انیماتور سه‌بعدی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 380,
+                "slug": "طراح کاراکتر",
+                "name": "طراح کاراکتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 381,
+                "slug": "طراح استوری‌بورد",
+                "name": "طراح استوری‌بورد",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 382,
+                "slug": "مدل‌ساز سه‌بعدی",
+                "name": "مدل‌ساز سه‌بعدی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 383,
+                "slug": "ریگر",
+                "name": "ریگر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 384,
+                "slug": "طراح محیط",
+                "name": "طراح محیط",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 385,
+                "slug": "طراح بک‌گراند",
+                "name": "طراح بک‌گراند",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 386,
+                "slug": "انیماتور استاپ‌موشن",
+                "name": "انیماتور استاپ‌موشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 387,
+                "slug": "انیماتور بازی",
+                "name": "انیماتور بازی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 388,
+                "slug": "مدیر فنی انیمیشن",
+                "name": "مدیر فنی انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 389,
+                "slug": "سرپرست تولید انیمیشن",
+                "name": "سرپرست تولید انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 390,
+                "slug": "عکاس تبلیغاتی",
+                "name": "عکاس تبلیغاتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 391,
+                "slug": "عکاس پرتره",
+                "name": "عکاس پرتره",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 392,
+                "slug": "عکاس صنعتی",
+                "name": "عکاس صنعتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 393,
+                "slug": "عکاس خبری",
+                "name": "عکاس خبری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 394,
+                "slug": "عکاس پشت صحنه",
+                "name": "عکاس پشت صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 395,
+                "slug": "رتوش‌کار",
+                "name": "رتوش‌کار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 396,
+                "slug": "طراح حرکت",
+                "name": "طراح حرکت",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 397,
+                "slug": "طراح رقص",
+                "name": "طراح رقص",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 398,
+                "slug": "رقصنده",
+                "name": "رقصنده",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 399,
+                "slug": "هماهنگ‌کننده بدلکاری",
+                "name": "هماهنگ‌کننده بدلکاری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 400,
+                "slug": "موتورسوار نمایشی",
+                "name": "موتورسوار نمایشی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 401,
+                "slug": "راننده نمایشی",
+                "name": "راننده نمایشی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 402,
+                "slug": "دستیار تولید",
+                "name": "دستیار تولید",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 403,
+                "slug": "مسئول تدارکات",
+                "name": "مسئول تدارکات",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 404,
+                "slug": "مسئول حمل‌ونقل",
+                "name": "مسئول حمل‌ونقل",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 405,
+                "slug": "راننده پروژه",
+                "name": "راننده پروژه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 406,
+                "slug": "مسئول اسکان",
+                "name": "مسئول اسکان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 407,
+                "slug": "مسئول پذیرایی",
+                "name": "مسئول پذیرایی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 408,
+                "slug": "مسئول خرید",
+                "name": "مسئول خرید",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 409,
+                "slug": "مسئول انبار",
+                "name": "مسئول انبار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 410,
+                "slug": "نیروی خدمات صحنه",
+                "name": "نیروی خدمات صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 411,
+                "slug": "هماهنگ‌کننده عوامل",
+                "name": "هماهنگ‌کننده عوامل",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 412,
+                "slug": "پیک یا رانر تولید",
+                "name": "پیک یا رانر تولید",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 413,
+                "slug": "پشتیبان لوکیشن",
+                "name": "پشتیبان لوکیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 414,
+                "slug": "عروسک‌گردان",
+                "name": "عروسک‌گردان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 415,
+                "slug": "طراح عروسک",
+                "name": "طراح عروسک",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 416,
+                "slug": "سازنده عروسک",
+                "name": "سازنده عروسک",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 417,
+                "slug": "کارگردان نمایش عروسکی",
+                "name": "کارگردان نمایش عروسکی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 418,
+                "slug": "مجری",
+                "name": "مجری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 419,
+                "slug": "مجری صحنه",
+                "name": "مجری صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 420,
+                "slug": "مجری تلویزیونی",
+                "name": "مجری تلویزیونی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 421,
+                "slug": "هماهنگ‌کننده رویداد",
+                "name": "هماهنگ‌کننده رویداد",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 422,
+                "slug": "مدیر اجرایی رویداد",
+                "name": "مدیر اجرایی رویداد",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 423,
+                "slug": "کارگردان تلویزیونی",
+                "name": "کارگردان تلویزیونی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 424,
+                "slug": "مدیر پخش",
+                "name": "مدیر پخش",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 425,
+                "slug": "اپراتور سوییچر",
+                "name": "اپراتور سوییچر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 426,
+                "slug": "اپراتور تله‌پرامپتر",
+                "name": "اپراتور تله‌پرامپتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 427,
+                "slug": "مترجم فیلم و سریال",
+                "name": "مترجم فیلم و سریال",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 428,
+                "slug": "مترجم زیرنویس",
+                "name": "مترجم زیرنویس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 429,
+                "slug": "مترجم هم‌زمان",
+                "name": "مترجم هم‌زمان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 430,
+                "slug": "مترجم شفاهی",
+                "name": "مترجم شفاهی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 431,
+                "slug": "ایجنت",
+                "name": "ایجنت",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 432,
+                "slug": "مدیر برنامه",
+                "name": "مدیر برنامه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 433,
+                "slug": "نماینده هنری",
+                "name": "نماینده هنری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 442,
+                "slug": "استنداپ",
+                "name": "استنداپ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 443,
+                "slug": "عکاسی",
+                "name": "عکاسی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 444,
+                "slug": "مشاور کارگردان",
+                "name": "مشاور کارگردان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 445,
+                "slug": "ایده پرداز",
+                "name": "ایده پرداز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 446,
+                "slug": "نویسنده تبلیغاتی",
+                "name": "نویسنده تبلیغاتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 447,
+                "slug": "ایجنت عوامل",
+                "name": "ایجنت عوامل",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 448,
+                "slug": "فیلم برداری",
+                "name": "فیلم برداری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 449,
+                "slug": "اصلاح رنگ و نور ، مشاوره اصلاح فیلم نامه",
+                "name": "اصلاح رنگ و نور ، مشاوره اصلاح فیلم نامه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 450,
+                "slug": "اپراتور پخش",
+                "name": "اپراتور پخش",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 6,
+        "slug": "venue_renter",
+        "name": "اجاره‌دهنده سالن و لوکیشن",
+        "description": "سالن‌ها و لوکیشن‌های اجاره‌ای",
+        "fields": [
+            {
+                "key": "venue_name",
+                "label": "نام سالن/لوکیشن",
+                "type": "text",
+                "options": null,
+                "is_required": true,
+                "sort_order": 1
+            },
+            {
+                "key": "address_map",
+                "label": "آدرس دقیق و نقشه",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "venue_gallery",
+                "label": "گالری تصاویر (حداقل ۱۰ عکس)",
+                "type": "gallery",
+                "options": {
+                    "max": 50
+                },
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "capacity_facilities",
+                "label": "ظرفیت و امکانات",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 4
+            },
+            {
+                "key": "rental_prices",
+                "label": "قیمت اجاره (ساعتی، روزانه، ماهانه)",
+                "type": "json",
+                "options": null,
+                "is_required": false,
+                "sort_order": 5
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 208,
+                "slug": "Event-Venue-Owner",
+                "name": "مالک سالن مراسم",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 209,
+                "slug": "Conference-Hall-Rental-Provider",
+                "name": "اجاره‌دهنده سالن همایش",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 210,
+                "slug": "Studio-Rental-Provider",
+                "name": "اجاره‌دهنده استودیو",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 213,
+                "slug": "Theater-Venue-Rental-Provider",
+                "name": "اجاره‌دهنده سالن تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 211,
+                "slug": "Filming-Location-Rental-Provider",
+                "name": "اجاره‌دهنده لوکیشن فیلم‌برداری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 212,
+                "slug": "Concert-Venue-Rental-Provider",
+                "name": "اجاره‌دهنده سالن کنسرت",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 214,
+                "slug": "Event-Space-Rental-Provider",
+                "name": "اجاره‌دهنده فضای برگزاری رویداد",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 215,
+                "slug": "Garden-Mansion-Rental-Provider",
+                "name": "اجاره‌دهنده باغ و عمارت",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 216,
+                "slug": "Industrial-Location-Rental-Provider",
+                "name": "اجاره‌دهنده فضای صنعتی (لوکیشن)",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 217,
+                "slug": "Outdoor-Venue-Rental-Provider",
+                "name": "اجاره‌دهنده فضای روباز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 218,
+                "slug": "Special-Location-Rental-Provider",
+                "name": "اجاره‌دهنده لوکیشن خاص",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 219,
+                "slug": "Location-Manager",
+                "name": "مدیر لوکیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 220,
+                "slug": "Location-Coordinator",
+                "name": "هماهنگ‌کننده لوکیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 221,
+                "slug": "Location-Scout",
+                "name": "مشاور انتخاب لوکیشن",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 7,
+        "slug": "educator",
+        "name": "مدرس و آموزش‌دهنده",
+        "description": "مدرسان و آموزش‌دهندگان هنر",
+        "fields": [
+            {
+                "key": "teaching_history",
+                "label": "سوابق تدریس",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 1
+            },
+            {
+                "key": "expertise",
+                "label": "زمینه تخصصی (بازیگری، کارگردانی، فیلمنامه‌نویسی و…)",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "certificates",
+                "label": "مدارک و گواهینامه‌ها",
+                "type": "file",
+                "options": {
+                    "accepted": [
+                        "application/pdf",
+                        "image/*"
+                    ]
+                },
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "intro_video",
+                "label": "نمونه تدریس (ویدئو معرفی)",
+                "type": "file",
+                "options": {
+                    "accepted": "video/*"
+                },
+                "is_required": false,
+                "sort_order": 4
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 42,
+                "slug": "acting_coach",
+                "name": "استاد بازیگری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 43,
+                "slug": "voice_coach",
+                "name": "مربی صدا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 44,
+                "slug": "directing_coach",
+                "name": "استاد کارگردانی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 45,
+                "slug": "dubbing_coach",
+                "name": "مربی دوبله",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 16,
+        "slug": "Production-Design-Costume-Design",
+        "name": "طراحی صحنه و لباس",
+        "description": "طراحان لباس، استایلیست و دستیار لباس سینما و تئاتر و طراحان صحنه و دستیاران",
+        "fields": [
+            {
+                "key": "specialties",
+                "label": "زمینه فعالیت",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "film_costume",
+                            "label": "لباس فیلم"
+                        },
+                        {
+                            "value": "theater_costume",
+                            "label": "لباس تئاتر"
+                        },
+                        {
+                            "value": "historical",
+                            "label": "لباس تاریخی"
+                        },
+                        {
+                            "value": "styling",
+                            "label": "استایل و چهره‌پردازی"
+                        },
+                        {
+                            "value": "assistant",
+                            "label": "دستیار لباس"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 1
+            },
+            {
+                "key": "portfolio_gallery",
+                "label": "نمونه‌کارها",
+                "type": "gallery",
+                "options": {
+                    "max": 30
+                },
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "bio",
+                "label": "درباره من",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 3
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 50,
+                "slug": "costume_designer",
+                "name": "طراح لباس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 51,
+                "slug": "assistant_costume",
+                "name": "دستیار لباس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 84,
+                "slug": "Production-Designer",
+                "name": "طراح صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 52,
+                "slug": "stylist",
+                "name": "استایلیست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 85,
+                "slug": "Set-Decorator",
+                "name": "دکوراتور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 86,
+                "slug": "Costume-Designer",
+                "name": "طراح لباس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 87,
+                "slug": "Costume-Tailor",
+                "name": "خیاط لباس صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 88,
+                "slug": "Props-Designer",
+                "name": "طراح اکسسوری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 89,
+                "slug": "Costume-Supervisor",
+                "name": "مسئول لباس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 94,
+                "slug": "Puppet-Fabricator",
+                "name": "ساخت عروسک",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 21,
+        "slug": "Theatre",
+        "name": "تئاتر",
+        "description": null,
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 101,
+                "slug": "Theatre-Director",
+                "name": "کارگردان تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 102,
+                "slug": "Theatre-Actor",
+                "name": "بازیگر تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 103,
+                "slug": "Lighting-Designer",
+                "name": "طراح نور تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 104,
+                "slug": "Scenic-Designer",
+                "name": "طراح صحنه تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 105,
+                "slug": "Stage-Manager",
+                "name": "مدیر صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 106,
+                "slug": "Dramaturg",
+                "name": "دراماتورژ",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 8,
+        "slug": "workshop",
+        "name": "کارگاه و گروه هنری",
+        "description": "کارگاه‌ها و گروه‌های هنری",
+        "fields": [
+            {
+                "key": "group_name",
+                "label": "نام کارگاه/گروه",
+                "type": "text",
+                "options": null,
+                "is_required": true,
+                "sort_order": 1
+            },
+            {
+                "key": "main_members",
+                "label": "اعضای اصلی",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "group_projects",
+                "label": "پروژه‌های گروهی",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "events_performances",
+                "label": "رویدادها و اجراها",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 4
+            }
+        ],
+        "subtypes": []
+    },
+    {
+        "id": 19,
+        "slug": "Sound",
+        "name": "صدا",
+        "description": null,
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 79,
+                "slug": "Sound-Recordist",
+                "name": "صدابردار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 80,
+                "slug": "Production-Sound-Mixer",
+                "name": "صدابردار سرصحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 81,
+                "slug": "Boom-Operator",
+                "name": "بوم اپراتور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 82,
+                "slug": "Sound-Designer",
+                "name": "طراح صدا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 83,
+                "slug": "Sound-Editor",
+                "name": "صداگذار",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 23,
+        "slug": "Production-Support",
+        "name": "پشتیبانی تولید",
+        "description": null,
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 112,
+                "slug": "Production-Support",
+                "name": "پشتیبانی تولید",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 113,
+                "slug": "Production-Driver",
+                "name": "راننده تولید",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 114,
+                "slug": "Transportation-Coordinator",
+                "name": "مسئول حمل‌ونقل",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 115,
+                "slug": "Catering-Coordinator",
+                "name": "مسئول پذیرایی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 116,
+                "slug": "Equipment-Manager",
+                "name": "مسئول انبار تجهیزات",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 117,
+                "slug": "Equipment-Manage",
+                "name": "مسئول انبار تجهیزات",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 118,
+                "slug": "Catering",
+                "name": "کیترینگ غذا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 119,
+                "slug": "Cine-Mobile",
+                "name": "سینه‌موبیل",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 9,
+        "slug": "writer",
+        "name": "نویسنده و فیلمنامه‌نویس",
+        "description": "نویسندگان و فیلمنامه‌نویسان",
+        "fields": [
+            {
+                "key": "literary_bio",
+                "label": "بیوگرافی ادبی",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 1
+            },
+            {
+                "key": "writing_style",
+                "label": "سبک نویسندگی",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "published_works",
+                "label": "آثار منتشر شده",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "literary_awards",
+                "label": "جوایز ادبی",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 4
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 15,
+                "slug": "screenwriter",
+                "name": "فیلمنامه‌نویس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 16,
+                "slug": "playwright",
+                "name": "نمایش‌نامه‌نویس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 17,
+                "slug": "dialogue_writer",
+                "name": "نویسنده دیالوگ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 18,
+                "slug": "adaptation_writer",
+                "name": "اقتباس‌نویس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 19,
+                "slug": "script_editor",
+                "name": "ویراستار فیلمنامه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 20,
+                "slug": "story_designer",
+                "name": "طراح داستان",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 56,
+                "slug": "Social-Media-Scriptwriter",
+                "name": "سناریونویس سوشال مدیا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 280,
+                "slug": "نمایشنامه‌نویس",
+                "name": "نمایشنامه‌نویس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 281,
+                "slug": "نویسنده تبلیغاتی",
+                "name": "نویسنده تبلیغاتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 282,
+                "slug": "بازنویس",
+                "name": "بازنویس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 283,
+                "slug": "پژوهشگر فیلمنامه",
+                "name": "پژوهشگر فیلمنامه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 284,
+                "slug": "دیالوگ‌نویس",
+                "name": "دیالوگ‌نویس",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 20,
+        "slug": "Editing-Post-Production",
+        "name": "تدوین و پس‌تولید",
+        "description": null,
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 95,
+                "slug": "Editor",
+                "name": "تدوینگر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 96,
+                "slug": "Colorist",
+                "name": "اصلاح رنگ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 97,
+                "slug": "Visual-Effects",
+                "name": "جلوه‌های ویژه بصری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 99,
+                "slug": "Social-Media-Video-Editor",
+                "name": "تدوینگر سوشال مدیا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 98,
+                "slug": "Motion-Graphics-Designer",
+                "name": "موشن گرافیست",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 24,
+        "slug": "Dubbing-Voice-Acting",
+        "name": "دوبله",
+        "description": null,
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 120,
+                "slug": "Dubbing-Director",
+                "name": "مدیر دوبلاژ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 121,
+                "slug": "Voice-Artist",
+                "name": "دوبلور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 122,
+                "slug": "Child-Voice-Actor",
+                "name": "گوینده کودک",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 123,
+                "slug": "Commercial-Voice-Artist",
+                "name": "گوینده تیزر تبلیغاتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 124,
+                "slug": "Narrator",
+                "name": "نریتور (گوینده مستند)",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 125,
+                "slug": "Audiobook-Narrator",
+                "name": "گوینده کتاب صوتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 126,
+                "slug": "Animation-Voice-Actor",
+                "name": "صداپیشه انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 127,
+                "slug": "Video-Game-Voice-Actor",
+                "name": "صداپیشه بازی‌های ویدیویی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 128,
+                "slug": "Dubbing-Studio-Sound-Engineer",
+                "name": "صدابردار استودیو دوبلاژ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 130,
+                "slug": "Dubbing-Quality-Supervisor",
+                "name": "ناظر کیفی دوبلاژ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 129,
+                "slug": "Re-recording-Mixer",
+                "name": "میکس و مستر صدا",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 13,
+        "slug": "music_professional",
+        "name": "عوامل موسیقی",
+        "description": "خوانندگان، نوازندگان، آهنگسازان، شاعران و گروه‌های موسیقی",
+        "fields": [
+            {
+                "key": "music_roles",
+                "label": "نقش / تخصص",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "music_group",
+                            "label": "گروه موسیقی"
+                        },
+                        {
+                            "value": "singer",
+                            "label": "خواننده"
+                        },
+                        {
+                            "value": "instrumentalist",
+                            "label": "تکنواز"
+                        },
+                        {
+                            "value": "composer",
+                            "label": "آهنگ‌ساز"
+                        },
+                        {
+                            "value": "mix_master",
+                            "label": "میکس و مستر"
+                        },
+                        {
+                            "value": "lyricist",
+                            "label": "شاعر"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": true,
+                "sort_order": 1
+            },
+            {
+                "key": "group_name",
+                "label": "نام گروه موسیقی",
+                "type": "text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "stage_name",
+                "label": "نام هنری",
+                "type": "text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "artistic_bio",
+                "label": "بیوگرافی هنری",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 4
+            },
+            {
+                "key": "instruments",
+                "label": "سازهای تخصص",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "piano",
+                            "label": "پیانو"
+                        },
+                        {
+                            "value": "guitar",
+                            "label": "گیتار"
+                        },
+                        {
+                            "value": "violin",
+                            "label": "ویولن"
+                        },
+                        {
+                            "value": "cello",
+                            "label": "ویولنسل"
+                        },
+                        {
+                            "value": "tar",
+                            "label": "تار"
+                        },
+                        {
+                            "value": "setar",
+                            "label": "سه‌تار"
+                        },
+                        {
+                            "value": "santur",
+                            "label": "سنتور"
+                        },
+                        {
+                            "value": "kamancheh",
+                            "label": "کمانچه"
+                        },
+                        {
+                            "value": "oud",
+                            "label": "عود"
+                        },
+                        {
+                            "value": "ney",
+                            "label": "نی"
+                        },
+                        {
+                            "value": "daf",
+                            "label": "دف / تنبک"
+                        },
+                        {
+                            "value": "drums",
+                            "label": "درام / پرکاشن"
+                        },
+                        {
+                            "value": "bass",
+                            "label": "بیس"
+                        },
+                        {
+                            "value": "saxophone",
+                            "label": "ساکسیفون"
+                        },
+                        {
+                            "value": "trumpet",
+                            "label": "ترومپت"
+                        },
+                        {
+                            "value": "flute",
+                            "label": "فلوت"
+                        },
+                        {
+                            "value": "accordion",
+                            "label": "آکاردئون"
+                        },
+                        {
+                            "value": "electronic",
+                            "label": "ساز الکترونیک / سینتی"
+                        },
+                        {
+                            "value": "other",
+                            "label": "سایر"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 5
+            },
+            {
+                "key": "music_genres",
+                "label": "ژانرهای موسیقی",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "pop",
+                            "label": "پاپ"
+                        },
+                        {
+                            "value": "rock",
+                            "label": "راک"
+                        },
+                        {
+                            "value": "traditional",
+                            "label": "سنتی ایرانی"
+                        },
+                        {
+                            "value": "classical",
+                            "label": "کلاسیک"
+                        },
+                        {
+                            "value": "jazz",
+                            "label": "جاز"
+                        },
+                        {
+                            "value": "folk",
+                            "label": "فولکلور"
+                        },
+                        {
+                            "value": "electronic",
+                            "label": "الکترونیک"
+                        },
+                        {
+                            "value": "hip_hop",
+                            "label": "هیپ‌هاپ / رپ"
+                        },
+                        {
+                            "value": "film_score",
+                            "label": "موسیقی متن فیلم"
+                        },
+                        {
+                            "value": "theater",
+                            "label": "تئاتر / موزیکال"
+                        },
+                        {
+                            "value": "religious",
+                            "label": "مذهبی / مداحی"
+                        },
+                        {
+                            "value": "children",
+                            "label": "کودک"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 6
+            },
+            {
+                "key": "collaboration_media",
+                "label": "حوزه همکاری",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "film",
+                            "label": "سینما"
+                        },
+                        {
+                            "value": "series",
+                            "label": "سریال"
+                        },
+                        {
+                            "value": "theater",
+                            "label": "تئاتر"
+                        },
+                        {
+                            "value": "concert",
+                            "label": "کنسرت / اجرای زنده"
+                        },
+                        {
+                            "value": "album",
+                            "label": "آلبوم / تک‌آهنگ"
+                        },
+                        {
+                            "value": "advertising",
+                            "label": "تبلیغات"
+                        },
+                        {
+                            "value": "game",
+                            "label": "بازی / انیمیشن"
+                        },
+                        {
+                            "value": "podcast",
+                            "label": "پادکست / رادیو"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 7
+            },
+            {
+                "key": "studio_services",
+                "label": "خدمات استودیویی",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "recording",
+                            "label": "ضبط"
+                        },
+                        {
+                            "value": "mixing",
+                            "label": "میکس"
+                        },
+                        {
+                            "value": "mastering",
+                            "label": "مسترینگ"
+                        },
+                        {
+                            "value": "arrangement",
+                            "label": "تنظیم"
+                        },
+                        {
+                            "value": "sound_design",
+                            "label": "طراحی صدا"
+                        },
+                        {
+                            "value": "vocal_edit",
+                            "label": "ویرایش وکال"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 8
+            },
+            {
+                "key": "vocal_range",
+                "label": "رنج صدا (برای خواننده)",
+                "type": "select",
+                "options": {
+                    "items": [
+                        {
+                            "value": "soprano",
+                            "label": "سوپرانو"
+                        },
+                        {
+                            "value": "alto",
+                            "label": "آلتو"
+                        },
+                        {
+                            "value": "tenor",
+                            "label": "تنور"
+                        },
+                        {
+                            "value": "baritone",
+                            "label": "باریتون"
+                        },
+                        {
+                            "value": "bass",
+                            "label": "باس"
+                        },
+                        {
+                            "value": "not_applicable",
+                            "label": "نامربوط"
+                        }
+                    ],
+                    "multiple": false
+                },
+                "is_required": false,
+                "sort_order": 9
+            },
+            {
+                "key": "experience_years",
+                "label": "سال‌های تجربه",
+                "type": "number",
+                "options": null,
+                "is_required": false,
+                "sort_order": 10
+            },
+            {
+                "key": "cities_of_activity",
+                "label": "شهرهای محل فعالیت",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "tehran",
+                            "label": "تهران"
+                        },
+                        {
+                            "value": "karaj",
+                            "label": "کرج"
+                        },
+                        {
+                            "value": "isfahan",
+                            "label": "اصفهان"
+                        },
+                        {
+                            "value": "mashhad",
+                            "label": "مشهد"
+                        },
+                        {
+                            "value": "tabriz",
+                            "label": "تبریز"
+                        },
+                        {
+                            "value": "shiraz",
+                            "label": "شیراز"
+                        },
+                        {
+                            "value": "ahvaz",
+                            "label": "اهواز"
+                        },
+                        {
+                            "value": "qom",
+                            "label": "قم"
+                        },
+                        {
+                            "value": "kerman",
+                            "label": "کرمان"
+                        },
+                        {
+                            "value": "rasht",
+                            "label": "رشت"
+                        },
+                        {
+                            "value": "zahedan",
+                            "label": "زاهدان"
+                        },
+                        {
+                            "value": "urmia",
+                            "label": "ارومیه"
+                        },
+                        {
+                            "value": "hamedan",
+                            "label": "همدان"
+                        },
+                        {
+                            "value": "kermanshah",
+                            "label": "کرمانشاه"
+                        },
+                        {
+                            "value": "ardabil",
+                            "label": "اردبیل"
+                        },
+                        {
+                            "value": "bandar_abbas",
+                            "label": "بندرعباس"
+                        },
+                        {
+                            "value": "zanjan",
+                            "label": "زنجان"
+                        },
+                        {
+                            "value": "sanandaj",
+                            "label": "سنندج"
+                        },
+                        {
+                            "value": "qazvin",
+                            "label": "قزوین"
+                        },
+                        {
+                            "value": "yazd",
+                            "label": "یزد"
+                        },
+                        {
+                            "value": "sari",
+                            "label": "ساری"
+                        },
+                        {
+                            "value": "gorgan",
+                            "label": "گرگان"
+                        },
+                        {
+                            "value": "bushehr",
+                            "label": "بوشهر"
+                        },
+                        {
+                            "value": "khorramabad",
+                            "label": "خرم‌آباد"
+                        },
+                        {
+                            "value": "ilam",
+                            "label": "ایلام"
+                        },
+                        {
+                            "value": "birjand",
+                            "label": "بیرجند"
+                        },
+                        {
+                            "value": "shahrekord",
+                            "label": "شهرکرد"
+                        },
+                        {
+                            "value": "bojnord",
+                            "label": "بجنورد"
+                        },
+                        {
+                            "value": "arak",
+                            "label": "اراک"
+                        },
+                        {
+                            "value": "kashan",
+                            "label": "کاشان"
+                        },
+                        {
+                            "value": "abadan",
+                            "label": "آبادان"
+                        },
+                        {
+                            "value": "najafabad",
+                            "label": "نجف‌آباد"
+                        },
+                        {
+                            "value": "sabzevar",
+                            "label": "سبزوار"
+                        },
+                        {
+                            "value": "khoy",
+                            "label": "خوی"
+                        },
+                        {
+                            "value": "nationwide",
+                            "label": "سراسر کشور"
+                        },
+                        {
+                            "value": "abroad",
+                            "label": "خارج از کشور"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 11
+            },
+            {
+                "key": "portfolio_gallery",
+                "label": "گالری نمونه‌کارها",
+                "type": "gallery",
+                "options": {
+                    "max": 30
+                },
+                "is_required": false,
+                "sort_order": 12
+            },
+            {
+                "key": "audio_samples",
+                "label": "نمونه صوتی",
+                "type": "file",
+                "options": {
+                    "accepted": "audio/*"
+                },
+                "is_required": false,
+                "sort_order": 13
+            },
+            {
+                "key": "notable_works",
+                "label": "آثار شاخص و همکاری‌ها",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 14
+            },
+            {
+                "key": "awards",
+                "label": "جوایز و افتخارات",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 15
+            },
+            {
+                "key": "social_links",
+                "label": "لینک‌های شبکه‌های اجتماعی و پلتفرم‌ها",
+                "type": "list",
+                "options": {
+                    "item_label": "لینک"
+                },
+                "is_required": false,
+                "sort_order": 16
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 37,
+                "slug": "composer",
+                "name": "آهنگساز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 38,
+                "slug": "arranger",
+                "name": "تنظیم‌کننده",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 39,
+                "slug": "conductor",
+                "name": "رهبر ارکستر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 40,
+                "slug": "musician",
+                "name": "نوازنده",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 41,
+                "slug": "Vocalist",
+                "name": "خواننده",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 252,
+                "slug": "singer",
+                "name": "خواننده",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 100,
+                "slug": "Music-Department-Manager",
+                "name": "مدیر دفتر موسیقی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 300,
+                "slug": "مدیر موسیقی",
+                "name": "مدیر موسیقی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 301,
+                "slug": "صدابردار موسیقی",
+                "name": "صدابردار موسیقی",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 27,
+        "slug": "Animation",
+        "name": "انیمیشن",
+        "description": null,
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 158,
+                "slug": "Animation-Director",
+                "name": "کارگردان انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 159,
+                "slug": "Animation-Producer",
+                "name": "تهیه‌کننده انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 160,
+                "slug": "Animation-Writer",
+                "name": "نویسنده انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 161,
+                "slug": "Storyboard-Artist",
+                "name": "استوری‌برد آرتیست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 162,
+                "slug": "Concept-Artist",
+                "name": "طراح کانسپت",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 163,
+                "slug": "Character-Designer",
+                "name": "طراح شخصیت",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 164,
+                "slug": "Environment-Designer",
+                "name": "طراح محیط",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 165,
+                "slug": "Background-Artist",
+                "name": "طراح پس‌زمینه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 166,
+                "slug": "2D-Animator",
+                "name": "انیماتور دوبعدی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 167,
+                "slug": "3D-Animator",
+                "name": "انیماتور سه‌بعدی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 168,
+                "slug": "3D-Modeler",
+                "name": "مدل‌ساز سه‌بعدی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 169,
+                "slug": "Texture-Artist",
+                "name": "تکسچر آرتیست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 170,
+                "slug": "Lighting-Artist",
+                "name": "نورپرداز انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 171,
+                "slug": "Rendering-Artist",
+                "name": "رندر آرتیست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 172,
+                "slug": "Animation-Editor",
+                "name": "تدوینگر انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 173,
+                "slug": "Animation-Production-Manager",
+                "name": "مدیر تولید انیمیشن",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 14,
+        "slug": "graphic_designer",
+        "name": "گرافیست",
+        "description": "طراحان گرافیک، پوستر، بنر فیلم، برندینگ و موشن گرافیک",
+        "fields": [
+            {
+                "key": "design_specialties",
+                "label": "تخصص / حوزه طراحی",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "film_banner",
+                            "label": "طراح بنر فیلم"
+                        },
+                        {
+                            "value": "film_poster",
+                            "label": "طراح پوستر فیلم"
+                        },
+                        {
+                            "value": "series_poster",
+                            "label": "طراح پوستر سریال"
+                        },
+                        {
+                            "value": "key_visual",
+                            "label": "کی‌ویژوال / تیزر گرافیک"
+                        },
+                        {
+                            "value": "title_design",
+                            "label": "طراح تایتل / تایپوگرافی فیلم"
+                        },
+                        {
+                            "value": "motion_graphics",
+                            "label": "موشن گرافیک"
+                        },
+                        {
+                            "value": "social_media",
+                            "label": "طراح شبکه‌های اجتماعی"
+                        },
+                        {
+                            "value": "logo_branding",
+                            "label": "لوگو و هویت بصری / برندینگ"
+                        },
+                        {
+                            "value": "festival_material",
+                            "label": "متریال جشنواره‌ای"
+                        },
+                        {
+                            "value": "press_kit",
+                            "label": "پرس‌کیت و بروشور"
+                        },
+                        {
+                            "value": "illustration",
+                            "label": "تصویرسازی"
+                        },
+                        {
+                            "value": "album_cover",
+                            "label": "طراح جلد آلبوم / کاور"
+                        },
+                        {
+                            "value": "theater_poster",
+                            "label": "طراح پوستر تئاتر"
+                        },
+                        {
+                            "value": "advertising",
+                            "label": "طراحی تبلیغاتی"
+                        },
+                        {
+                            "value": "ui_ux",
+                            "label": "رابط کاربری (UI/UX)"
+                        },
+                        {
+                            "value": "print_layout",
+                            "label": "چیدمان چاپی / مجله"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": true,
+                "sort_order": 1
+            },
+            {
+                "key": "studio_name",
+                "label": "نام استودیو / برند شخصی",
+                "type": "text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "artistic_bio",
+                "label": "بیوگرافی و معرفی",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 3
+            },
+            {
+                "key": "design_style",
+                "label": "سبک طراحی",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "minimal",
+                            "label": "مینیمال"
+                        },
+                        {
+                            "value": "cinematic",
+                            "label": "سینمایی / دراماتیک"
+                        },
+                        {
+                            "value": "vintage",
+                            "label": "رترو / وینتیج"
+                        },
+                        {
+                            "value": "modern",
+                            "label": "مدرن"
+                        },
+                        {
+                            "value": "illustrative",
+                            "label": "تصویرسازی‌محور"
+                        },
+                        {
+                            "value": "typography",
+                            "label": "تایپوگرافی‌محور"
+                        },
+                        {
+                            "value": "photographic",
+                            "label": "عکاسی / کلاژ"
+                        },
+                        {
+                            "value": "hand_drawn",
+                            "label": "دست‌کشیده / اسکچ"
+                        },
+                        {
+                            "value": "3d",
+                            "label": "سه‌بعدی"
+                        },
+                        {
+                            "value": "experimental",
+                            "label": "هنری / آوانگارد"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 4
+            },
+            {
+                "key": "software_tools",
+                "label": "نرم‌افزارهای تخصصی",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "photoshop",
+                            "label": "Adobe Photoshop"
+                        },
+                        {
+                            "value": "illustrator",
+                            "label": "Adobe Illustrator"
+                        },
+                        {
+                            "value": "indesign",
+                            "label": "Adobe InDesign"
+                        },
+                        {
+                            "value": "after_effects",
+                            "label": "Adobe After Effects"
+                        },
+                        {
+                            "value": "premiere",
+                            "label": "Adobe Premiere"
+                        },
+                        {
+                            "value": "figma",
+                            "label": "Figma"
+                        },
+                        {
+                            "value": "blender",
+                            "label": "Blender"
+                        },
+                        {
+                            "value": "cinema4d",
+                            "label": "Cinema 4D"
+                        },
+                        {
+                            "value": "procreate",
+                            "label": "Procreate"
+                        },
+                        {
+                            "value": "coreldraw",
+                            "label": "CorelDRAW"
+                        },
+                        {
+                            "value": "canva",
+                            "label": "Canva"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 5
+            },
+            {
+                "key": "collaboration_media",
+                "label": "حوزه همکاری",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "film",
+                            "label": "سینما"
+                        },
+                        {
+                            "value": "series",
+                            "label": "سریال"
+                        },
+                        {
+                            "value": "theater",
+                            "label": "تئاتر"
+                        },
+                        {
+                            "value": "festival",
+                            "label": "جشنواره"
+                        },
+                        {
+                            "value": "music_video",
+                            "label": "موزیک‌ویدئو"
+                        },
+                        {
+                            "value": "advertising",
+                            "label": "تبلیغات"
+                        },
+                        {
+                            "value": "streaming",
+                            "label": "پلتفرم استریم"
+                        },
+                        {
+                            "value": "publishing",
+                            "label": "نشر / کتاب"
+                        },
+                        {
+                            "value": "corporate",
+                            "label": "برند و شرکت"
+                        },
+                        {
+                            "value": "events",
+                            "label": "رویداد و همایش"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 6
+            },
+            {
+                "key": "deliverable_formats",
+                "label": "فرمت‌های تحویلی",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "print_ready",
+                            "label": "فایل آماده چاپ"
+                        },
+                        {
+                            "value": "web_optimized",
+                            "label": "بهینه وب / شبکه اجتماعی"
+                        },
+                        {
+                            "value": "billboard",
+                            "label": "بیلبورد / شهری"
+                        },
+                        {
+                            "value": "a_series",
+                            "label": "سایز A (A3, A2, A1)"
+                        },
+                        {
+                            "value": "digital_screen",
+                            "label": "صفحه نمایش دیجیتال"
+                        },
+                        {
+                            "value": "video_export",
+                            "label": "خروجی ویدئو / موشن"
+                        },
+                        {
+                            "value": "source_files",
+                            "label": "فایل لایه‌باز (PSD/AI)"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 7
+            },
+            {
+                "key": "experience_years",
+                "label": "سال‌های تجربه",
+                "type": "number",
+                "options": null,
+                "is_required": false,
+                "sort_order": 8
+            },
+            {
+                "key": "cities_of_activity",
+                "label": "شهرهای محل فعالیت",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "tehran",
+                            "label": "تهران"
+                        },
+                        {
+                            "value": "karaj",
+                            "label": "کرج"
+                        },
+                        {
+                            "value": "isfahan",
+                            "label": "اصفهان"
+                        },
+                        {
+                            "value": "mashhad",
+                            "label": "مشهد"
+                        },
+                        {
+                            "value": "tabriz",
+                            "label": "تبریز"
+                        },
+                        {
+                            "value": "shiraz",
+                            "label": "شیراز"
+                        },
+                        {
+                            "value": "ahvaz",
+                            "label": "اهواز"
+                        },
+                        {
+                            "value": "qom",
+                            "label": "قم"
+                        },
+                        {
+                            "value": "kerman",
+                            "label": "کرمان"
+                        },
+                        {
+                            "value": "rasht",
+                            "label": "رشت"
+                        },
+                        {
+                            "value": "zahedan",
+                            "label": "زاهدان"
+                        },
+                        {
+                            "value": "urmia",
+                            "label": "ارومیه"
+                        },
+                        {
+                            "value": "hamedan",
+                            "label": "همدان"
+                        },
+                        {
+                            "value": "kermanshah",
+                            "label": "کرمانشاه"
+                        },
+                        {
+                            "value": "ardabil",
+                            "label": "اردبیل"
+                        },
+                        {
+                            "value": "bandar_abbas",
+                            "label": "بندرعباس"
+                        },
+                        {
+                            "value": "zanjan",
+                            "label": "زنجان"
+                        },
+                        {
+                            "value": "sanandaj",
+                            "label": "سنندج"
+                        },
+                        {
+                            "value": "qazvin",
+                            "label": "قزوین"
+                        },
+                        {
+                            "value": "yazd",
+                            "label": "یزد"
+                        },
+                        {
+                            "value": "sari",
+                            "label": "ساری"
+                        },
+                        {
+                            "value": "gorgan",
+                            "label": "گرگان"
+                        },
+                        {
+                            "value": "bushehr",
+                            "label": "بوشهر"
+                        },
+                        {
+                            "value": "khorramabad",
+                            "label": "خرم‌آباد"
+                        },
+                        {
+                            "value": "ilam",
+                            "label": "ایلام"
+                        },
+                        {
+                            "value": "birjand",
+                            "label": "بیرجند"
+                        },
+                        {
+                            "value": "shahrekord",
+                            "label": "شهرکرد"
+                        },
+                        {
+                            "value": "bojnord",
+                            "label": "بجنورد"
+                        },
+                        {
+                            "value": "arak",
+                            "label": "اراک"
+                        },
+                        {
+                            "value": "kashan",
+                            "label": "کاشان"
+                        },
+                        {
+                            "value": "abadan",
+                            "label": "آبادان"
+                        },
+                        {
+                            "value": "najafabad",
+                            "label": "نجف‌آباد"
+                        },
+                        {
+                            "value": "sabzevar",
+                            "label": "سبزوار"
+                        },
+                        {
+                            "value": "khoy",
+                            "label": "خوی"
+                        },
+                        {
+                            "value": "nationwide",
+                            "label": "سراسر کشور"
+                        },
+                        {
+                            "value": "abroad",
+                            "label": "خارج از کشور"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 9
+            },
+            {
+                "key": "typical_turnaround",
+                "label": "زمان تحویل معمول",
+                "type": "select",
+                "options": {
+                    "items": [
+                        {
+                            "value": "24h",
+                            "label": "۲۴ ساعت"
+                        },
+                        {
+                            "value": "2_3_days",
+                            "label": "۲ تا ۳ روز"
+                        },
+                        {
+                            "value": "1_week",
+                            "label": "یک هفته"
+                        },
+                        {
+                            "value": "2_weeks",
+                            "label": "دو هفته"
+                        },
+                        {
+                            "value": "flexible",
+                            "label": "توافقی / انعطاف‌پذیر"
+                        }
+                    ],
+                    "multiple": false
+                },
+                "is_required": false,
+                "sort_order": 10
+            },
+            {
+                "key": "portfolio_gallery",
+                "label": "گالری نمونه‌کارها",
+                "type": "gallery",
+                "options": {
+                    "max": 40
+                },
+                "is_required": false,
+                "sort_order": 11
+            },
+            {
+                "key": "portfolio_pdf",
+                "label": "پورتفولیو PDF",
+                "type": "file",
+                "options": {
+                    "accepted": "application/pdf"
+                },
+                "is_required": false,
+                "sort_order": 12
+            },
+            {
+                "key": "notable_clients",
+                "label": "مشتریان و پروژه‌های شاخص",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 13
+            },
+            {
+                "key": "awards",
+                "label": "جوایز و افتخارات",
+                "type": "rich_text",
+                "options": null,
+                "is_required": false,
+                "sort_order": 14
+            },
+            {
+                "key": "pricing_notes",
+                "label": "توضیحات قیمت‌گذاری / بسته‌های خدمات",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 15
+            },
+            {
+                "key": "social_links",
+                "label": "لینک‌های شبکه‌های اجتماعی و پورتفولیو آنلاین",
+                "type": "list",
+                "options": {
+                    "item_label": "لینک"
+                },
+                "is_required": false,
+                "sort_order": 16
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 46,
+                "slug": "poster_designer",
+                "name": "طراح پوستر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 189,
+                "slug": "Graphic-Designer",
+                "name": "گرافیست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 253,
+                "slug": "title_designer",
+                "name": "تایتل‌ساز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 190,
+                "slug": "Art-Director",
+                "name": "مدیر هنری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 254,
+                "slug": "motion_designer",
+                "name": "طراح موشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 191,
+                "slug": "Visual-Identity-Designer",
+                "name": "طراح هویت بصری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 193,
+                "slug": "Logo-Designer",
+                "name": "طراح لوگو",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 194,
+                "slug": "Logo-Animation-Designer",
+                "name": "طراح لوگوموشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 195,
+                "slug": "Title-Sequence-Designe",
+                "name": "طراح تیتراژ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 197,
+                "slug": "UI-Designer",
+                "name": "طراح رابط کاربری (UI)",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 196,
+                "slug": "Infographic-Designer",
+                "name": "طراح اینفوگرافیک",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 198,
+                "slug": "UX-Designer",
+                "name": "طراح تجربه کاربری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 199,
+                "slug": "Cover-Designer",
+                "name": "طراح کاور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 200,
+                "slug": "Advertising-Banner-Designer",
+                "name": "طراح بنر تبلیغاتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 201,
+                "slug": "Billboard-Advertising-Materials-Designer",
+                "name": "طراح بیلبورد و اقلام تبلیغاتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 202,
+                "slug": "Illustrator",
+                "name": "تصویرساز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 203,
+                "slug": "Typographer",
+                "name": "تایپوگرافر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 204,
+                "slug": "Calligrapher",
+                "name": "خوشنویس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 205,
+                "slug": "Layout-Designer",
+                "name": "صفحه‌آرا",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 206,
+                "slug": "Photo-Retoucher",
+                "name": "روتوش‌کار تصویر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 207,
+                "slug": "AI-Design-Operator",
+                "name": "اپراتور هوش مصنوعی برای طراحی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 285,
+                "slug": "طراح گرافیک",
+                "name": "طراح گرافیک",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 286,
+                "slug": "موشن‌گرافیست",
+                "name": "موشن‌گرافیست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 287,
+                "slug": "طراح تایپوگرافی",
+                "name": "طراح تایپوگرافی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 288,
+                "slug": "طراح محتوای شبکه‌های اجتماعی",
+                "name": "طراح محتوای شبکه‌های اجتماعی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 289,
+                "slug": "طراح گرافیک تلویزیونی",
+                "name": "طراح گرافیک تلویزیونی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 290,
+                "slug": "طراح گرافیک متحرک",
+                "name": "طراح گرافیک متحرک",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 291,
+                "slug": "دستیار طراح گرافیک",
+                "name": "دستیار طراح گرافیک",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 22,
+        "slug": "Performance-Events",
+        "name": "اجرا و رویداد",
+        "description": "عوامل اجرا ها، سمینارها و رویداد ها",
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 111,
+                "slug": "Organizer",
+                "name": "برگزارکننده",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 107,
+                "slug": "Host",
+                "name": "مجری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 108,
+                "slug": "Stand-up-Comedian",
+                "name": "استندآپ کمدین",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 109,
+                "slug": "Magician",
+                "name": "شعبده‌باز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 110,
+                "slug": "Street-Performer",
+                "name": "هنرمند اجراهای خیابانی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 234,
+                "slug": "بادیگارد",
+                "name": "بادیگارد",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 235,
+                "slug": "نیروی-انتظامی",
+                "name": "نیروی انتظامی",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 26,
+        "slug": "Specialized-Consulting",
+        "name": "مشاوره تخصصی",
+        "description": null,
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 139,
+                "slug": "Security-Consultant",
+                "name": "مشاور امنیتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 140,
+                "slug": "Weapons-Military-Consultant",
+                "name": "مشاور سلاح و ادوات نظامی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 141,
+                "slug": "Police-Crime-Consultant",
+                "name": "مشاور پلیسی و جنایی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 142,
+                "slug": "Fire-Rescue-Consultant",
+                "name": "مشاور آتش‌نشانی و امداد",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 144,
+                "slug": "Corrections-Judicial-Consultant",
+                "name": "مشاور زندان و امور قضایی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 143,
+                "slug": "Emergency-Medical-Services-EMS-Consultant",
+                "name": "مشاور هلال احمر و اورژانس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 155,
+                "slug": "Fundraising-Consultant",
+                "name": "مشاور جذب سرمایه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 145,
+                "slug": "Language-Dialect-Consultant",
+                "name": "مشاور زبان و گویش",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 146,
+                "slug": "Stunt-Consultant",
+                "name": "مشاور بدلکاری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 147,
+                "slug": "Animal-Equine-Consultant",
+                "name": "مشاور اسب و حیوانات",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 148,
+                "slug": "Automotive-Consultant",
+                "name": "مشاور خودرو",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 149,
+                "slug": "Location-Consultant",
+                "name": "مشاور لوکیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 150,
+                "slug": "Tourism-Consultant",
+                "name": "مشاور گردشگری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 151,
+                "slug": "Marketing-Advertising-Consultant",
+                "name": "مشاور تبلیغات و بازاریابی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 152,
+                "slug": "Public-Relations-Consultant",
+                "name": "مشاور روابط عمومی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 153,
+                "slug": "Distribution-Exhibition-Consultant",
+                "name": "مشاور پخش و اکران",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 156,
+                "slug": "International-Affairs-Consultant",
+                "name": "مشاور امور بین‌الملل",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 154,
+                "slug": "Investment-Consultant",
+                "name": "مشاور سرمایه‌گذاری",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 157,
+                "slug": "Festival-Consultant",
+                "name": "مشاور جشنواره‌ها",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 31,
+        "slug": "composer",
+        "name": "آهنگساز",
+        "description": null,
+        "fields": [],
+        "subtypes": []
+    },
+    {
+        "id": 25,
+        "slug": "Translation",
+        "name": "ترجمه",
+        "description": "مترجمین فیلم ، سریال ، تئاتر و کتاب",
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 131,
+                "slug": "Film-TV-Translator",
+                "name": "مترجم فیلم و سریال",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 132,
+                "slug": "Play-Translator",
+                "name": "مترجم نمایشنامه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 133,
+                "slug": "Screenplay-Translator",
+                "name": "مترجم فیلمنامه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 134,
+                "slug": "Subtitle-Translator",
+                "name": "مترجم زیرنویس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 135,
+                "slug": "Subtitle-Editor",
+                "name": "زیرنویس‌ساز",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 136,
+                "slug": "Translation-Editor",
+                "name": "ویراستار ترجمه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 137,
+                "slug": "Translation-Reviewer",
+                "name": "بازبین ترجمه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 138,
+                "slug": "Audiovisual-Translation",
+                "name": "مترجم شنیداری",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 28,
+        "slug": "tv_live",
+        "name": "تلویزیون و پخش زنده",
+        "description": null,
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 174,
+                "slug": "Television-Director",
+                "name": "کارگردان تلویزیونی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 175,
+                "slug": "Television-Producer",
+                "name": "تهیه‌کننده تلویزیونی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 176,
+                "slug": "Television-Production-Manager",
+                "name": "مدیر تولید تلویزیونی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 177,
+                "slug": "Vision-Mixer-Director",
+                "name": "رژیستور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 178,
+                "slug": "Vision-Mixer-Operator",
+                "name": "سوئیچر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 179,
+                "slug": "Broadcast-Manager",
+                "name": "مدیر پخش",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 180,
+                "slug": "Broadcast-Operator",
+                "name": "اپراتور پخش",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 181,
+                "slug": "Character-Generator-Operator",
+                "name": "اپراتور CG (نوشته و زیرنویس)",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 182,
+                "slug": "Video-Wall-Operator",
+                "name": "اپراتور ویدئووال",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 183,
+                "slug": "Live-Streaming-Operator",
+                "name": "اپراتور پخش زنده (Live Streaming)",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 184,
+                "slug": "Broadcast-Technical-Manager",
+                "name": "مدیر فنی پخش",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 185,
+                "slug": "Satellite-Communications-Specialist",
+                "name": "مسئول ارتباط ماهواره‌ای",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 186,
+                "slug": "Transmission-Signal-Transport-Specialist",
+                "name": "مسئول لینک و انتقال تصویر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 187,
+                "slug": "Broadcast-Quality-Control-Specialist",
+                "name": "مسئول کنترل کیفیت پخش",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 188,
+                "slug": "Live-Broadcast-Coordinator",
+                "name": "هماهنگ‌کننده پخش زنده",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 192,
+                "slug": "Live-Colorist",
+                "name": "اصلاح رنگ پخش زنده",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 32,
+        "slug": "voice_artist",
+        "name": "گوینده",
+        "description": null,
+        "fields": [],
+        "subtypes": [
+            {
+                "id": 302,
+                "slug": "دوبلور",
+                "name": "دوبلور",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 303,
+                "slug": "صداپیشه",
+                "name": "صداپیشه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 304,
+                "slug": "مدیر دوبلاژ",
+                "name": "مدیر دوبلاژ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 305,
+                "slug": "دستیار دوبلاژ",
+                "name": "دستیار دوبلاژ",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 306,
+                "slug": "مترجم دوبله",
+                "name": "مترجم دوبله",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 307,
+                "slug": "نویسنده متن دوبله",
+                "name": "نویسنده متن دوبله",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 308,
+                "slug": "مدیر ضبط",
+                "name": "مدیر ضبط",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 309,
+                "slug": "صدابردار دوبله",
+                "name": "صدابردار دوبله",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 310,
+                "slug": "تدوینگر و میکسر دوبله",
+                "name": "تدوینگر و میکسر دوبله",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 311,
+                "slug": "گوینده نریشن",
+                "name": "گوینده نریشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 312,
+                "slug": "صداپیشه انیمیشن",
+                "name": "صداپیشه انیمیشن",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 313,
+                "slug": "صداپیشه بازی رایانه‌ای",
+                "name": "صداپیشه بازی رایانه‌ای",
+                "description": null,
+                "fields": []
+            }
+        ]
+    },
+    {
+        "id": 12,
+        "slug": "screening_host",
+        "name": "اکران‌دهنده",
+        "description": null,
+        "fields": [],
+        "subtypes": []
+    },
+    {
+        "id": 30,
+        "slug": "costume_designer",
+        "name": "طراح لباس",
+        "description": "طراحان لباس، استایلیست و دستیار لباس سینما و تئاتر",
+        "fields": [
+            {
+                "key": "specialties",
+                "label": "زمینه فعالیت",
+                "type": "multiselect",
+                "options": {
+                    "items": [
+                        {
+                            "value": "film_costume",
+                            "label": "لباس فیلم"
+                        },
+                        {
+                            "value": "theater_costume",
+                            "label": "لباس تئاتر"
+                        },
+                        {
+                            "value": "historical",
+                            "label": "لباس تاریخی"
+                        },
+                        {
+                            "value": "styling",
+                            "label": "استایل و چهره‌پردازی"
+                        },
+                        {
+                            "value": "assistant",
+                            "label": "دستیار لباس"
+                        }
+                    ],
+                    "multiple": true
+                },
+                "is_required": false,
+                "sort_order": 1
+            },
+            {
+                "key": "portfolio_gallery",
+                "label": "نمونه‌کارها",
+                "type": "gallery",
+                "options": {
+                    "max": 30
+                },
+                "is_required": false,
+                "sort_order": 2
+            },
+            {
+                "key": "bio",
+                "label": "درباره من",
+                "type": "textarea",
+                "options": null,
+                "is_required": false,
+                "sort_order": 3
+            }
+        ],
+        "subtypes": [
+            {
+                "id": 255,
+                "slug": "costume_designer",
+                "name": "طراح لباس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 256,
+                "slug": "assistant_costume",
+                "name": "دستیار لباس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 257,
+                "slug": "stylist",
+                "name": "استایلیست",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 292,
+                "slug": "دستیار طراح لباس",
+                "name": "دستیار طراح لباس",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 293,
+                "slug": "مسئول لباس صحنه",
+                "name": "مسئول لباس صحنه",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 294,
+                "slug": "لباس‌دار",
+                "name": "لباس‌دار",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 295,
+                "slug": "طراح لباس تاریخی",
+                "name": "طراح لباس تاریخی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 296,
+                "slug": "طراح لباس تئاتر",
+                "name": "طراح لباس تئاتر",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 297,
+                "slug": "طراح لباس تبلیغاتی",
+                "name": "طراح لباس تبلیغاتی",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 298,
+                "slug": "طراح لباس کودک",
+                "name": "طراح لباس کودک",
+                "description": null,
+                "fields": []
+            },
+            {
+                "id": 299,
+                "slug": "طراح اکسسوری",
+                "name": "طراح اکسسوری",
+                "description": null,
+                "fields": []
+            }
+        ]
+    }
+]

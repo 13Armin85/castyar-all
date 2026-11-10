@@ -10,7 +10,8 @@ import {
 import { useApp } from "./app-provider";
 import { Dialog } from "./dialog";
 import { Icon } from "./icon";
-import { ActorFields, toggle } from "./profile-fields";
+import { SpecialtySchema } from "./specialty-schema";
+import { toggle } from "./profile-fields";
 import { request, upload } from "@/lib/api";
 import {
   GROUPS,
@@ -35,21 +36,8 @@ const GUIDES = [
   "با چند تصویر مناسب، معرفی تخصصی خود را کامل کنید.",
 ];
 function valid(d: Specialty) {
-  if (d.step === 1) return d.group === "acting" && d.roles.length > 0;
-  if (d.step === 2) {
-    const a = d.actor;
-    return (
-      d.group === "acting" &&
-      Object.values(a.appearance).every(Boolean) &&
-      !!a.specialAppearanceStatus &&
-      (a.specialAppearanceStatus !== "yes" ||
-        (!!a.specialAppearance.trim() && a.profileSaved.specialAppearance)) &&
-      a.langs.length > 0 &&
-      (!a.langs.includes("سایر") ||
-        (!!a.otherLang.trim() && a.profileSaved.otherLang)) &&
-      d.abilities.length > 0
-    );
-  }
+  if (d.step === 1) return !!d.group && d.roles.length > 0;
+  if (d.step === 2) return true;
   if (d.step === 3)
     return (
       !!d.experience &&
@@ -58,7 +46,6 @@ function valid(d: Specialty) {
         (d.experiences.length > 0 && !!d.resume.trim() && d.resumeSaved))
     );
   return (
-    d.images.length > 0 &&
     d.images.length <= 20 &&
     d.images.every((item) => item.done) &&
     (d.experience !== "experienced" || d.videos.every((item) => item.done))
@@ -327,15 +314,7 @@ function MediaSection({
         <span className="s-ico">
           <Icon name={image ? "images" : "video"} />
         </span>
-        <h3>
-          {image ? "گالری تصاویر" : "ویدئوها (اختیاری)"}
-          {image && (
-            <>
-              {" "}
-              <em>*</em>
-            </>
-          )}
-        </h3>
+        <h3>{image ? "گالری تصاویر (اختیاری)" : "ویدئوها (اختیاری)"}</h3>
         <span className="count">
           {fa(list.length)}
           {image ? " از ۲۰" : ""}
@@ -508,7 +487,7 @@ function Wizard({ onClose }: { onClose: () => void }) {
         app.rememberSpecialty(record);
         onClose();
         app.toast(
-          `درخواست شما برای ${record.experience === "experienced" ? "تخصص" : "علاقمندی"} بازیگری ثبت شد.`,
+          `درخواست شما برای ${record.experience === "experienced" ? "تخصص" : "علاقمندی"} ${group?.name || "انتخابی"} ثبت شد.`,
           "circle-check-big",
         );
       } else {
@@ -532,7 +511,7 @@ function Wizard({ onClose }: { onClose: () => void }) {
         "گروه شغلی و حداقل یک عنوان را انتخاب کنید.",
         "فیلدهای الزامی این مرحله را کامل کنید.",
         "سابقه و شرایط همکاری را کامل کنید.",
-        "حداقل یک تصویر اضافه کنید.",
+        "بارگذاری فایل‌ها را کامل کنید.",
       ];
   return (
     <>
@@ -627,57 +606,47 @@ function Wizard({ onClose }: { onClose: () => void }) {
                     role="radio"
                     aria-checked={d.group === g.id}
                     data-job-group={g.id}
-                    disabled={g.id !== "acting"}
-                    aria-disabled={g.id !== "acting" || undefined}
                     onClick={() => {
                       if (d.group !== g.id)
-                        patch({ group: g.id, roles: [...g.roles] });
+                        patch({ group: g.id, roles: [], schemaAnswers: {} });
                     }}
                   >
-                    <span className="job-group-icon">
-                      <Icon name={g.icon} />
-                    </span>
+                    <span className="job-group-icon">{g.emoji}</span>
                     <b>{g.name}</b>
-                    {g.id === "acting" ? (
-                      <span className="job-radio" aria-hidden="true">
-                        {d.group === g.id && <Icon name="check" />}
-                      </span>
-                    ) : (
-                      <span className="job-coming-soon">به‌زودی</span>
-                    )}
+                    <span className="job-radio" aria-hidden="true">
+                      {d.group === g.id && <Icon name="check" />}
+                    </span>
                   </button>
                 ))}
               </div>
               <div className="job-roles" id="jobRoles" hidden={!group}>
                 <h3>عنوان‌های مرتبط با {group?.name || "گروه شغلی"}</h3>
-                <p>
-                  عنوان‌های مرتبط به‌صورت پیش‌فرض فعال‌اند؛ موارد غیرمرتبط را
-                  حذف کنید.
-                </p>
+                <p>عنوان‌های مرتبط با فعالیت خود را انتخاب کنید.</p>
                 <div className="skill-tags">
-                  {group?.roles.map((role) => (
-                    <button
-                      type="button"
-                      key={role}
-                      className={`skill-tag ${d.roles.includes(role) ? "selected" : ""}`}
-                      aria-pressed={d.roles.includes(role)}
-                      data-role-tag={role}
-                      onClick={() => patch({ roles: toggle(d.roles, role) })}
-                    >
-                      {role}
-                      <Icon name={d.roles.includes(role) ? "x" : "plus"} />
-                    </button>
-                  ))}
+                  {[...new Set([...(group?.roles || []), ...d.roles])].map(
+                    (role) => (
+                      <button
+                        type="button"
+                        key={role}
+                        className={`skill-tag ${d.roles.includes(role) ? "selected" : ""}`}
+                        aria-pressed={d.roles.includes(role)}
+                        data-role-tag={role}
+                        onClick={() => patch({ roles: toggle(d.roles, role) })}
+                      >
+                        {role}
+                        <Icon name={d.roles.includes(role) ? "x" : "plus"} />
+                      </button>
+                    ),
+                  )}
                 </div>
               </div>
             </>
           )}
           {d.step === 2 && (
-            <ActorFields
-              profile={d.actor}
-              onChange={(value) => patch({ actor: { ...d.actor, ...value } })}
-              abilities={d.abilities}
-              onAbilities={(abilities) => patch({ abilities })}
+            <SpecialtySchema
+              group={d.group}
+              answers={d.schemaAnswers || {}}
+              onChange={(schemaAnswers) => patch({ schemaAnswers })}
             />
           )}
           {d.step === 3 && <Experience draft={d} patch={patch} />}
@@ -687,7 +656,7 @@ function Wizard({ onClose }: { onClose: () => void }) {
                 {d.experience === "experienced"
                   ? "تصاویر سابقه و تجربه‌های فعالیت خود را بارگذاری کنید."
                   : "تصاویر خود را برای معرفی و نمایش علاقمندی‌تان بارگذاری کنید."}{" "}
-                حداقل یک تصویر لازم است.
+                افزودن تصاویر اختیاری است.
               </p>
               <MediaSection
                 kind="images"
@@ -821,6 +790,7 @@ export function SkillsPage() {
           id: 0,
           group: "",
           roles: [],
+          schemaAnswers: {},
           step: 1,
           saved: false,
           actor: normaliseProfile({
