@@ -38,3 +38,9 @@ This writes `<timestamp>_create_example_table.sql` with `-- +goose Up` and
 
 `00004_profile_preferences.sql` adds normalized per-user light/dark preferences,
 initializing existing profiles to light without changing their form data.
+
+`00006_opportunities_and_specialty_media.sql` adds published opportunity calls,
+their age groups, specialty review status and per-media project titles. It
+preserves existing records and seeds the ZIP's 35 explicitly fictional samples.
+Sample deadlines start on migration day and expire normally. See the
+[API contract](../docs/API.md) for discovery and personalization behavior.

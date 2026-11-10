@@ -31,7 +31,7 @@ Other applications use the global UUID and their own domain data.
 | `profile_personal_skills` | One ordered personal skill per row |
 | `media` | Gallery/award/specialty file owner, object key, kind, name, MIME type, size, timestamp; avatars excluded |
 | `profile_media` | Ordered gallery/award references to existing owned media |
-| `specialties` | Owner, group, draft/submitted status, step, experience, resume and travel availability |
+| `specialties` | Owner, group, draft/submitted status, review status, step, experience, resume and travel availability |
 | `specialty_details` | Specialty-specific text fields and saved flags |
 | `specialty_appearance` | Specialty appearance snapshot |
 | `specialty_languages` | Ordered specialty languages |
@@ -39,7 +39,9 @@ Other applications use the global UUID and their own domain data.
 | `specialty_roles` | Ordered selected job roles |
 | `specialty_abilities` | Ordered acting abilities |
 | `specialty_experiences` | Ordered activity categories |
-| `specialty_media` | Ordered image/video and actor-profile media references |
+| `specialty_media` | Ordered image/video and actor-profile media references, with a project title per reference |
+| `job_calls` | Published opportunities with group, type, city, gender, experience, cover path, closing date and sample flag |
+| `job_call_age_groups` | One allowed age group per call and row, linked by foreign key |
 | `notifications` | Owner profile, title, read flag and timestamp |
 
 Identity's registration names describe the global account; Castyar display names,
@@ -105,3 +107,12 @@ by section position. `profile_catalog_media` links files used by catalog fields,
 so referenced files cannot be deleted. `specialties.filters` stores schema
 choices per specialty. Definitions are not copied into tables; they are served
 from `internal/catalog/data`, byte-for-byte copies of the catalog API.
+
+`00006_opportunities_and_specialty_media.sql` adds opportunity tables and their
+discovery index, `specialties.review_status`, and
+`specialty_media.project_title`. Existing specialties start in `review` and
+existing media references keep empty titles. It adds the ZIP's 35 fictional
+calls with `is_sample=true`; their closing dates are initialized relative to
+the migration date and then expire normally. No existing profile, specialty,
+identity, or media data is removed by applying this migration. The rollback
+removes only these new tables and columns, including any data added to them.

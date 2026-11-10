@@ -17,6 +17,7 @@ export interface Account {
   imdb: string;
 }
 export interface Media {
+  projectTitle?: string;
   id: number;
   name: string;
   url: string;
@@ -51,6 +52,7 @@ export interface Profile {
   catalog?: CatalogProfile;
 }
 export interface Specialty {
+  reviewStatus?: "review" | "active" | "revision";
   id: number;
   group: string;
   roles: string[];

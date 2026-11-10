@@ -56,6 +56,11 @@ export function Dialog({
     });
     const keydown = (event: KeyboardEvent) => {
       if (stack.at(-1) !== token || !ref.current) return;
+      if (
+        event.key === "Escape" &&
+        ref.current.querySelector("[popover]:popover-open")
+      )
+        return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopImmediatePropagation();

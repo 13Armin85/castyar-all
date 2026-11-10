@@ -28,10 +28,11 @@ type Account struct {
 }
 
 type Media struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	URL  string `json:"url"`
-	Done bool   `json:"done"`
+	ProjectTitle string `json:"projectTitle,omitempty"`
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	URL          string `json:"url"`
+	Done         bool   `json:"done"`
 }
 
 type Appearance struct {
@@ -65,21 +66,22 @@ type Profile struct {
 }
 
 type Specialty struct {
-	ID          int64    `json:"id"`
-	Group       string   `json:"group"`
-	Roles       []string `json:"roles"`
-	Step        int      `json:"step"`
-	Saved       bool     `json:"saved"`
-	Actor       Profile  `json:"actor"`
-	Abilities   []string `json:"abilities"`
-	Experience  string   `json:"experience"`
-	Experiences []string `json:"experiences"`
-	Resume      string   `json:"resume"`
-	ResumeSaved bool     `json:"resumeSaved"`
-	Travel      string   `json:"travel"`
-	Images      []Media  `json:"images"`
-	Videos      []Media  `json:"videos"`
-	Status      string   `json:"status"`
+	ReviewStatus string   `json:"reviewStatus,omitempty"`
+	ID           int64    `json:"id"`
+	Group        string   `json:"group"`
+	Roles        []string `json:"roles"`
+	Step         int      `json:"step"`
+	Saved        bool     `json:"saved"`
+	Actor        Profile  `json:"actor"`
+	Abilities    []string `json:"abilities"`
+	Experience   string   `json:"experience"`
+	Experiences  []string `json:"experiences"`
+	Resume       string   `json:"resume"`
+	ResumeSaved  bool     `json:"resumeSaved"`
+	Travel       string   `json:"travel"`
+	Images       []Media  `json:"images"`
+	Videos       []Media  `json:"videos"`
+	Status       string   `json:"status"`
 	// Filters are schema choices of the group, keyed by section position.
 	Filters map[string][]string `json:"filters"`
 }
@@ -154,6 +156,14 @@ func validateProfile(p Profile, plan string) error {
 }
 
 func validateSpecialty(s Specialty, submit bool, plan string) error {
+	for _, items := range [][]Media{s.Images, s.Videos} {
+		for _, m := range items {
+			if utf8.RuneCountInString(m.ProjectTitle) > 80 || strings.ContainsAny(m.ProjectTitle, "\x00\r\n") {
+				return errors.New("نام پروژه باید حداکثر ۸۰ حرف و یک خط باشد")
+			}
+		}
+	}
+
 	if catalog.FindGroup(s.Group) == nil {
 		return errors.New("گروه شغلی نامعتبر است")
 	}

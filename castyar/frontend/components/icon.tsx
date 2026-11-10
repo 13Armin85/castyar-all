@@ -1,4 +1,6 @@
 import {
+  MapPin,
+  SearchX,
   Images,
   Trophy,
   Video,
@@ -72,6 +74,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 const icons: Record<string, LucideIcon> = {
+  "map-pin": MapPin,
+  "search-x": SearchX,
   images: Images,
   trophy: Trophy,
   video: Video,

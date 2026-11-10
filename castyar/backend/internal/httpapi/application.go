@@ -55,6 +55,7 @@ func (a *Application) Routes() http.Handler {
 		r.Post("/me/identity", func(w http.ResponseWriter, r *http.Request) {
 			apiError(w, 501, "سرویس استعلام هویت هنوز متصل نیست؛ هویت شما تأیید نشده است")
 		})
+		r.Get("/jobs", a.listJobs)
 		r.Get("/specialties", a.listSpecialties)
 		r.Post("/specialties", a.saveSpecialty)
 		r.Put("/specialties/{id}", a.saveSpecialty)
@@ -278,7 +279,7 @@ func (a *Application) listSpecialties(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = tx.Rollback(r.Context()) }()
-	rows, err := tx.Query(r.Context(), "SELECT id,status,group_key,step,experience,resume,resume_saved,travel_available,filters FROM specialties WHERE profile_id=$1 ORDER BY id", userID(r))
+	rows, err := tx.Query(r.Context(), "SELECT id,status,group_key,step,experience,resume,resume_saved,travel_available,filters,review_status FROM specialties WHERE profile_id=$1 ORDER BY id", userID(r))
 	if err != nil {
 		a.failure(w, err)
 		return
@@ -289,7 +290,7 @@ func (a *Application) listSpecialties(w http.ResponseWriter, r *http.Request) {
 		var s Specialty
 		var travel *bool
 		var filters []byte
-		if err := rows.Scan(&s.ID, &s.Status, &s.Group, &s.Step, &s.Experience, &s.Resume, &s.ResumeSaved, &travel, &filters); err != nil {
+		if err := rows.Scan(&s.ID, &s.Status, &s.Group, &s.Step, &s.Experience, &s.Resume, &s.ResumeSaved, &travel, &filters, &s.ReviewStatus); err != nil {
 			a.failure(w, err)
 			return
 		}
@@ -417,6 +418,7 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 	s.ID = id
 	s.Status = status
 	s.Saved = true
+	s.ReviewStatus = "review"
 	var travel *bool
 	if s.Travel != "" {
 		value := s.Travel == "yes"
@@ -438,7 +440,7 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 		}
 		err = tx.QueryRow(r.Context(), "INSERT INTO specialties(profile_id,status,group_key,step,experience,resume,resume_saved,travel_available,filters) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id", userID(r), status, s.Group, s.Step, s.Experience, s.Resume, s.ResumeSaved, travel, filtersJSON).Scan(&s.ID)
 	} else {
-		_, err = tx.Exec(r.Context(), "UPDATE specialties SET status=$1,group_key=$2,step=$3,experience=$4,resume=$5,resume_saved=$6,travel_available=$7,filters=$10,updated_at=now() WHERE id=$8 AND profile_id=$9", status, s.Group, s.Step, s.Experience, s.Resume, s.ResumeSaved, travel, id, userID(r), filtersJSON)
+		_, err = tx.Exec(r.Context(), "UPDATE specialties SET status=$1,group_key=$2,step=$3,experience=$4,resume=$5,resume_saved=$6,travel_available=$7,filters=$10,review_status='review',updated_at=now() WHERE id=$8 AND profile_id=$9", status, s.Group, s.Step, s.Experience, s.Resume, s.ResumeSaved, travel, id, userID(r), filtersJSON)
 	}
 	if err != nil {
 		a.failure(w, err)

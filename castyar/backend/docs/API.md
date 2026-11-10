@@ -18,6 +18,7 @@ Requests with a different `Origin` host are rejected.
 | PUT | `/me/profile` | `{profile,version}`; explicit public-profile save; preserves account and national ID. `profile.catalog` `{typeId,subtypeIds,fields,groupId,jobs,filters}` is validated against the catalog (required fields, options, subtypes, jobs, schema items, file formats); omit it to keep the stored answers |
 | GET/PUT | `/me/preferences` | `{theme:"light"}` or `{theme:"dark"}`; per-user database preference, independent of profile version |
 | POST | `/me/identity` | `501` until an actual verification provider is connected |
+| GET | `/jobs` | Authenticated opportunity discovery; six filters, personalized mode and pagination (details below) |
 | GET | `/specialties` | Current user's draft and submitted specialties |
 | POST | `/specialties` | Save a new draft and return its server-generated ID |
 | PUT | `/specialties/{id}` | Save an existing draft |
@@ -49,10 +50,39 @@ if another consumer or tab has changed it, the request returns `409`.
 
 Specialties contain `group`, `roles`, `step`, `actor` (profile appearance/languages),
 `abilities`, `experience`, `experiences`, `resume`, `resumeSaved`, `travel`,
-`images`, `videos`. The server assigns `id`, `saved`, and `status` (`draft` or
-`submitted`). Currently only `acting` can be persisted/submitted. Saving an
+`images`, `videos`. The server assigns `id`, `saved`, `status` (`draft` or
+`submitted`) and `reviewStatus` (`review`, `active`, `revision`). All catalog
+groups can be persisted/submitted. Saving an
 intermediate step of an already submitted specialty is rejected; its edits are
 sent together on final submission.
+
+Specialty image/video objects also accept an optional `projectTitle`: a single
+line of at most 80 Unicode characters, trimmed when stored on the specialty's
+media reference. Uploading a file does not set this title. Save the specialty
+to persist it. Review status is read-only for users; creating or resubmitting a
+specialty always sets it to `review`.
+
+`GET /jobs` accepts `group`, `type` (`job`, `invitation`, `competition`,
+`experience`), `city`, `gender` (`male`, `female`), `age` (`child`, `teen`,
+`young`, `middle`, `senior`), and `experience` (`beginner`, `experienced`). Empty
+values mean no restriction; gender-neutral calls match either gender. Group
+IDs come from `/catalog/specialty-groups`; legacy `camera` and `manager` map to
+`image` and `talent_agent`. Use `limit` (1–100, default 60), `offset` (0–100000,
+default 0), and `mode` (`all`, default, or `mine`). Invalid filters return 422.
+
+The response contains `items`, `filters`, `personal`, `options`, `total`,
+`hasMore`, and `mode`. Each item includes the title, group, type, city, gender,
+age groups, experience, image, `closesOn`, `remainingDays`, `sample`, and
+`recommended`. Only published calls whose closing date has not passed in
+Asia/Tehran are returned. The closing day has `remainingDays:1`.
+
+`mode=mine` derives filters from the saved account, profile catalog, and
+submitted specialties, overriding manual filters. Unknown account fields stay
+unrestricted. Without any saved specialty group it returns an empty list.
+`personal` includes the derived filters, `groups`, and `incomplete` so the UI
+can prompt for missing profile details. The initial 35 calls and their artwork
+come from the supplied ZIP prototype; `sample:true` identifies these fictional
+examples. Discovery reads PostgreSQL, rather than an in-browser list.
 
 Authentication is delegated over authenticated gRPC to the standalone identity
 service. Password credentials and authoritative hashed sessions live only in its

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import {
   useEffect,
+  useCallback,
   useRef,
   useState,
   type Dispatch,
@@ -243,6 +244,114 @@ function Experience({
     </section>
   );
 }
+function ProjectNameEditor({
+  item,
+  anchor,
+  onSave,
+  onClose,
+}: {
+  item: Media;
+  anchor: HTMLElement;
+  onSave: (title: string) => void;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(item.projectTitle || ""),
+    form = useRef<HTMLFormElement>(null),
+    input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const node = form.current;
+    if (!node) return;
+    node.showPopover();
+    const position = () => {
+      if (!anchor.isConnected) {
+        onClose();
+        return;
+      }
+      const rect =
+          anchor.closest(".thumb")?.getBoundingClientRect() ||
+          anchor.getBoundingClientRect(),
+        body = anchor.closest(".skill-sheet-body")?.getBoundingClientRect(),
+        box = node.getBoundingClientRect();
+      if (body && (rect.bottom < body.top || rect.top > body.bottom)) {
+        onClose();
+        return;
+      }
+      const top = rect.top - box.height - 8;
+      node.style.left =
+        Math.max(
+          12,
+          Math.min(rect.right - box.width, window.innerWidth - box.width - 12),
+        ) + "px";
+      node.style.top =
+        Math.max(
+          12,
+          Math.min(
+            top >= 12 ? top : rect.bottom + 8,
+            window.innerHeight - box.height - 12,
+          ),
+        ) + "px";
+    };
+    position();
+    input.current?.focus();
+    window.addEventListener("scroll", position, true);
+    window.addEventListener("resize", onClose);
+    return () => {
+      window.removeEventListener("scroll", position, true);
+      window.removeEventListener("resize", onClose);
+      if (node.matches(":popover-open")) node.hidePopover();
+      if (anchor.isConnected) anchor.focus();
+    };
+  }, [anchor, onClose]);
+  return (
+    <form
+      ref={form}
+      className="skill-project-popover"
+      id="skillProjectEditor"
+      popover="auto"
+      role="dialog"
+      aria-labelledby="skillProjectLabel"
+      onToggle={(e) => {
+        if ((e.nativeEvent as ToggleEvent).newState === "closed") onClose();
+      }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(title.trim());
+        onClose();
+      }}
+    >
+      <div className="project-editor-head">
+        <label id="skillProjectLabel" htmlFor="skillProjectName">
+          نام پروژه
+        </label>
+        <button
+          type="button"
+          className="icon-btn"
+          id="closeProjectEditor"
+          aria-label="بستن ویرایش نام پروژه"
+          onClick={onClose}
+        >
+          <Icon name="x" />
+        </button>
+      </div>
+      <input
+        ref={input}
+        className="input"
+        id="skillProjectName"
+        placeholder="نام پروژه"
+        maxLength={80}
+        autoComplete="off"
+        data-testid="input-project-name"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+      <button type="submit" className="btn" data-testid="save-project-name">
+        <Icon name="check" />
+        ذخیره
+      </button>
+    </form>
+  );
+}
+
 function MediaSection({
   kind,
   draft,
@@ -259,7 +368,12 @@ function MediaSection({
     [drag, setDrag] = useState(false),
     sequence = useRef(0),
     image = kind === "images",
-    list = draft[kind];
+    list = draft[kind],
+    [editing, setEditing] = useState<{
+      url: string;
+      anchor: HTMLElement;
+    } | null>(null);
+  const closeEditor = useCallback(() => setEditing(null), []);
   function add(files: File[]) {
     const problems: string[] = [],
       accepted: { file: File; item: Media }[] = [];
@@ -312,7 +426,9 @@ function MediaSection({
               ? {
                   ...prev,
                   [kind]: prev[kind].map((media) =>
-                    media.url === item.url ? result : media,
+                    media.url === item.url
+                      ? { ...result, projectTitle: media.projectTitle }
+                      : media,
                   ),
                 }
               : prev,
@@ -322,7 +438,9 @@ function MediaSection({
               ? {
                   ...prev,
                   [kind]: prev[kind].map((media) =>
-                    media.url === item.url ? result : media,
+                    media.url === item.url
+                      ? { ...result, projectTitle: media.projectTitle }
+                      : media,
                   ),
                 }
               : prev,
@@ -356,18 +474,18 @@ function MediaSection({
         <span className="s-ico">
           <Icon name={image ? "images" : "video"} />
         </span>
-        <h3>
-          {image ? "گالری تصاویر" : "ویدئوها (اختیاری)"}
-          {image && (
-            <>
-              {" "}
-              <em>*</em>
-            </>
-          )}
-        </h3>
+        <div className="skill-media-heading">
+          <h3>{image ? "گالری تصاویر" : "ویدئوها"}</h3>
+          <span className="skill-media-tag">
+            {image ? "حداقل ۱ عکس" : "اختیاری"}
+          </span>
+          <span className="skill-media-tag">
+            {image ? "تا ۲۰ عکس" : "تا ۵ ویدئو"}
+          </span>
+        </div>
         <span className="count">
           {fa(list.length)}
-          {image ? " از ۲۰" : ""}
+          {image ? " از ۲۰" : " از ۵"}
         </span>
       </div>
       <label
@@ -435,6 +553,28 @@ function MediaSection({
             ) : (
               <video src={item.url} preload="metadata" muted playsInline />
             )}
+            <span className="media-project-caption">
+              <button
+                type="button"
+                className="media-project-edit"
+                data-edit-project={kind}
+                aria-label={"نام پروژه برای " + item.name}
+                aria-expanded={editing?.url === item.url}
+                aria-controls="skillProjectEditor"
+                aria-haspopup="dialog"
+                onClick={(e) =>
+                  setEditing({ url: item.url, anchor: e.currentTarget })
+                }
+              >
+                <Icon name="pencil" />
+              </button>
+              <span
+                className="media-project-title"
+                title={item.projectTitle || ""}
+              >
+                {item.projectTitle || ""}
+              </span>
+            </span>
             {!item.done && (
               <div className="skill-upload-progress">
                 <span className="skill-submit-spinner" />
@@ -477,6 +617,27 @@ function MediaSection({
           </div>
         ))}
       </div>
+      {editing && list.some((m) => m.url === editing.url) && (
+        <ProjectNameEditor
+          key={editing.url}
+          item={list.find((m) => m.url === editing.url)!}
+          anchor={editing.anchor}
+          onClose={closeEditor}
+          onSave={(projectTitle) =>
+            setDraft((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    saved: false,
+                    [kind]: prev[kind].map((m) =>
+                      m.url === editing.url ? { ...m, projectTitle } : m,
+                    ),
+                  }
+                : prev,
+            )
+          }
+        />
+      )}
     </section>
   );
 }
@@ -807,7 +968,9 @@ function Wizard({ onClose }: { onClose: () => void }) {
         closeAttribute="data-close-media"
       >
         <div className="modal-head">
-          <h3 id="skillPreviewTitle">پیش‌نمایش فایل</h3>
+          <h3 id="skillPreviewTitle">
+            {preview?.media.projectTitle || "پیش‌نمایش فایل"}
+          </h3>
           <button
             type="button"
             className="icon-btn"
@@ -839,10 +1002,15 @@ export function SkillsPage() {
   const app = useApp(),
     [wizardOpen, setWizardOpen] = useState(false),
     [upgrade, setUpgrade] = useState(false),
+    [statusFilter, setStatusFilter] = useState("all"),
     groups = useGroups(),
     entries = app.specialties,
     empty = !entries.length,
     free = app.me?.plan === "free";
+  const visible = entries.filter(
+    (e) =>
+      statusFilter === "all" || (e.reviewStatus || "review") === statusFilter,
+  );
   function open(record?: Specialty) {
     if (!record && free && entries.length) {
       setUpgrade(true);
@@ -901,8 +1069,43 @@ export function SkillsPage() {
           </p>
         )}
         <div className="card panel-box skills-content">
+          {!empty && (
+            <div className="specialty-toolbar">
+              <span className="sel-wrap specialty-filter">
+                <select
+                  className="select"
+                  id="specialtyFilter"
+                  aria-label="وضعیت تخصص‌ها"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  {[
+                    ["all", "همه"],
+                    ["active", "فعال"],
+                    ["revision", "نیازمند ویرایش"],
+                    ["review", "در حال بررسی"],
+                  ].map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="chevron-down" />
+              </span>
+              <button
+                type="button"
+                className="btn btn-accent specialty-add-button"
+                id="addSpecialty"
+                data-testid="add-specialty"
+                onClick={() => open()}
+              >
+                <Icon name="plus" />
+                افزودن تخصص
+              </button>
+            </div>
+          )}
           <div className="specialty-grid">
-            {entries.map((entry) => {
+            {visible.map((entry) => {
               const g = groups.find((g) => g.id === entry.group);
               return (
                 <article
@@ -917,7 +1120,11 @@ export function SkillsPage() {
                     />
                     <span className="specialty-review">
                       <Icon name="clock-3" />
-                      در حال بررسی کارشناسان
+                      {entry.reviewStatus === "active"
+                        ? "فعال"
+                        : entry.reviewStatus === "revision"
+                          ? "نیازمند ویرایش"
+                          : "در حال بررسی کارشناسان"}
                     </span>
                   </div>
                   <div className="specialty-info">
@@ -943,28 +1150,37 @@ export function SkillsPage() {
                         <Icon name="pencil" />
                         ویرایش
                       </button>
-                      <span>{fa(entry.images.length)} تصویر</span>
+                      <span className="specialty-image-count">
+                        {fa(entry.images.length)} تصویر
+                      </span>
                     </div>
                   </div>
                 </article>
               );
             })}
-            <button
-              type="button"
-              className="specialty-add"
-              id="addSpecialty"
-              data-testid="add-specialty"
-              onClick={() => open()}
-            >
-              <span className="specialty-add-icon">
-                <Icon name="plus" />
-              </span>
-              <b>
-                {empty
-                  ? "افزودن اولین تخصص یا علاقمندی"
-                  : "افزودن تخصص یا علاقمندی"}
-              </b>
-            </button>
+            {!empty && !visible.length && (
+              <p className="specialty-filter-empty">
+                تخصصی با این وضعیت وجود ندارد.
+              </p>
+            )}
+            {empty && (
+              <button
+                type="button"
+                className="specialty-add"
+                id="addSpecialty"
+                data-testid="add-specialty"
+                onClick={() => open()}
+              >
+                <span className="specialty-add-icon">
+                  <Icon name="plus" />
+                </span>
+                <b>
+                  {empty
+                    ? "افزودن اولین تخصص یا علاقمندی"
+                    : "افزودن تخصص یا علاقمندی"}
+                </b>
+              </button>
+            )}
           </div>
         </div>
       </div>

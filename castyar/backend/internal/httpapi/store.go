@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -184,9 +185,9 @@ func writeProfile(ctx context.Context, q queryer, id int64, p Profile, specialty
 
 func readMedia(ctx context.Context, q queryer, id int64, specialty bool) (map[string][]Media, error) {
 	result := map[string][]Media{"gallery": {}, "awards": {}, "images": {}, "videos": {}, "actor_gallery": {}, "actor_awards": {}}
-	query := `SELECT m.id,m.name,r.kind FROM profile_media r JOIN media m ON m.id=r.media_id AND m.profile_id=r.profile_id WHERE r.profile_id=$1 ORDER BY r.kind,r.position,m.id`
+	query := `SELECT m.id,m.name,r.kind,''::text FROM profile_media r JOIN media m ON m.id=r.media_id AND m.profile_id=r.profile_id WHERE r.profile_id=$1 ORDER BY r.kind,r.position,m.id`
 	if specialty {
-		query = `SELECT m.id,m.name,r.kind FROM specialty_media r JOIN media m ON m.id=r.media_id AND m.profile_id=r.profile_id WHERE r.specialty_id=$1 ORDER BY r.kind,r.position,m.id`
+		query = `SELECT m.id,m.name,r.kind,r.project_title FROM specialty_media r JOIN media m ON m.id=r.media_id AND m.profile_id=r.profile_id WHERE r.specialty_id=$1 ORDER BY r.kind,r.position,m.id`
 	}
 	rows, err := q.Query(ctx, query, id)
 	if err != nil {
@@ -196,7 +197,7 @@ func readMedia(ctx context.Context, q queryer, id int64, specialty bool) (map[st
 	for rows.Next() {
 		var item Media
 		var kind string
-		if err := rows.Scan(&item.ID, &item.Name, &kind); err != nil {
+		if err := rows.Scan(&item.ID, &item.Name, &kind, &item.ProjectTitle); err != nil {
 			return nil, err
 		}
 		item.URL = mediaURL(item.ID)
@@ -221,7 +222,7 @@ func writeSpecialtyChildren(ctx context.Context, q queryer, owner int64, s Speci
 	itemsByKind := map[string][]Media{"images": s.Images, "videos": s.Videos, "actor_gallery": s.Actor.Gallery, "actor_awards": s.Actor.Awards}
 	for kind, items := range itemsByKind {
 		for position, item := range items {
-			if _, err := q.Exec(ctx, "INSERT INTO specialty_media(specialty_id,profile_id,media_id,kind,position) VALUES($1,$2,$3,$4,$5)", s.ID, owner, item.ID, kind, position); err != nil {
+			if _, err := q.Exec(ctx, "INSERT INTO specialty_media(specialty_id,profile_id,media_id,kind,position,project_title) VALUES($1,$2,$3,$4,$5,$6)", s.ID, owner, item.ID, kind, position, strings.TrimSpace(item.ProjectTitle)); err != nil {
 				return err
 			}
 		}
