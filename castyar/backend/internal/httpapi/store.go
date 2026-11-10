@@ -1,9 +1,7 @@
 package httpapi
 
 import (
-	"castyar/backend/internal/profilecatalog"
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -18,7 +16,7 @@ type queryer interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 }
 
-func (a *Application) ensureProfile(ctx context.Context, user *pb.User, typeIDs ...int64) (int64, error) {
+func (a *Application) ensureProfile(ctx context.Context, user *pb.User) (int64, error) {
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return 0, err
@@ -33,22 +31,6 @@ func (a *Application) ensureProfile(ctx context.Context, user *pb.User, typeIDs 
 		return 0, err
 	}
 	if result.RowsAffected() > 0 {
-		typeID := int64(1)
-		if len(typeIDs) > 0 {
-			typeID = typeIDs[0]
-		}
-		if typeID == 0 {
-			typeID = 1
-		}
-		p := &profilecatalog.Profile{TypeID: typeID, Status: "draft", SubtypeIDs: []int64{}, Fields: map[string]json.RawMessage{}}
-		if typeID == 2 {
-			p.Fields["first_name"], _ = json.Marshal(user.FirstName)
-			p.Fields["last_name"], _ = json.Marshal(user.LastName)
-		}
-		if err := writeProfessional(ctx, tx, id, p); err != nil {
-			return 0, err
-		}
-
 		if _, err := tx.Exec(ctx, "INSERT INTO profile_accounts(profile_id,first_name,last_name,contact_email) VALUES($1,$2,$3,$4)", id, user.FirstName, user.LastName, user.Email); err != nil {
 			return 0, err
 		}
@@ -151,7 +133,7 @@ func readProfile(ctx context.Context, q queryer, id int64, specialty bool) (Prof
 		}
 		p.Awards = items["awards"]
 		p.Gallery = items["gallery"]
-		if p.Professional, err = readProfessional(ctx, q, id); err != nil {
+		if p.Catalog, err = readCatalog(ctx, q, id); err != nil {
 			return p, err
 		}
 	}
@@ -180,10 +162,12 @@ func writeProfile(ctx context.Context, q queryer, id int64, p Profile, specialty
 	if err := writeStrings(ctx, q, prefix+"personal_skills", id, p.PersonalSkills); err != nil {
 		return err
 	}
-	if !specialty {
-		if err := writeProfessional(ctx, q, id, p.Professional); err != nil {
+	if !specialty && p.Catalog != nil {
+		if err := writeCatalog(ctx, q, id, p.Catalog); err != nil {
 			return err
 		}
+	}
+	if !specialty {
 		if _, err := q.Exec(ctx, "DELETE FROM profile_media WHERE profile_id=$1", id); err != nil {
 			return err
 		}
@@ -223,12 +207,6 @@ func readMedia(ctx context.Context, q queryer, id int64, specialty bool) (map[st
 }
 
 func writeSpecialtyChildren(ctx context.Context, q queryer, owner int64, s Specialty) error {
-	if s.SchemaAnswers != nil {
-		if err := writeAnswers(ctx, q, s); err != nil {
-			return err
-		}
-	}
-
 	if err := writeProfile(ctx, q, s.ID, s.Actor, true); err != nil {
 		return err
 	}
@@ -271,5 +249,5 @@ func readSpecialtyChildren(ctx context.Context, q queryer, s *Specialty) error {
 	s.Actor.Gallery = items["actor_gallery"]
 	s.Actor.Awards = items["actor_awards"]
 	s.Saved = true
-	return readAnswers(ctx, q, s)
+	return nil
 }

@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"castyar/backend/internal/profilecatalog"
 	"net"
 	"net/http"
 	"time"
@@ -13,8 +12,6 @@ import (
 )
 
 type credentials struct {
-	ProfileTypeID int64 `json:"profileTypeId"`
-
 	Email    string `json:"email"`
 	Password string `json:"password"`
 	First    string `json:"first"`
@@ -47,8 +44,8 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
-func (a *Application) acceptSession(w http.ResponseWriter, r *http.Request, session *pb.Session, typeIDs ...int64) bool {
-	if _, err := a.ensureProfile(r.Context(), session.User, typeIDs...); err != nil {
+func (a *Application) acceptSession(w http.ResponseWriter, r *http.Request, session *pb.Session) bool {
+	if _, err := a.ensureProfile(r.Context(), session.User); err != nil {
 		_, _ = a.identity.API.RevokeSession(r.Context(), &pb.RevokeSessionRequest{Token: session.Token})
 		a.failure(w, err)
 		return false
@@ -69,19 +66,12 @@ func (a *Application) register(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &c) {
 		return
 	}
-	if c.ProfileTypeID == 0 {
-		c.ProfileTypeID = 1
-	}
-	if profilecatalog.FindType(c.ProfileTypeID) == nil {
-		apiError(w, 422, "نوع پروفایل نامعتبر است")
-		return
-	}
 	session, err := a.identity.API.Register(r.Context(), &pb.RegisterRequest{Email: c.Email, Password: c.Password, FirstName: c.First, LastName: c.Last, ClientIp: clientIP(r)})
 	if err != nil {
 		a.identityError(w, err)
 		return
 	}
-	if !a.acceptSession(w, r, session, c.ProfileTypeID) {
+	if !a.acceptSession(w, r, session) {
 		return
 	}
 	writeJSON(w, 201, map[string]bool{"ok": true})

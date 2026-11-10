@@ -1,4 +1,4 @@
-import { emptyProfessional, type ProfessionalProfile } from "./profile-catalog";
+import { normaliseCatalogProfile, type CatalogProfile } from "./catalog";
 export type Theme = "light" | "dark";
 export interface Birth {
   y: number;
@@ -35,7 +35,6 @@ export interface SavedFields {
   otherLang: boolean;
 }
 export interface Profile {
-  professional?: ProfessionalProfile;
   avatar: string;
   langs: string[];
   otherLang: string;
@@ -48,9 +47,10 @@ export interface Profile {
   awards: Media[];
   gallery: Media[];
   nid: string;
+  /** Answers to the catalog API; present on the public profile only. */
+  catalog?: CatalogProfile;
 }
 export interface Specialty {
-  schemaAnswers?: Record<string, string[]>;
   id: number;
   group: string;
   roles: string[];
@@ -66,6 +66,8 @@ export interface Specialty {
   images: Media[];
   videos: Media[];
   status: "draft" | "submitted";
+  /** Schema choices of the group, keyed by section position. */
+  filters: Record<string, string[]>;
 }
 export interface Notice {
   id: number;
@@ -105,7 +107,9 @@ export function normaliseProfile(input: Partial<Profile> = {}): Profile {
     biography: "",
     nid: "",
     ...input,
-    professional: input.professional || emptyProfessional(),
+    ...(input.catalog
+      ? { catalog: normaliseCatalogProfile(input.catalog) }
+      : {}),
     appearance: {
       height: "",
       weight: "",
@@ -130,7 +134,7 @@ export function normaliseSpecialty(input: Specialty): Specialty {
     ...input,
     actor: normaliseProfile(input.actor),
     roles: input.roles || [],
-    schemaAnswers: input.schemaAnswers || {},
+    filters: input.filters || {},
     abilities: input.abilities || [],
     experiences: input.experiences || [],
     images: input.images || [],

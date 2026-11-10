@@ -17,10 +17,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"castyar/backend/internal/catalog"
 	"castyar/backend/internal/identity"
 	pb "castyar/backend/internal/identitypb"
 	"castyar/backend/internal/platform/storage"
-	"castyar/backend/internal/profilecatalog"
 )
 
 type Application struct {
@@ -39,7 +39,8 @@ func NewApplication(db *pgxpool.Pool, cache *redis.Client, objects *storage.Clie
 func (a *Application) Routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(browserRequests)
-	r.Get("/profile-catalog", a.profileCatalog)
+	r.Get("/catalog/profile-types", serveCatalog(catalog.ProfileTypesJSON))
+	r.Get("/catalog/specialty-groups", serveCatalog(catalog.SpecialtyGroupsJSON))
 	r.Post("/auth/register", a.register)
 	r.Post("/auth/login", a.login)
 	r.Group(func(r chi.Router) {
@@ -224,6 +225,16 @@ func (a *Application) saveMe(w http.ResponseWriter, r *http.Request, account *Ac
 			apiError(w, 422, err.Error())
 			return
 		}
+		if profile.Catalog != nil {
+			if err := catalog.Validate(*profile.Catalog); err != nil {
+				apiError(w, 422, err.Error())
+				return
+			}
+			if err := a.checkCatalogMedia(r.Context(), tx, userID(r), profile.Catalog); err != nil {
+				apiError(w, 422, err.Error())
+				return
+			}
+		}
 	}
 	var version int64
 	err = tx.QueryRow(r.Context(), "UPDATE profiles SET version=version+1,updated_at=now() WHERE id=$1 AND version=$2 RETURNING version", userID(r), expectedVersion).Scan(&version)
@@ -267,7 +278,7 @@ func (a *Application) listSpecialties(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = tx.Rollback(r.Context()) }()
-	rows, err := tx.Query(r.Context(), "SELECT id,status,group_key,step,experience,resume,resume_saved,travel_available FROM specialties WHERE profile_id=$1 ORDER BY id", userID(r))
+	rows, err := tx.Query(r.Context(), "SELECT id,status,group_key,step,experience,resume,resume_saved,travel_available,filters FROM specialties WHERE profile_id=$1 ORDER BY id", userID(r))
 	if err != nil {
 		a.failure(w, err)
 		return
@@ -277,7 +288,12 @@ func (a *Application) listSpecialties(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var s Specialty
 		var travel *bool
-		if err := rows.Scan(&s.ID, &s.Status, &s.Group, &s.Step, &s.Experience, &s.Resume, &s.ResumeSaved, &travel); err != nil {
+		var filters []byte
+		if err := rows.Scan(&s.ID, &s.Status, &s.Group, &s.Step, &s.Experience, &s.Resume, &s.ResumeSaved, &travel, &filters); err != nil {
+			a.failure(w, err)
+			return
+		}
+		if err := json.Unmarshal(filters, &s.Filters); err != nil {
 			a.failure(w, err)
 			return
 		}
@@ -353,12 +369,13 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	group := profilecatalog.FindGroup(s.Group)
-	if group == nil {
-		apiError(w, 422, "گروه شغلی نامعتبر است")
+	if err := validateSpecialty(s, submit, plan); err != nil {
+		apiError(w, 422, err.Error())
 		return
 	}
-	allowedRoles := append([]string{}, group.Jobs...)
+	// Titles must come from the group's catalog jobs; titles already saved on
+	// this specialty stay valid so older records remain editable.
+	allowedRoles := append([]string{}, catalog.FindGroup(s.Group).Jobs...)
 	if id != 0 {
 		oldRoles, e := readStrings(r.Context(), tx, "specialty_roles", id)
 		if e != nil {
@@ -368,13 +385,17 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 		allowedRoles = append(allowedRoles, oldRoles...)
 	}
 	for _, role := range s.Roles {
-		if !profilecatalog.Contains(allowedRoles, role) {
-			apiError(w, 422, "عنوان شغلی برای این گروه معتبر نیست")
+		if !catalog.Contains(allowedRoles, role) {
+			apiError(w, 422, "عنوان «"+role+"» برای این گروه شغلی معتبر نیست")
 			return
 		}
 	}
-	if err := validateSpecialty(s, submit, plan); err != nil {
-		apiError(w, 422, err.Error())
+	if s.Filters == nil {
+		s.Filters = map[string][]string{}
+	}
+	filtersJSON, err := json.Marshal(s.Filters)
+	if err != nil {
+		a.failure(w, err)
 		return
 	}
 	if err := a.checkProfileMedia(r.Context(), tx, userID(r), s.Actor); err != nil {
@@ -415,9 +436,9 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 			apiError(w, 403, "سقف تخصص\u200cهای پلن شما پر شده است")
 			return
 		}
-		err = tx.QueryRow(r.Context(), "INSERT INTO specialties(profile_id,status,group_key,step,experience,resume,resume_saved,travel_available) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id", userID(r), status, s.Group, s.Step, s.Experience, s.Resume, s.ResumeSaved, travel).Scan(&s.ID)
+		err = tx.QueryRow(r.Context(), "INSERT INTO specialties(profile_id,status,group_key,step,experience,resume,resume_saved,travel_available,filters) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id", userID(r), status, s.Group, s.Step, s.Experience, s.Resume, s.ResumeSaved, travel, filtersJSON).Scan(&s.ID)
 	} else {
-		_, err = tx.Exec(r.Context(), "UPDATE specialties SET status=$1,group_key=$2,step=$3,experience=$4,resume=$5,resume_saved=$6,travel_available=$7,updated_at=now() WHERE id=$8 AND profile_id=$9", status, s.Group, s.Step, s.Experience, s.Resume, s.ResumeSaved, travel, id, userID(r))
+		_, err = tx.Exec(r.Context(), "UPDATE specialties SET status=$1,group_key=$2,step=$3,experience=$4,resume=$5,resume_saved=$6,travel_available=$7,filters=$10,updated_at=now() WHERE id=$8 AND profile_id=$9", status, s.Group, s.Step, s.Experience, s.Resume, s.ResumeSaved, travel, id, userID(r), filtersJSON)
 	}
 	if err != nil {
 		a.failure(w, err)
@@ -496,10 +517,6 @@ func (a *Application) checkMedia(ctx context.Context, query rowQuerier, user int
 }
 
 func (a *Application) checkProfileMedia(ctx context.Context, query rowQuerier, user int64, p Profile) error {
-	if err := a.checkProfessionalMedia(ctx, query, user, p.Professional); err != nil {
-		return err
-	}
-
 	for kind, items := range map[string][]Media{"gallery": p.Gallery, "awards": p.Awards} {
 		seen := map[int64]bool{}
 		for _, m := range items {

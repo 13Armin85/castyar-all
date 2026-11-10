@@ -11,6 +11,15 @@ import {
 import { APIError, request, upload } from "@/lib/api";
 import { DEFAULT_AVATAR, fa, toEn, MAX_FILE, OK_TYPES } from "@/lib/content";
 import {
+  catalogMedia,
+  cleanCatalogProfile,
+  emptyCatalogProfile,
+  loadCatalog,
+  missingRequired,
+  type Catalog,
+  type CatalogProfile,
+} from "@/lib/catalog";
+import {
   emptyAccount,
   normaliseProfile,
   normaliseSpecialty,
@@ -22,11 +31,6 @@ import {
   type Specialty,
   type Theme,
 } from "@/lib/types";
-import {
-  fieldFiles,
-  missingRequired,
-  type ProfileCatalog,
-} from "@/lib/profile-catalog";
 type Phase = "loading" | "ready" | "anonymous" | "error";
 interface Toast {
   id: number;
@@ -39,10 +43,13 @@ interface AvatarDraft {
   url?: string;
 }
 function useApplication(initialMe: Me | null) {
-  const [catalog, setCatalog] = useState<ProfileCatalog | null>(null),
-    [catalogUploads, setCatalogUploads] = useState(0);
   const [phase, setPhase] = useState<Phase>("loading"),
     [connectionError, setConnectionError] = useState("");
+  // Definitions come from the catalog API; onboarding keeps the signup steps
+  // open after the account is created.
+  const [catalog, setCatalog] = useState<Catalog | null>(null),
+    [catalogUploads, setCatalogUploads] = useState(0),
+    [onboarding, setOnboarding] = useState(false);
   const [me, setMe] = useState<Me | null>(initialMe),
     [account, setAccount] = useState<Account>(
       initialMe?.account || emptyAccount,
@@ -146,13 +153,13 @@ function useApplication(initialMe: Me | null) {
   }, [accountDirty, profileDirty, accountSaving, profileSaving]);
   const boot = useCallback(async (seed?: Me | null) => {
     try {
-      const definitions = await request<ProfileCatalog>("/profile-catalog");
-      setCatalog(definitions);
       const user = seed || (await request<Me>("/me"));
-      const [records, notifications] = await Promise.all([
+      const [records, notifications, definitions] = await Promise.all([
         request<Specialty[]>("/specialties"),
         request<Notice[]>("/notifications"),
+        loadCatalog(),
       ]);
+      setCatalog(definitions);
       setMe(user);
       setSpecialtyEditor(null);
       setAccount(user.account);
@@ -207,21 +214,82 @@ function useApplication(initialMe: Me | null) {
     setProfile((prev) => ({ ...prev, ...patch }));
     setProfileDirty(true);
   };
-  function editProfessionalField(key: string, value: unknown) {
-    setProfile((prev) => ({
-      ...prev,
-      professional: {
-        ...(prev.professional || {
-          typeId: 1,
-          subtypeIds: [],
-          fields: {},
-          status: "draft",
-        }),
-        status: "draft",
-        fields: { ...prev.professional?.fields, [key]: value },
-      },
-    }));
+  type CatalogPatch =
+    | Partial<CatalogProfile>
+    | ((prev: CatalogProfile) => Partial<CatalogProfile>);
+  const editCatalog = (patch: CatalogPatch) => {
+    setProfile((prev) => {
+      const current = prev.catalog || emptyCatalogProfile();
+      return {
+        ...prev,
+        catalog: {
+          ...current,
+          ...(typeof patch === "function" ? patch(current) : patch),
+        },
+      };
+    });
     setProfileDirty(true);
+  };
+  const trackUpload = useCallback(
+    (delta: number) => setCatalogUploads((count) => count + delta),
+    [],
+  );
+  function catalogProblem(value: CatalogProfile | undefined) {
+    if (catalogUploads) return "تا پایان بارگذاری فایل‌ها صبر کنید.";
+    if (!value) return "";
+    const missing = missingRequired(catalog, value)[0];
+    return missing ? `تکمیل «${missing.label}» الزامی است.` : "";
+  }
+  async function deleteRemoved(before: Profile, after: Profile) {
+    const urls = (p: Profile) =>
+        [...p.gallery, ...p.awards, ...catalogMedia(p.catalog)].map(
+          (media) => media.url,
+        ),
+      keep = new Set(urls(after)),
+      removed = urls(before).filter((url) => url && !keep.has(url));
+    await Promise.all(
+      removed.map((url) =>
+        request(url.replace("/api/v1", ""), { method: "DELETE" }).catch(
+          () => {},
+        ),
+      ),
+    );
+  }
+  /** Saves only the catalog answers on top of the last saved profile. */
+  async function saveCatalog(value: CatalogProfile) {
+    const problem = catalogProblem(value);
+    if (problem) {
+      toast(problem, "circle-alert", true);
+      return false;
+    }
+    try {
+      await serial(async () => {
+        if (conflicted.current)
+          throw new Error(
+            "اطلاعات در پنجره دیگری تغییر کرده؛ صفحه را تازه‌سازی کنید.",
+          );
+        const before = lastProfile.current,
+          snapshot: Profile = {
+            ...before,
+            avatar: serverAvatar,
+            catalog: cleanCatalogProfile(catalog, value),
+          };
+        const result = await request<{ version: number }>("/me/profile", {
+          method: "PUT",
+          body: { profile: snapshot, version: version.current },
+        });
+        version.current = result.version;
+        lastProfile.current = snapshot;
+        setProfile((prev) => ({ ...prev, catalog: snapshot.catalog }));
+        await deleteRemoved(before, snapshot);
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof APIError && error.status === 409)
+        conflicted.current = true;
+      report(error, "ذخیره نشد: ");
+      return false;
+    }
   }
   async function saveAccount() {
     if (accountSaving || !accountDirty) return;
@@ -332,27 +400,12 @@ function useApplication(initialMe: Me | null) {
     }));
     setProfileDirty(true);
   }
-  async function saveProfile(complete = true) {
+  async function saveProfile() {
     if (profileSaving || !profileDirty) return;
-    if (catalogUploads) {
-      toast("تا پایان بارگذاری فایل‌ها صبر کنید.", "circle-alert", true);
+    const problem = catalogProblem(profile.catalog);
+    if (problem) {
+      toast(problem, "circle-alert", true);
       return;
-    }
-    const definition = catalog?.profileTypes.find(
-      (t) => t.id === profile.professional?.typeId,
-    );
-    if (complete && profile.professional && definition) {
-      const missing = missingRequired(definition, profile.professional);
-      if (missing.length) {
-        toast(
-          "تکمیل «" +
-            missing[0].label +
-            "» الزامی است؛ یا پیش‌نویس را ذخیره کنید.",
-          "circle-alert",
-          true,
-        );
-        return;
-      }
     }
     setProfileSaving(true);
     let committed = false;
@@ -364,15 +417,12 @@ function useApplication(initialMe: Me | null) {
           );
         const snapshot: Profile = {
           ...profile,
-          professional: profile.professional
-            ? {
-                ...profile.professional,
-                status: complete ? "complete" : "draft",
-              }
-            : undefined,
           avatar: serverAvatar,
           appearance: { ...profile.appearance },
           profileSaved: { ...profile.profileSaved, biography: true },
+          ...(profile.catalog
+            ? { catalog: cleanCatalogProfile(catalog, profile.catalog) }
+            : {}),
         };
         for (const kind of ["gallery", "awards"] as const) {
           snapshot[kind] = [];
@@ -398,23 +448,12 @@ function useApplication(initialMe: Me | null) {
         });
         version.current = result.version;
         committed = true;
-        const urls = (p: Profile) =>
-            [...p.gallery, ...p.awards, ...fieldFiles(p.professional)].map(
-              (media) => media.url,
-            ),
-          keep = new Set(urls(snapshot)),
-          removed = urls(lastProfile.current).filter((url) => !keep.has(url));
+        const before = lastProfile.current;
         lastProfile.current = snapshot;
         for (const kind of ["gallery", "awards"] as const)
           for (const item of profile[kind]) if (item.file) revoke(item.url);
         setProfile(snapshot);
-        await Promise.all(
-          removed.map((url) =>
-            request(url.replace("/api/v1", ""), { method: "DELETE" }).catch(
-              () => {},
-            ),
-          ),
-        );
+        await deleteRemoved(before, snapshot);
         if (avatarDraft) {
           let current = "";
           if (avatarDraft.file) {
@@ -468,10 +507,10 @@ function useApplication(initialMe: Me | null) {
   async function signIn(fields: Record<string, string>, register: boolean) {
     await request("/auth/" + (register ? "register" : "login"), {
       method: "POST",
-      body: register
-        ? { ...fields, profileTypeId: Number(fields.profileTypeId || 1) }
-        : fields,
+      body: fields,
     });
+    // A new account continues with the profile steps of signup.
+    setOnboarding(register);
     await boot();
   }
   async function signOut() {
@@ -481,6 +520,7 @@ function useApplication(initialMe: Me | null) {
       setAccountDirty(false);
       setProfileDirty(false);
       setLogoutOpen(false);
+      setOnboarding(false);
       setMe(null);
       setPhase("anonymous");
       setTheme("light");
@@ -522,7 +562,11 @@ function useApplication(initialMe: Me | null) {
     phase,
     catalog,
     catalogUploads,
-    setCatalogUploads,
+    trackUpload,
+    onboarding,
+    finishOnboarding: () => setOnboarding(false),
+    editCatalog,
+    saveCatalog,
     connectionError,
     boot,
     me,
@@ -539,7 +583,6 @@ function useApplication(initialMe: Me | null) {
     editAccount,
     editNid,
     editProfile,
-    editProfessionalField,
     saveAccount,
     saveProfile,
     avatar: avatarDraft

@@ -1,7 +1,7 @@
 package httpapi
 
 import (
-	"castyar/backend/internal/profilecatalog"
+	"castyar/backend/internal/catalog"
 	"errors"
 	"net/mail"
 	"net/url"
@@ -48,8 +48,6 @@ type SavedFields struct {
 }
 
 type Profile struct {
-	Professional *profilecatalog.Profile `json:"professional,omitempty"`
-
 	Avatar                  string      `json:"avatar"`
 	Langs                   []string    `json:"langs"`
 	OtherLang               string      `json:"otherLang"`
@@ -62,11 +60,11 @@ type Profile struct {
 	Awards                  []Media     `json:"awards"`
 	Gallery                 []Media     `json:"gallery"`
 	NID                     string      `json:"nid"`
+	// Catalog holds the answers to the catalog API; nil leaves them unchanged.
+	Catalog *catalog.Profile `json:"catalog,omitempty"`
 }
 
 type Specialty struct {
-	SchemaAnswers map[string][]string `json:"schemaAnswers"`
-
 	ID          int64    `json:"id"`
 	Group       string   `json:"group"`
 	Roles       []string `json:"roles"`
@@ -82,6 +80,8 @@ type Specialty struct {
 	Images      []Media  `json:"images"`
 	Videos      []Media  `json:"videos"`
 	Status      string   `json:"status"`
+	// Filters are schema choices of the group, keyed by section position.
+	Filters map[string][]string `json:"filters"`
 }
 
 func validateAccount(a Account) error {
@@ -120,12 +120,6 @@ func validateAccount(a Account) error {
 }
 
 func validateProfile(p Profile, plan string) error {
-	if p.Professional != nil {
-		if err := profilecatalog.Validate(*p.Professional); err != nil {
-			return err
-		}
-	}
-
 	limit := 20
 	if plan == "free" {
 		limit = 5
@@ -160,10 +154,10 @@ func validateProfile(p Profile, plan string) error {
 }
 
 func validateSpecialty(s Specialty, submit bool, plan string) error {
-	if profilecatalog.FindGroup(s.Group) == nil {
+	if catalog.FindGroup(s.Group) == nil {
 		return errors.New("گروه شغلی نامعتبر است")
 	}
-	if err := profilecatalog.ValidateAnswers(s.Group, s.SchemaAnswers); err != nil {
+	if err := catalog.ValidateFilters(s.Group, s.Filters); err != nil {
 		return err
 	}
 	if s.Step < 1 || s.Step > 4 || len(s.Roles) > 20 || len(s.Abilities) > 20 || len(s.Experiences) > 20 || len(s.Images) > 20 || len(s.Videos) > 5 || len(s.Resume) > 20000 {
@@ -175,28 +169,22 @@ func validateSpecialty(s Specialty, submit bool, plan string) error {
 	if !submit {
 		return nil
 	}
-	if s.SchemaAnswers != nil {
-		if s.Step != 4 || len(s.Roles) == 0 {
-			return errors.New("مراحل و عنوان شغلی را کامل کنید")
-		}
-		if s.Travel != "yes" && s.Travel != "no" {
-			return errors.New("وضعیت سفر نامعتبر است")
-		}
-		if s.Experience != "experienced" && s.Experience != "interested" {
-			return errors.New("وضعیت سابقه نامعتبر است")
-		}
-		return nil
-	}
-	a := s.Actor
-	if len(s.Roles) == 0 || len(s.Images) == 0 || len(s.Abilities) == 0 || a.Appearance.Height == "" || a.Appearance.Weight == "" || a.Appearance.Hair == "" || a.Appearance.Eyes == "" || len(a.Langs) == 0 {
+	if len(s.Roles) == 0 || len(s.Images) == 0 {
 		return errors.New("اطلاعات تخصص و حداقل یک تصویر لازم است")
 	}
-	if (a.SpecialAppearanceStatus != "yes" && a.SpecialAppearanceStatus != "no") || a.SpecialAppearanceStatus == "yes" && strings.TrimSpace(a.SpecialAppearance) == "" {
-		return errors.New("مشخصات ظاهری را تکمیل کنید")
-	}
-	for _, l := range a.Langs {
-		if l == "سایر" && strings.TrimSpace(a.OtherLang) == "" {
-			return errors.New("زبان دیگر را وارد کنید")
+	// Appearance details are collected only for the acting group.
+	if s.Group == "acting" {
+		a := s.Actor
+		if len(s.Abilities) == 0 || a.Appearance.Height == "" || a.Appearance.Weight == "" || a.Appearance.Hair == "" || a.Appearance.Eyes == "" || len(a.Langs) == 0 {
+			return errors.New("اطلاعات تخصص و حداقل یک تصویر لازم است")
+		}
+		if (a.SpecialAppearanceStatus != "yes" && a.SpecialAppearanceStatus != "no") || a.SpecialAppearanceStatus == "yes" && strings.TrimSpace(a.SpecialAppearance) == "" {
+			return errors.New("مشخصات ظاهری را تکمیل کنید")
+		}
+		for _, l := range a.Langs {
+			if l == "سایر" && strings.TrimSpace(a.OtherLang) == "" {
+				return errors.New("زبان دیگر را وارد کنید")
+			}
 		}
 	}
 	if s.Travel != "yes" && s.Travel != "no" {

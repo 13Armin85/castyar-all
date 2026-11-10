@@ -1,9 +1,97 @@
 "use client";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useApp } from "./app-provider";
-import { ProfessionalProfileFields } from "./professional-profile";
 import { Icon } from "./icon";
+import { GroupPicker, TypeFields, TypePicker } from "./catalog-fields";
 import { DEFAULT_AVATAR, fa } from "@/lib/content";
+import { emptyCatalogProfile } from "@/lib/catalog";
+/** Profile type, its fields and the specialty group from the catalog API. */
+function CatalogSections() {
+  const app = useApp(),
+    catalog = app.catalog,
+    value = app.profile.catalog || emptyCatalogProfile();
+  if (!catalog) return null;
+  const type = catalog.types.find((t) => t.id === value.typeId);
+  return (
+    <>
+      <section
+        className="p-section"
+        style={{ "--i": 1 } as CSSProperties}
+        data-catalog="type"
+      >
+        <div className="sec-head">
+          <span className="s-ico">
+            <Icon name="id-card" />
+          </span>
+          <div>
+            <h2>نوع پروفایل و زیرمجموعه</h2>
+          </div>
+        </div>
+        <div className="appearance-grid">
+          <TypePicker
+            catalog={catalog}
+            value={value}
+            onChange={app.editCatalog}
+            idPrefix="profile"
+          />
+        </div>
+      </section>
+      {type && (
+        <section
+          className="p-section"
+          style={{ "--i": 2 } as CSSProperties}
+          data-catalog="fields"
+        >
+          <div className="sec-head">
+            <span className="s-ico">
+              <Icon name="user-round" />
+            </span>
+            <div>
+              <h2>اطلاعات پروفایل {type.name}</h2>
+            </div>
+          </div>
+          <div className="appearance-grid">
+            <TypeFields
+              catalog={catalog}
+              value={value}
+              onChange={app.editCatalog}
+              onBusy={app.trackUpload}
+              idPrefix="profile"
+              empty={
+                <span className="fmt-note">
+                  <Icon name="info" />
+                  برای این نوع پروفایل فیلد دیگری تعریف نشده است.
+                </span>
+              }
+            />
+          </div>
+        </section>
+      )}
+      <section
+        className="p-section"
+        style={{ "--i": 3 } as CSSProperties}
+        data-catalog="group"
+      >
+        <div className="sec-head">
+          <span className="s-ico">
+            <Icon name="sparkles" />
+          </span>
+          <div>
+            <h2>گروه تخصصی</h2>
+          </div>
+        </div>
+        <div className="appearance-grid">
+          <GroupPicker
+            catalog={catalog}
+            value={value}
+            onChange={app.editCatalog}
+            idPrefix="profile"
+          />
+        </div>
+      </section>
+    </>
+  );
+}
 function Photos({ kind }: { kind: "gallery" | "awards" }) {
   const app = useApp(),
     items = app.profile[kind],
@@ -148,7 +236,6 @@ export function ProfilePage() {
         </span>
       </div>
       <div className="card panel-box rise">
-        <ProfessionalProfileFields />
         <section className="p-section" style={{ "--i": 0 } as CSSProperties}>
           <div className="sec-head">
             <span className="s-ico">
@@ -196,6 +283,7 @@ export function ProfilePage() {
             </div>
           </div>
         </section>
+        <CatalogSections />
         <section className="p-section" style={{ "--i": 4 } as CSSProperties}>
           <div className="sec-head">
             <span className="s-ico">
@@ -249,21 +337,12 @@ export function ProfilePage() {
         <p id="profileSaveHint" role="status" aria-live="polite">
           {app.profileSaving
             ? "در حال ذخیره اطلاعات و تصاویر…"
-            : app.profileDirty
-              ? "تغییرات هنوز ذخیره نشده‌اند."
-              : "اطلاعات ذخیره شده است."}
+            : app.catalogUploads
+              ? "در حال بارگذاری فایل‌ها…"
+              : app.profileDirty
+                ? "تغییرات هنوز ذخیره نشده‌اند."
+                : "اطلاعات ذخیره شده است."}
         </p>
-        <button
-          type="button"
-          className="btn catalog-save-draft"
-          id="saveProfileDraft"
-          disabled={
-            app.profileSaving || !app.profileDirty || app.catalogUploads > 0
-          }
-          onClick={() => void app.saveProfile(false)}
-        >
-          ذخیره پیش‌نویس
-        </button>
         <button
           type="button"
           className="btn btn-accent"

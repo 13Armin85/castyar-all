@@ -7,23 +7,25 @@ Requests with a different `Origin` host are rejected.
 
 | Method | Path | Behavior |
 | --- | --- | --- |
+| GET | `/catalog/profile-types` | Public; the 29 profile types with subtypes and dynamic fields, exactly as the catalog API supplies them |
+| GET | `/catalog/specialty-groups` | Public; `{data:[...]}` specialty groups with jobs and schema sections, exactly as supplied |
 | POST | `/auth/register` | `{email,password,first,last}`; create account and session |
 | POST | `/auth/login` | `{email,password}`; create session |
 | POST | `/auth/logout` | Revoke identity session through gRPC and clear cookie |
 | GET | `/me` | `{account,profile,version,plan,loginEmail,nidOk:false}` |
 | PUT | `/me` | Legacy combined account/profile save; `{account,profile,version}` |
 | PUT | `/me/account` | `{account,nid,version}`; save account independently of public drafts |
-| PUT | `/me/profile` | `{profile,version}`; explicit public-profile save; preserves account and national ID |
+| PUT | `/me/profile` | `{profile,version}`; explicit public-profile save; preserves account and national ID. `profile.catalog` `{typeId,subtypeIds,fields,groupId,jobs,filters}` is validated against the catalog (required fields, options, subtypes, jobs, schema items, file formats); omit it to keep the stored answers |
 | GET/PUT | `/me/preferences` | `{theme:"light"}` or `{theme:"dark"}`; per-user database preference, independent of profile version |
 | POST | `/me/identity` | `501` until an actual verification provider is connected |
 | GET | `/specialties` | Current user's draft and submitted specialties |
 | POST | `/specialties` | Save a new draft and return its server-generated ID |
 | PUT | `/specialties/{id}` | Save an existing draft |
-| POST/PUT | `/specialties[/{id}]?submit=true` | Validate complete acting specialty and submit |
+| POST/PUT | `/specialties[/{id}]?submit=true` | Validate and submit; any catalog group, titles from its jobs, `filters` from its schema; appearance details only for acting |
 | POST | `/avatar?expected={uuid}` | Multipart `file`; persist global avatar via gRPC, return `{name,url,done:true}`; empty expected for first upload |
 | GET | `/avatar/{uuid}` | Owner-only avatar bytes fetched through gRPC |
 | DELETE | `/avatar/{uuid}` | Delete the global avatar through gRPC |
-| POST | `/media?kind=gallery/awards/images/videos` | Multipart field `file`; return `{id,name,url,done:true}` |
+| POST | `/media?kind=gallery/awards/images/videos/catalog` | Multipart field `file`; return `{id,name,url,done:true}`. `catalog` accepts sniffed JPG/PNG (2 MB), PDF (20 MB), video or audio (50 MB) for catalog fields |
 | GET | `/media/{id}` | Owner-only image/video stream; supports byte ranges |
 | DELETE | `/media/{id}` | Delete an owned, unreferenced object from MinIO and PostgreSQL |
 | GET | `/notifications` | Persisted notifications; empty for a new account |

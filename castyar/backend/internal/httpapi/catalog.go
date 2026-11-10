@@ -1,170 +1,176 @@
 package httpapi
 
 import (
-	"castyar/backend/internal/profilecatalog"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/jackc/pgx/v5"
 	"net/http"
-	"strconv"
+
+	"github.com/jackc/pgx/v5"
+
+	"castyar/backend/internal/catalog"
 )
 
-func (a *Application) profileCatalog(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, profilecatalog.Data)
+// Both definitions are returned exactly as the catalog API supplies them.
+func serveCatalog(body []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=300")
+		_, _ = w.Write(body)
+	}
 }
-func readProfessional(ctx context.Context, q queryer, owner int64) (*profilecatalog.Profile, error) {
-	p := &profilecatalog.Profile{TypeID: 1, SubtypeIDs: []int64{}, Fields: map[string]json.RawMessage{}, Status: "draft"}
-	err := q.QueryRow(ctx, "SELECT type_id,status FROM profile_professional WHERE profile_id=$1", owner).Scan(&p.TypeID, &p.Status)
+
+func emptyCatalog() *catalog.Profile {
+	return &catalog.Profile{SubtypeIDs: []int64{}, Fields: map[string]json.RawMessage{}, Jobs: []string{}, Filters: map[string][]string{}}
+}
+
+func readCatalog(ctx context.Context, q queryer, owner int64) (*catalog.Profile, error) {
+	p := emptyCatalog()
+	var fields, filters []byte
+	err := q.QueryRow(ctx, "SELECT type_id,subtype_ids,fields,group_id,jobs,filters FROM profile_catalog WHERE profile_id=$1", owner).Scan(&p.TypeID, &p.SubtypeIDs, &fields, &p.GroupID, &p.Jobs, &filters)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.Query(ctx, "SELECT subtype_id FROM profile_subtype_selections WHERE profile_id=$1 ORDER BY position", owner)
-	if err != nil {
+	if err := json.Unmarshal(fields, &p.Fields); err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var id int64
-		if err = rows.Scan(&id); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		p.SubtypeIDs = append(p.SubtypeIDs, id)
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
+	if err := json.Unmarshal(filters, &p.Filters); err != nil {
 		return nil, err
 	}
-	rows, err = q.Query(ctx, "SELECT field_key,value FROM profile_field_values WHERE profile_id=$1 ORDER BY field_key", owner)
-	if err != nil {
-		return nil, err
+	if p.SubtypeIDs == nil {
+		p.SubtypeIDs = []int64{}
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var key string
-		var value []byte
-		if err = rows.Scan(&key, &value); err != nil {
-			return nil, err
-		}
-		p.Fields[key] = json.RawMessage(value)
+	if p.Jobs == nil {
+		p.Jobs = []string{}
 	}
-	return p, rows.Err()
+	return p, nil
 }
-func writeProfessional(ctx context.Context, q queryer, owner int64, p *profilecatalog.Profile) error {
-	if p == nil {
+
+func writeCatalog(ctx context.Context, q queryer, owner int64, p *catalog.Profile) error {
+	fields := map[string]json.RawMessage{}
+	for key, value := range p.Fields {
+		if !catalog.Empty(value) {
+			fields[key] = value
+		}
+	}
+	filters := map[string][]string{}
+	for key, values := range p.Filters {
+		if len(values) > 0 {
+			filters[key] = values
+		}
+	}
+	fieldsJSON, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	filtersJSON, err := json.Marshal(filters)
+	if err != nil {
+		return err
+	}
+	subtypes, jobs := p.SubtypeIDs, p.Jobs
+	if subtypes == nil {
+		subtypes = []int64{}
+	}
+	if jobs == nil {
+		jobs = []string{}
+	}
+	if _, err := q.Exec(ctx, `INSERT INTO profile_catalog(profile_id,type_id,subtype_ids,fields,group_id,jobs,filters) VALUES($1,$2,$3,$4,$5,$6,$7)
+		ON CONFLICT(profile_id) DO UPDATE SET type_id=EXCLUDED.type_id,subtype_ids=EXCLUDED.subtype_ids,fields=EXCLUDED.fields,group_id=EXCLUDED.group_id,jobs=EXCLUDED.jobs,filters=EXCLUDED.filters,updated_at=now()`,
+		owner, p.TypeID, subtypes, fieldsJSON, p.GroupID, jobs, filtersJSON); err != nil {
+		return err
+	}
+	if _, err := q.Exec(ctx, "DELETE FROM profile_catalog_media WHERE profile_id=$1", owner); err != nil {
+		return err
+	}
+	t := catalog.FindType(p.TypeID)
+	if t == nil {
 		return nil
 	}
-	if _, err := q.Exec(ctx, "DELETE FROM profile_professional WHERE profile_id=$1", owner); err != nil {
-		return err
-	}
-	if _, err := q.Exec(ctx, "INSERT INTO profile_professional(profile_id,type_id,status) VALUES($1,$2,$3)", owner, p.TypeID, p.Status); err != nil {
-		return err
-	}
-	for i, id := range p.SubtypeIDs {
-		if _, err := q.Exec(ctx, "INSERT INTO profile_subtype_selections(profile_id,type_id,subtype_id,position) VALUES($1,$2,$3,$4)", owner, p.TypeID, id, i); err != nil {
-			return err
-		}
-	}
-	for key, value := range p.Fields {
-		if profilecatalog.Empty(value) {
+	for _, f := range t.AllFields(p.SubtypeIDs) {
+		raw, ok := fields[f.Key]
+		if !ok || !catalog.IsMedia(f) {
 			continue
 		}
-		if _, err := q.Exec(ctx, "INSERT INTO profile_field_values(profile_id,type_id,field_key,value) VALUES($1,$2,$3,$4)", owner, p.TypeID, key, []byte(value)); err != nil {
+		var items []catalog.Media
+		if err := json.Unmarshal(raw, &items); err != nil {
 			return err
 		}
-		for _, f := range profilecatalog.FindType(p.TypeID).Fields {
-			if f.Key == key && (f.Type == "gallery" || f.Type == "video_gallery" || f.Type == "file") {
-				var items []Media
-				if err := json.Unmarshal(value, &items); err != nil {
-					return err
-				}
-				for i, m := range items {
-					if _, err := q.Exec(ctx, "INSERT INTO profile_field_media(profile_id,type_id,field_key,media_id,position) VALUES($1,$2,$3,$4,$5)", owner, p.TypeID, key, m.ID, i); err != nil {
-						return err
-					}
-				}
+		for position, m := range items {
+			if _, err := q.Exec(ctx, "INSERT INTO profile_catalog_media(profile_id,field_key,media_id,position) VALUES($1,$2,$3,$4)", owner, f.Key, m.ID, position); err != nil {
+				return err
 			}
 		}
 	}
 	return nil
 }
-func (a *Application) checkProfessionalMedia(ctx context.Context, q rowQuerier, owner int64, p *profilecatalog.Profile) error {
-	if p == nil {
+
+// checkCatalogMedia verifies each file belongs to the user and matches the
+// formats the field definition accepts.
+func (a *Application) checkCatalogMedia(ctx context.Context, q rowQuerier, owner int64, p *catalog.Profile) error {
+	t := catalog.FindType(p.TypeID)
+	if t == nil {
 		return nil
 	}
-	t := profilecatalog.FindType(p.TypeID)
-	if t == nil {
-		return errors.New("نوع پروفایل نامعتبر است")
-	}
-	for _, f := range t.Fields {
-		if f.Type != "gallery" && f.Type != "video_gallery" && f.Type != "file" {
+	seen := map[int64]bool{}
+	for _, f := range t.AllFields(p.SubtypeIDs) {
+		raw, ok := p.Fields[f.Key]
+		if !ok || !catalog.IsMedia(f) || catalog.Empty(raw) {
 			continue
 		}
-		v := p.Fields[f.Key]
-		if profilecatalog.Empty(v) {
-			continue
+		var items []catalog.Media
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return fmt.Errorf("فایل‌های «%s» نامعتبر است", f.Label)
 		}
-		var items []Media
-		if json.Unmarshal(v, &items) != nil {
-			return fmt.Errorf("فایل «%s» نامعتبر است", f.Label)
-		}
-		seen := map[int64]bool{}
 		for _, m := range items {
-			if seen[m.ID] || !m.Done || m.ID < 1 || m.URL != mediaURL(m.ID) {
-				return errors.New("فایل نامعتبر یا تکراری است")
+			if seen[m.ID] {
+				return errors.New("فایل تکراری است")
 			}
 			seen[m.ID] = true
-			var contentType, kind string
-			if err := q.QueryRow(ctx, "SELECT content_type,kind FROM media WHERE id=$1 AND profile_id=$2", m.ID, owner).Scan(&contentType, &kind); err != nil {
-				return errors.New("فایل متعلق به حساب شما نیست")
+			if !m.Done || m.ID < 1 || m.URL != mediaURL(m.ID) {
+				return errors.New("فایل باید ابتدا بارگذاری شود")
 			}
-			if !profilecatalog.Allows(f, contentType) || len(kind) < 8 || kind[:8] != "profile_" {
-				return fmt.Errorf("فرمت فایل «%s» مجاز نیست", f.Label)
+			var contentType string
+			err := q.QueryRow(ctx, "SELECT content_type FROM media WHERE id=$1 AND profile_id=$2 AND kind='catalog'", m.ID, owner).Scan(&contentType)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return errors.New("فایل معتبر یا متعلق به حساب شما نیست")
 			}
-		}
-	}
-	return nil
-}
-func writeAnswers(ctx context.Context, q queryer, s Specialty) error {
-	if _, err := q.Exec(ctx, "DELETE FROM specialty_schema_answers WHERE specialty_id=$1", s.ID); err != nil {
-		return err
-	}
-	g := profilecatalog.FindGroup(s.Group)
-	for key, values := range s.SchemaAnswers {
-		section, _ := strconv.Atoi(key)
-		for _, value := range values {
-			for i, item := range g.Schema[section].Items {
-				if value == item {
-					if _, err := q.Exec(ctx, "INSERT INTO specialty_schema_answers(specialty_id,group_id,section_position,item_position) VALUES($1,$2,$3,$4)", s.ID, s.Group, section, i); err != nil {
-						return err
-					}
-					break
-				}
+			if err != nil {
+				a.logger.Error("check catalog media", "error", err)
+				return errors.New("بررسی فایل ممکن نیست؛ دوباره تلاش کنید")
+			}
+			if !catalog.Allows(f, contentType) {
+				return fmt.Errorf("فرمت فایل برای «%s» مجاز نیست", f.Label)
 			}
 		}
 	}
 	return nil
 }
-func readAnswers(ctx context.Context, q queryer, s *Specialty) error {
-	s.SchemaAnswers = map[string][]string{}
-	rows, err := q.Query(ctx, "SELECT a.section_position,i.value FROM specialty_schema_answers a JOIN catalog_schema_items i ON i.group_id=a.group_id AND i.section_position=a.section_position AND i.position=a.item_position WHERE a.specialty_id=$1 ORDER BY a.section_position,a.item_position", s.ID)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var i int
-		var v string
-		if err = rows.Scan(&i, &v); err != nil {
-			return err
+
+// catalogMediaType sniffs the real format of a catalog upload and applies a
+// per-format size limit.
+func catalogMediaType(data []byte) (string, error) {
+	detected := http.DetectContentType(data)
+	switch {
+	case detected == "image/jpeg" || detected == "image/png":
+		if len(data) > 2*1024*1024 {
+			return "", errors.New("حجم هر تصویر حداکثر ۲ مگابایت است")
 		}
-		key := strconv.Itoa(i)
-		s.SchemaAnswers[key] = append(s.SchemaAnswers[key], v)
+		return mediaType(data, false)
+	case detected == "application/pdf":
+		if len(data) > 20*1024*1024 {
+			return "", errors.New("حجم هر فایل PDF حداکثر ۲۰ مگابایت است")
+		}
+		return detected, nil
 	}
-	return rows.Err()
+	if kind, err := audioType(data); err == nil {
+		return kind, nil
+	}
+	if kind, err := mediaType(data, true); err == nil {
+		return kind, nil
+	}
+	return "", errors.New("فقط تصویر JPG/PNG، فایل PDF، ویدئو یا فایل صوتی معتبر مجاز است")
 }

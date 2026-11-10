@@ -1,652 +1,803 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+// Renders the catalog API (profile types, their fields, and specialty groups)
+// using only the project's existing form classes.
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./icon";
-import { useApp } from "./app-provider";
-import { upload, request } from "@/lib/api";
+import { toggle } from "./profile-fields";
+import { upload } from "@/lib/api";
+import {
+  LABEL_PREFIX,
+  accepted,
+  fieldsOf,
+  mediaLimit,
+  selectItems,
+  type Catalog,
+  type CatalogField,
+  type CatalogProfile,
+  type SpecialtyGroup,
+} from "@/lib/catalog";
 import { fa, toEn } from "@/lib/content";
-import { MONTHS, calendar } from "@/lib/calendar";
-import type { CatalogField, CatalogBirth } from "@/lib/profile-catalog";
 import type { Media } from "@/lib/types";
-function RichText({
+
+type Update = Partial<CatalogProfile>;
+/** Accepts a patch or an updater, so late uploads never overwrite newer edits. */
+type Patch = (patch: Update | ((prev: CatalogProfile) => Update)) => void;
+type Value = unknown;
+type SetValue = (next: Value | ((prev: Value) => Value)) => void;
+
+export function Select({
   id,
   value,
   onChange,
+  options,
+  placeholder = "انتخاب کنید",
+  disabled,
 }: {
   id: string;
   value: string;
-  onChange: (v: string) => void;
-}) {
-  const editor = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (
-      editor.current &&
-      document.activeElement !== editor.current &&
-      editor.current.innerHTML !== value
-    )
-      editor.current.innerHTML = value;
-  }, [value]);
-  function command(name: string) {
-    editor.current?.focus();
-    document.execCommand(name);
-    if (editor.current) onChange(editor.current.innerHTML);
-  }
-  return (
-    <div className="catalog-rich">
-      <div className="catalog-toolbar" aria-label="قالب متن">
-        <button
-          type="button"
-          onClick={() => command("bold")}
-          aria-label="متن ضخیم"
-        >
-          <b>B</b>
-        </button>
-        <button
-          type="button"
-          onClick={() => command("italic")}
-          aria-label="متن مورب"
-        >
-          <i>I</i>
-        </button>
-        <button type="button" onClick={() => command("insertUnorderedList")}>
-          فهرست
-        </button>
-        <button type="button" onClick={() => command("insertOrderedList")}>
-          فهرست شماره‌دار
-        </button>
-      </div>
-      <div
-        id={id}
-        ref={editor}
-        role="textbox"
-        aria-multiline="true"
-        aria-label="متن غنی"
-        contentEditable
-        suppressContentEditableWarning
-        className="catalog-rich-editor"
-        onInput={(e) => onChange(e.currentTarget.innerHTML)}
-        onPaste={(e) => {
-          e.preventDefault();
-          document.execCommand(
-            "insertText",
-            false,
-            e.clipboardData.getData("text/plain"),
-          );
-          if (editor.current) onChange(editor.current.innerHTML);
-        }}
-      />
-    </div>
-  );
-}
-function CatalogUpload({
-  field,
-  value,
-  onChange,
-}: {
-  field: CatalogField;
-  value: Media[];
-  onChange: (v: Media[]) => void;
-}) {
-  const app = useApp(),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    live = useRef(true),
-    current = useRef(value);
-  useEffect(() => {
-    current.current = value;
-  }, [value]);
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
-  const accepted =
-    field.type === "gallery"
-      ? ["image/jpeg", "image/png"]
-      : field.type === "video_gallery"
-        ? ["video/*"]
-        : Array.isArray(field.options?.accepted)
-          ? field.options.accepted
-          : [field.options?.accepted || ""];
-  const max = field.options?.max || 1;
-  async function add(files: File[]) {
-    if (busy) return;
-    setError("");
-    if (value.length + files.length > max) {
-      setError("حداکثر " + fa(max) + " فایل مجاز است.");
-      return;
-    }
-    setBusy(true);
-    app.setCatalogUploads((n) => n + 1);
-    try {
-      for (const file of files) {
-        const mime =
-          file.type ||
-          (/\.pdf$/i.test(file.name)
-            ? "application/pdf"
-            : /\.(jpe?g|png)$/i.test(file.name)
-              ? "image/" + (/png$/i.test(file.name) ? "png" : "jpeg")
-              : "");
-        if (
-          !accepted.some((t) =>
-            t.endsWith("/*") ? mime.startsWith(t.slice(0, -1)) : t === mime,
-          )
-        )
-          throw Error("فرمت «" + file.name + "» مجاز نیست.");
-        const image = mime.startsWith("image/"),
-          video = mime.startsWith("video/"),
-          audio = mime.startsWith("audio/");
-        const limit = image ? 2 : video || audio ? 50 : 20;
-        if (file.size > limit * 1024 * 1024)
-          throw Error("حداکثر حجم این فایل " + fa(limit) + " مگابایت است.");
-        const saved = await upload(
-          file,
-          image
-            ? "profile_images"
-            : video
-              ? "profile_videos"
-              : audio
-                ? "profile_audio"
-                : "profile_documents",
-        );
-        if (!live.current) {
-          await request(saved.url.replace("/api/v1", ""), {
-            method: "DELETE",
-          }).catch(() => {});
-          continue;
-        }
-        current.current = [...current.current, saved];
-        onChange(current.current);
-      }
-    } catch (e) {
-      if (live.current)
-        setError(e instanceof Error ? e.message : "بارگذاری انجام نشد.");
-    } finally {
-      app.setCatalogUploads((n) => Math.max(0, n - 1));
-      if (live.current) setBusy(false);
-    }
-  }
-  return (
-    <div className="catalog-upload">
-      <label className={"dropzone " + (busy ? "disabled" : "")}>
-        <span className="btn btn-file">
-          <Icon name="upload" />
-          {busy ? "در حال بارگذاری…" : "انتخاب فایل"}
-        </span>
-        <small>
-          تا {fa(max)} فایل · تصویر JPG/PNG: ۲، ویدئو و صوت: ۵۰، PDF: ۲۰ مگابایت
-        </small>
-        <input
-          type="file"
-          accept={accepted.join(",")}
-          multiple={max > 1}
-          hidden
-          disabled={busy || value.length >= max}
-          data-catalog-upload={field.key}
-          onChange={(e) => {
-            void add([...(e.target.files || [])]);
-            e.target.value = "";
-          }}
-        />
-      </label>
-      <div className="catalog-file-list">
-        {value.map((m) => (
-          <div key={m.id}>
-            <a href={m.url} target="_blank" rel="noreferrer">
-              <Icon name="file-text" />
-              {m.name}
-            </a>
-            <button
-              type="button"
-              className="icon-btn"
-              disabled={busy}
-              aria-label={"حذف " + m.name}
-              onClick={() => onChange(value.filter((x) => x.id !== m.id))}
-            >
-              <Icon name="trash-2" />
-            </button>
-          </div>
-        ))}
-      </div>
-      {error && (
-        <p className="catalog-error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-function Choices({
-  field,
-  value,
-  onChange,
-}: {
-  field: CatalogField;
-  value: string[];
-  onChange: (v: string[]) => void;
-}) {
-  const [search, setSearch] = useState("");
-  const options = field.options?.items || [];
-  return (
-    <div>
-      {options.length > 12 && (
-        <input
-          type="search"
-          className="input catalog-search"
-          placeholder={"جست‌وجو در " + field.label}
-          aria-label={"جست‌وجو در " + field.label}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      )}
-      <div className="lang-chips catalog-options">
-        {options
-          .filter((o) => !search || o.label.includes(search))
-          .map((o) => (
-            <button
-              type="button"
-              key={o.value}
-              className="lang-chip"
-              role="checkbox"
-              aria-checked={value.includes(o.value)}
-              data-catalog-option={o.value}
-              onClick={() =>
-                onChange(
-                  value.includes(o.value)
-                    ? value.filter((x) => x !== o.value)
-                    : [...value, o.value],
-                )
-              }
-            >
-              {o.label}
-            </button>
-          ))}
-      </div>
-    </div>
-  );
-}
-function List({
-  field,
-  value,
-  onChange,
-}: {
-  field: CatalogField;
-  value: string[];
-  onChange: (v: string[]) => void;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  placeholder?: string;
+  disabled?: boolean;
 }) {
   return (
-    <div className="catalog-list">
-      {value.map((s, i) => (
-        <div key={i}>
-          <input
-            className="input"
-            aria-label={
-              (field.options?.item_label || field.label) + " " + fa(i + 1)
-            }
-            value={s}
-            dir={field.key === "social_links" ? "ltr" : undefined}
-            onChange={(e) =>
-              onChange(value.map((x, j) => (i === j ? e.target.value : x)))
-            }
-          />
-          <button
-            className="icon-btn"
-            type="button"
-            aria-label="حذف مورد"
-            onClick={() => onChange(value.filter((_, j) => j !== i))}
-          >
-            <Icon name="x" />
-          </button>
-        </div>
-      ))}
-      <button
-        className="btn"
-        type="button"
-        onClick={() => onChange([...value, ""])}
-        disabled={value.length >= 200}
-      >
-        <Icon name="plus" />
-        افزودن {field.options?.item_label || "مورد"}
-      </button>
-    </div>
-  );
-}
-function Jalali({
-  id,
-  value,
-  onChange,
-}: {
-  id: string;
-  value: CatalogBirth | null;
-  onChange: (v: CatalogBirth | null) => void;
-}) {
-  const d = value || { y: 0, m: 0, d: 0 };
-  return (
-    <div className="catalog-date">
-      <input
-        id={id}
-        className="input"
-        aria-label="سال تولد"
-        inputMode="numeric"
-        placeholder="سال شمسی"
-        value={d.y || ""}
-        onChange={(e) =>
-          onChange({
-            ...d,
-            y: Number(toEn(e.target.value).replace(/\D/g, "").slice(0, 4)),
-          })
-        }
-      />
+    <span className="sel-wrap">
       <select
         className="select"
-        aria-label="ماه تولد"
-        value={d.m || ""}
-        onChange={(e) => onChange({ ...d, m: Number(e.target.value) })}
+        id={id}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
       >
-        <option value="">ماه</option>
-        {MONTHS.map((m, i) => (
-          <option key={m} value={i + 1}>
-            {m}
+        <option value="">{placeholder}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
           </option>
         ))}
       </select>
-      <select
-        className="select"
-        aria-label="روز تولد"
-        value={d.d || ""}
-        onChange={(e) => onChange({ ...d, d: Number(e.target.value) })}
-      >
-        <option value="">روز</option>
-        {Array.from(
-          {
-            length:
-              d.y >= 1200 && d.y <= 1500 && d.m
-                ? calendar.monthLen(d.y, d.m)
-                : 31,
-          },
-          (_, i) => (
-            <option key={i} value={i + 1}>
-              {fa(i + 1)}
-            </option>
-          ),
-        )}
-      </select>
-      {value && (
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="پاک کردن تاریخ"
-          onClick={() => onChange(null)}
-        >
-          <Icon name="x" />
-        </button>
-      )}
-    </div>
+      <Icon name="chevron-down" />
+    </span>
   );
 }
-function ObjectFields({
-  value,
-  onChange,
+
+function Chips({
+  label,
+  items,
+  selected,
+  onToggle,
 }: {
-  value: unknown;
-  onChange: (v: unknown) => void;
+  label: string;
+  items: { value: string; label: string }[];
+  selected: string[];
+  onToggle: (value: string) => void;
 }) {
-  const obj =
-    value && typeof value === "object" && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
-  const rows = Object.entries(obj).map(([key, value]) => ({ key, value }));
-  const [draftKey, setDraftKey] = useState(""),
-    [error, setError] = useState("");
-  function change(next: typeof rows) {
-    onChange(Object.fromEntries(next.map((r) => [r.key, r.value])));
-  }
   return (
-    <div className="catalog-object">
-      <div className="catalog-list">
-        {rows.map((row, i) => (
-          <div key={row.key}>
-            <label className="catalog-object-key">{row.key}</label>
-            {typeof row.value === "object" && row.value !== null ? (
-              <textarea
-                className="textarea"
-                aria-label={row.key}
-                value={JSON.stringify(row.value, null, 2)}
-                onChange={(e) => {
-                  try {
-                    const v = JSON.parse(e.target.value);
-                    change(
-                      rows.map((r, j) => (j === i ? { ...r, value: v } : r)),
-                    );
-                  } catch {
-                    setError(
-                      "برای ویرایش اطلاعات تو در تو، از ویرایش پیشرفته استفاده کنید.",
-                    );
-                  }
-                }}
-              />
-            ) : (
-              <input
-                className="input"
-                aria-label={row.key}
-                value={String(row.value ?? "")}
-                onChange={(e) =>
-                  change(
-                    rows.map((r, j) =>
-                      j === i ? { ...r, value: e.target.value } : r,
-                    ),
-                  )
-                }
-              />
-            )}
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={"حذف " + row.key}
-              onClick={() => change(rows.filter((_, j) => j !== i))}
-            >
-              <Icon name="x" />
-            </button>
-          </div>
-        ))}
-      </div>
-      <div className="catalog-object-add">
-        <input
-          className="input"
-          placeholder="عنوان، مثلاً تلفن یا هزینهٔ روزانه"
-          aria-label="عنوان اطلاعات"
-          value={draftKey}
-          onChange={(e) => {
-            setDraftKey(e.target.value);
-            setError("");
-          }}
-        />
+    <div className="lang-chips" role="group" aria-label={label}>
+      {items.map((item) => (
         <button
+          key={item.value}
           type="button"
-          className="btn"
-          onClick={() => {
-            const key = draftKey.trim();
-            if (!key || key in obj) {
-              setError("یک عنوان جدید و غیرتکراری وارد کنید.");
-              return;
-            }
-            change([...rows, { key, value: "" }]);
-            setDraftKey("");
-          }}
+          className="lang-chip"
+          role="checkbox"
+          aria-checked={selected.includes(item.value)}
+          onClick={() => onToggle(item.value)}
         >
-          <Icon name="plus" />
-          افزودن
+          {item.label}
         </button>
-      </div>
-      {error && (
-        <p className="catalog-error" role="alert">
-          {error}
-        </p>
-      )}
-      <details className="catalog-json-advanced">
-        <summary>ویرایش پیشرفته</summary>
-        <textarea
-          className="textarea"
-          rows={4}
-          dir="ltr"
-          aria-label="اطلاعات JSON"
-          value={
-            typeof value === "string" ? value : JSON.stringify(obj, null, 2)
-          }
-          onChange={(e) => {
-            try {
-              onChange(e.target.value ? JSON.parse(e.target.value) : null);
-            } catch {
-              onChange(e.target.value);
-            }
-          }}
-        />
-        <small className="catalog-note">
-          قالب شیء JSON؛ برای ساختارهای تو در تو.
-        </small>
-      </details>
+      ))}
     </div>
   );
 }
 
-export function CatalogFieldInput({
-  field,
+/** Profile type (single choice) and its subtypes (multiple choice). */
+export function TypePicker({
+  catalog,
   value,
   onChange,
-  prefix,
+  idPrefix,
+}: {
+  catalog: Catalog;
+  value: CatalogProfile;
+  onChange: Patch;
+  idPrefix: string;
+}) {
+  const type = catalog.types.find((t) => t.id === value.typeId);
+  return (
+    <>
+      <div className="field">
+        <label htmlFor={idPrefix + "-type"}>
+          <span>
+            نوع پروفایل <em>*</em>
+          </span>
+        </label>
+        <Select
+          id={idPrefix + "-type"}
+          value={value.typeId ? String(value.typeId) : ""}
+          options={catalog.types.map((t) => ({
+            value: String(t.id),
+            label: t.name,
+          }))}
+          onChange={(raw) => {
+            const id = Number(raw) || 0;
+            if (id === value.typeId) return;
+            const next = catalog.types.find((t) => t.id === id),
+              group = catalog.groups.find(
+                (g) => g.profile_type_slug === next?.slug,
+              );
+            onChange({
+              typeId: id,
+              subtypeIds: [],
+              ...(group && !value.groupId
+                ? { groupId: group.id, jobs: [], filters: {} }
+                : {}),
+            });
+          }}
+        />
+        {type?.description && <span className="hint">{type.description}</span>}
+      </div>
+      {!!type?.subtypes.length && (
+        <div className="field full">
+          <label>زیرمجموعه‌های {type.name}</label>
+          <Chips
+            label={"زیرمجموعه‌های " + type.name}
+            items={type.subtypes.map((s) => ({
+              value: String(s.id),
+              label: s.name,
+            }))}
+            selected={value.subtypeIds.map(String)}
+            onToggle={(raw) =>
+              onChange({
+                subtypeIds: toggle(value.subtypeIds.map(String), raw).map(
+                  Number,
+                ),
+              })
+            }
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+const IMAGE_LIMIT = 2 * 1024 * 1024,
+  PDF_LIMIT = 20 * 1024 * 1024,
+  OTHER_LIMIT = 50 * 1024 * 1024;
+function allows(field: CatalogField, file: File) {
+  const type =
+    file.type ||
+    (/\.pdf$/i.test(file.name)
+      ? "application/pdf"
+      : /\.png$/i.test(file.name)
+        ? "image/png"
+        : /\.jpe?g$/i.test(file.name)
+          ? "image/jpeg"
+          : "");
+  const images = ["image/jpeg", "image/png"];
+  return accepted(field).some((pattern) =>
+    pattern === "image/*"
+      ? images.includes(type)
+      : pattern.endsWith("/*")
+        ? type.startsWith(pattern.slice(0, -1))
+        : pattern === type,
+  );
+}
+function formatsOf(field: CatalogField) {
+  const names: Record<string, string> = {
+    "application/pdf": "PDF",
+    "image/*": "JPG یا PNG",
+    "image/jpeg": "JPG",
+    "image/png": "PNG",
+    "video/*": "ویدئو MP4، WebM یا MOV",
+    "audio/*": "فایل صوتی",
+  };
+  return accepted(field)
+    .map((a) => names[a] || a)
+    .filter((v, i, all) => all.indexOf(v) === i)
+    .join("، ");
+}
+
+function Preview({ field, item }: { field: CatalogField; item: Media }) {
+  const name = item.name.toLowerCase();
+  if (field.type === "gallery" || /\.(jpe?g|png)$/.test(name))
+    return <img src={item.url} alt={item.name} />;
+  if (field.type === "video_gallery" || /\.(mp4|webm|mov)$/.test(name))
+    return <video src={item.url} preload="metadata" muted playsInline />;
+  if (/\.(mp3|wav|ogg|oga|m4a|aac|flac)$/.test(name))
+    return <audio src={item.url} controls preload="none" />;
+  return (
+    <a
+      href={item.url}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={"مشاهده " + item.name}
+    >
+      <Icon name="link" />
+    </a>
+  );
+}
+
+function MediaField({
+  field,
+  id,
+  value,
+  onChange,
+  onBusy,
 }: {
   field: CatalogField;
-  value: unknown;
-  onChange: (v: unknown) => void;
-  prefix: string;
+  id: string;
+  value: Media[];
+  onChange: SetValue;
+  onBusy: (delta: number) => void;
 }) {
-  const id = prefix + "-" + field.key;
-  let control: React.ReactNode;
-  switch (field.type) {
-    case "multiselect":
-      control = (
-        <Choices
-          field={field}
-          value={Array.isArray(value) ? value : []}
-          onChange={onChange}
-        />
-      );
-      break;
-    case "select":
-      control = (
-        <>
-          <select
-            className="select"
-            id={id}
-            value={typeof value === "string" ? value : ""}
-            disabled={!field.options?.items?.length}
-            onChange={(e) => onChange(e.target.value)}
-          >
-            <option value="">انتخاب کنید</option>
-            {field.options?.items?.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          {!field.options?.items?.length && (
-            <small className="catalog-note">
-              گزینه‌ای در اطلاعات ارسالی برای این فیلد تعریف نشده است.
-            </small>
-          )}
-        </>
-      );
-      break;
-    case "number":
-      control = (
+  const [pending, setPending] = useState<Media[]>([]),
+    [errors, setErrors] = useState<string[]>([]),
+    [drag, setDrag] = useState(false),
+    sequence = useRef(0),
+    limit = mediaLimit(field),
+    count = value.length + pending.length;
+  function add(files: File[]) {
+    const problems: string[] = [];
+    let room = limit - count;
+    for (const file of files) {
+      if (!allows(field, file)) {
+        problems.push(`فرمت «${file.name}» برای این بخش مجاز نیست.`);
+        continue;
+      }
+      const max = file.type.startsWith("image/")
+        ? IMAGE_LIMIT
+        : file.type === "application/pdf"
+          ? PDF_LIMIT
+          : OTHER_LIMIT;
+      if (file.size > max) {
+        problems.push(`حجم «${file.name}» بیش از حد مجاز است.`);
+        continue;
+      }
+      if (room <= 0) {
+        problems.push(`حداکثر ${fa(limit)} فایل مجاز است.`);
+        continue;
+      }
+      room--;
+      const placeholder: Media = {
+        id: --sequence.current,
+        name: file.name,
+        url: "",
+        done: false,
+      };
+      setPending((prev) => [...prev, placeholder]);
+      onBusy(1);
+      void upload(file, "catalog")
+        .then((saved) =>
+          onChange((prev: Value) => [
+            ...(Array.isArray(prev) ? prev : []),
+            saved,
+          ]),
+        )
+        .catch((error) =>
+          setErrors((prev) => [
+            ...prev,
+            `«${file.name}» بارگذاری نشد: ${error instanceof Error ? error.message : ""}`,
+          ]),
+        )
+        .finally(() => {
+          setPending((prev) => prev.filter((p) => p.id !== placeholder.id));
+          onBusy(-1);
+        });
+    }
+    setErrors(problems);
+  }
+  return (
+    <>
+      <label
+        className={`dropzone${drag ? " drag" : ""}${count >= limit ? " disabled" : ""}`}
+        onDragEnter={(event) => {
+          event.preventDefault();
+          setDrag(true);
+        }}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDrag(false);
+          add([...event.dataTransfer.files]);
+        }}
+      >
+        <span className="btn btn-file">
+          <Icon name="plus" />
+          انتخاب فایل
+        </span>
+        <small>
+          {formatsOf(field)} · {fa(count)} از {fa(limit)}
+        </small>
         <input
           id={id}
+          type="file"
+          accept={accepted(field).join(",")}
+          multiple={limit > 1}
+          hidden
+          disabled={count >= limit}
+          onChange={(event) => {
+            add([...(event.target.files || [])]);
+            event.target.value = "";
+          }}
+        />
+      </label>
+      <div className="up-errors" role="alert">
+        {errors.map((error, index) => (
+          <div className="up-err" key={index}>
+            <Icon name="circle-alert" />
+            <span>{error}</span>
+          </div>
+        ))}
+      </div>
+      <div className="thumbs">
+        {[...value, ...pending].map((item) => (
+          <div
+            key={item.id}
+            className={`thumb ${item.done ? "" : "loading"}`}
+            data-id={item.id}
+          >
+            {item.done && <Preview field={field} item={item} />}
+            <div className="t-load">
+              <small>در حال بارگذاری…</small>
+              <div className="t-bar">
+                <i />
+              </div>
+            </div>
+            {item.done && (
+              <button
+                type="button"
+                className="t-del"
+                aria-label={"حذف " + item.name}
+                onClick={() =>
+                  onChange((prev: Value) =>
+                    (Array.isArray(prev) ? (prev as Media[]) : []).filter(
+                      (media) => media.id !== item.id,
+                    ),
+                  )
+                }
+              >
+                <Icon name="trash-2" />
+              </button>
+            )}
+            <span className="t-badge">{item.name}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function ListField({
+  id,
+  itemLabel,
+  values,
+  onAdd,
+  onRemove,
+  pair,
+}: {
+  id: string;
+  itemLabel: string;
+  values: string[];
+  onAdd: (value: string, extra: string) => void;
+  onRemove: (index: number) => void;
+  pair?: boolean;
+}) {
+  const [text, setText] = useState(""),
+    [extra, setExtra] = useState("");
+  function add() {
+    if (!text.trim() || (pair && !extra.trim())) return;
+    onAdd(text.trim(), extra.trim());
+    setText("");
+    setExtra("");
+  }
+  return (
+    <>
+      <div className="other-row">
+        <input
           className="input"
-          type="number"
-          min={0}
-          max={1e12}
-          step="any"
-          value={typeof value === "number" ? value : ""}
-          onChange={(e) =>
-            onChange(e.target.value === "" ? null : Number(e.target.value))
+          id={id}
+          placeholder={pair ? "عنوان (مثلاً تلفن)" : itemLabel}
+          value={text}
+          maxLength={pair ? 100 : 300}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              add();
+            }
+          }}
+        />
+        {pair && (
+          <input
+            className="input"
+            placeholder="مقدار"
+            aria-label="مقدار"
+            value={extra}
+            maxLength={500}
+            onChange={(event) => setExtra(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                add();
+              }
+            }}
+          />
+        )}
+        <button type="button" className="btn btn-accent" onClick={add}>
+          <Icon name="plus" />
+          افزودن
+        </button>
+      </div>
+      {!!values.length && (
+        <div className="lang-chips" role="group" aria-label={itemLabel}>
+          {values.map((item, index) => (
+            <button
+              key={item + index}
+              type="button"
+              className="lang-chip"
+              role="checkbox"
+              aria-checked="true"
+              aria-label={"حذف " + item}
+              onClick={() => onRemove(index)}
+            >
+              {item} ×
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function FieldInput({
+  field: f,
+  id,
+  value,
+  onChange,
+  onBusy,
+}: {
+  field: CatalogField;
+  id: string;
+  value: Value;
+  onChange: SetValue;
+  onBusy: (delta: number) => void;
+}) {
+  const text = typeof value === "string" ? value : "",
+    list = Array.isArray(value) ? (value as string[]) : [];
+  switch (f.type) {
+    case "textarea":
+    case "rich_text":
+      return (
+        <textarea
+          className="textarea"
+          id={id}
+          rows={f.type === "rich_text" ? 5 : 3}
+          maxLength={f.type === "rich_text" ? 20000 : 5000}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      );
+    case "date":
+      return (
+        <input
+          className="input"
+          id={id}
+          dir="ltr"
+          inputMode="numeric"
+          placeholder="۱۳۷۵/۰۶/۲۱"
+          maxLength={10}
+          value={fa(text)}
+          onChange={(event) =>
+            onChange(toEn(event.target.value).replace(/[^\d/]/g, ""))
           }
         />
       );
-      break;
-    case "date":
-      control = (
-        <Jalali
+    case "number":
+      return (
+        <input
+          className="input"
           id={id}
-          value={value as CatalogBirth | null}
+          dir="ltr"
+          inputMode="decimal"
+          maxLength={16}
+          value={fa(text)}
+          onChange={(event) =>
+            onChange(toEn(event.target.value).replace(/[^\d.]/g, ""))
+          }
+        />
+      );
+    case "select":
+      return (
+        <Select
+          id={id}
+          value={text}
+          options={selectItems(f)}
           onChange={onChange}
         />
       );
-      break;
-    case "rich_text":
-      control = (
-        <RichText
-          id={id}
-          value={typeof value === "string" ? value : ""}
-          onChange={onChange}
+    case "multiselect":
+      return (
+        <Chips
+          label={f.label}
+          items={selectItems(f)}
+          selected={list}
+          onToggle={(item) => onChange(toggle(list, item))}
         />
       );
-      break;
+    case "list":
+      return (
+        <ListField
+          id={id}
+          itemLabel={f.options?.item_label || f.label}
+          values={list}
+          onAdd={(item) => !list.includes(item) && onChange([...list, item])}
+          onRemove={(index) => onChange(list.filter((_, i) => i !== index))}
+        />
+      );
+    case "json": {
+      const map =
+        value && typeof value === "object" && !Array.isArray(value)
+          ? (value as Record<string, string>)
+          : {};
+      const keys = Object.keys(map);
+      return (
+        <ListField
+          id={id}
+          pair
+          itemLabel={f.label}
+          values={keys.map((key) => key + ": " + map[key])}
+          onAdd={(key, item) => onChange({ ...map, [key]: item })}
+          onRemove={(index) =>
+            onChange(
+              Object.fromEntries(
+                keys.filter((_, i) => i !== index).map((k) => [k, map[k]]),
+              ),
+            )
+          }
+        />
+      );
+    }
     case "gallery":
     case "video_gallery":
     case "file":
-      control = (
-        <CatalogUpload
-          field={field}
-          value={Array.isArray(value) ? value : []}
-          onChange={onChange}
-        />
-      );
-      break;
-    case "list":
-      control = (
-        <List
-          field={field}
-          value={Array.isArray(value) ? value : []}
-          onChange={onChange}
-        />
-      );
-      break;
-    case "json":
-      control = <ObjectFields value={value} onChange={onChange} />;
-      break;
-    case "textarea":
-      control = (
-        <textarea
+      return (
+        <MediaField
+          field={f}
           id={id}
-          className="textarea"
-          rows={4}
-          maxLength={20000}
-          value={typeof value === "string" ? value : ""}
-          onChange={(e) => onChange(e.target.value)}
+          value={Array.isArray(value) ? (value as Media[]) : []}
+          onChange={onChange}
+          onBusy={onBusy}
         />
       );
-      break;
     default:
-      control = (
+      return (
         <input
-          id={id}
           className="input"
-          maxLength={500}
-          value={typeof value === "string" ? value : ""}
-          onChange={(e) => onChange(e.target.value)}
+          id={id}
+          maxLength={300}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
         />
       );
   }
+}
+
+const WIDE = new Set([
+  "textarea",
+  "rich_text",
+  "multiselect",
+  "list",
+  "json",
+  "gallery",
+  "video_gallery",
+  "file",
+]);
+
+/** Every field the chosen profile type (and subtypes) defines. */
+export function TypeFields({
+  catalog,
+  value,
+  onChange,
+  onBusy,
+  idPrefix,
+  empty,
+}: {
+  catalog: Catalog;
+  value: CatalogProfile;
+  onChange: Patch;
+  onBusy: (delta: number) => void;
+  idPrefix: string;
+  empty?: ReactNode;
+}) {
+  const type = catalog.types.find((t) => t.id === value.typeId),
+    fields = fieldsOf(type, value.subtypeIds);
+  if (!fields.length) return <>{empty}</>;
   return (
-    <div
-      className={"field catalog-field catalog-field-" + field.type}
-      data-profile-field={field.key}
-    >
-      <label htmlFor={id}>
-        {field.label}
-        {field.is_required && <em> *</em>}
-      </label>
-      {control}
-    </div>
+    <>
+      {fields.map((f) => (
+        <div
+          className={`field${WIDE.has(f.type) ? " full" : ""}`}
+          key={f.key}
+          data-catalog-field={f.key}
+        >
+          <label
+            htmlFor={
+              f.type === "multiselect" ? undefined : idPrefix + "-" + f.key
+            }
+          >
+            <span>
+              {f.label}
+              {f.is_required && (
+                <>
+                  {" "}
+                  <em>*</em>
+                </>
+              )}
+            </span>
+          </label>
+          <FieldInput
+            field={f}
+            id={idPrefix + "-" + f.key}
+            value={value.fields[f.key]}
+            onBusy={onBusy}
+            onChange={(next) =>
+              onChange((prev) => ({
+                fields: {
+                  ...prev.fields,
+                  [f.key]:
+                    typeof next === "function"
+                      ? next(prev.fields[f.key])
+                      : next,
+                },
+              }))
+            }
+          />
+          {f.type === "date" && (
+            <span className="hint">سال/ماه/روز به تاریخ شمسی</span>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Schema sections split at "__LABEL__:" headings into choice blocks. */
+export function schemaBlocks(items: string[]) {
+  const blocks: { label: string; items: string[] }[] = [];
+  for (const item of items) {
+    if (item.startsWith(LABEL_PREFIX))
+      blocks.push({ label: item.slice(LABEL_PREFIX.length), items: [] });
+    else {
+      if (!blocks.length) blocks.push({ label: "", items: [] });
+      blocks[blocks.length - 1].items.push(item);
+    }
+  }
+  return blocks.filter((b) => b.label || b.items.length);
+}
+
+/** The group's schema as choice chips; `wizard` uses the wizard's tag style. */
+export function GroupSchema({
+  group,
+  filters,
+  onChange,
+  wizard,
+}: {
+  group: SpecialtyGroup;
+  filters: Record<string, string[]>;
+  onChange: (filters: Record<string, string[]>) => void;
+  wizard?: boolean;
+}) {
+  return (
+    <>
+      {group.schema.map((section, index) => {
+        const key = String(index),
+          chosen = filters[key] || [],
+          pick = (item: string) =>
+            onChange({ ...filters, [key]: toggle(chosen, item) }),
+          blocks = schemaBlocks(section.items);
+        return wizard ? (
+          <div className="job-roles" key={key} data-schema-section={key}>
+            <h3>{section.title}</h3>
+            {blocks.map((block, i) => (
+              <Fragment key={i}>
+                {block.label && <p>{block.label}</p>}
+                {!!block.items.length && (
+                  <div className="skill-tags">
+                    {block.items.map((item) => (
+                      <button
+                        type="button"
+                        key={item}
+                        className={`skill-tag ${chosen.includes(item) ? "selected" : ""}`}
+                        aria-pressed={chosen.includes(item)}
+                        onClick={() => pick(item)}
+                      >
+                        {item}
+                        <Icon name={chosen.includes(item) ? "x" : "plus"} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Fragment>
+            ))}
+          </div>
+        ) : (
+          <div className="field full" key={key} data-schema-section={key}>
+            <label>{section.title}</label>
+            {blocks.map((block, i) => (
+              <Fragment key={i}>
+                {block.label && <span className="hint">{block.label}</span>}
+                {!!block.items.length && (
+                  <Chips
+                    label={section.title}
+                    items={block.items.map((item) => ({
+                      value: item,
+                      label: item,
+                    }))}
+                    selected={chosen}
+                    onToggle={pick}
+                  />
+                )}
+              </Fragment>
+            ))}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** Specialty group (single choice), its jobs and its schema choices. */
+export function GroupPicker({
+  catalog,
+  value,
+  onChange,
+  idPrefix,
+}: {
+  catalog: Catalog;
+  value: CatalogProfile;
+  onChange: Patch;
+  idPrefix: string;
+}) {
+  const group = catalog.groups.find((g) => g.id === value.groupId);
+  return (
+    <>
+      <div className="field">
+        <label htmlFor={idPrefix + "-group"}>گروه تخصصی</label>
+        <Select
+          id={idPrefix + "-group"}
+          value={value.groupId}
+          options={catalog.groups.map((g) => ({
+            value: g.id,
+            label: g.icon + " " + g.label,
+          }))}
+          onChange={(groupId) =>
+            groupId !== value.groupId &&
+            onChange({ groupId, jobs: [], filters: {} })
+          }
+        />
+      </div>
+      {group && (
+        <>
+          <div className="field full">
+            <label>عنوان‌های شغلی {group.label}</label>
+            <Chips
+              label={"عنوان‌های شغلی " + group.label}
+              items={group.jobs.map((job) => ({ value: job, label: job }))}
+              selected={value.jobs}
+              onToggle={(job) => onChange({ jobs: toggle(value.jobs, job) })}
+            />
+          </div>
+          <GroupSchema
+            group={group}
+            filters={value.filters}
+            onChange={(filters) => onChange({ filters })}
+          />
+        </>
+      )}
+    </>
   );
 }

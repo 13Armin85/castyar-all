@@ -97,3 +97,11 @@ verifies destination bytes with SHA-256, then deletes only verified source files
 and rows. Progress is resumable; source-reference imports are idempotent. On
 completion the staging table is dropped and the no-avatar constraint validated.
 Fresh installations have no staging table. See [avatar migration](AVATAR_MIGRATION.md).
+
+`00005_profile_catalog.sql` stores answers to the catalog API. `profile_catalog`
+holds one profile type with its subtype IDs and field values (JSON keyed by the
+API field key), plus one specialty group with its jobs and schema choices keyed
+by section position. `profile_catalog_media` links files used by catalog fields,
+so referenced files cannot be deleted. `specialties.filters` stores schema
+choices per specialty. Definitions are not copied into tables; they are served
+from `internal/catalog/data`, byte-for-byte copies of the catalog API.
