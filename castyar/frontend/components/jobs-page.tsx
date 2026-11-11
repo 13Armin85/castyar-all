@@ -85,6 +85,118 @@ function MyJobsToggle({
     </div>
   );
 }
+function MyOpportunity({
+  job,
+  group,
+  onOpen,
+}: {
+  job: JobCall;
+  group: string;
+  onOpen: () => void;
+}) {
+  const states: Record<
+    string,
+    { label: string; note: string; icon: string; tone: string }
+  > = {
+    pending: {
+      label: "در انتظار بررسی",
+      note: "پس از بررسی برگزارکننده، نتیجه اینجا نمایش داده می‌شود.",
+      icon: "clock-3",
+      tone: "waiting",
+    },
+    revision: {
+      label: "نیازمند تکمیل",
+      note: "برگزارکننده از شما خواسته مدارک درخواست را تکمیل کنید.",
+      icon: "message-circle-more",
+      tone: "attention",
+    },
+    accepted: {
+      label: "پذیرفته شده",
+      note: "پاسخ برگزارکننده و اطلاعات ادامهٔ همکاری را ببینید.",
+      icon: "badge-check",
+      tone: "success",
+    },
+    payment: {
+      label: "در انتظار پرداخت",
+      note: "جزئیات هزینه و مرحلهٔ بعد در بخش بازخورد قرار دارد.",
+      icon: "wallet",
+      tone: "attention",
+    },
+    paid: {
+      label: "پرداخت تکمیل شده",
+      note: "جزئیات هماهنگی حضور را در بخش بازخورد ببینید.",
+      icon: "circle-check-big",
+      tone: "success",
+    },
+  };
+  const status = states[job.applicationStatus || ""] || {
+    label: "دعوت به همکاری",
+    note: "برای دیدن جزئیات دعوت و ارسال مدارک، فرصت را باز کنید.",
+    icon: "mail-check",
+    tone: "invited",
+  };
+  return (
+    <article
+      className="my-opportunity"
+      data-call-id={job.id}
+      data-status={job.applicationStatus || "invited"}
+    >
+      <button
+        type="button"
+        className="job-call-open"
+        aria-haspopup="dialog"
+        aria-label={"مشاهده و پیگیری «" + job.title + "»"}
+        onClick={onOpen}
+      />
+      <img
+        className="my-opportunity-image"
+        src={job.image}
+        alt=""
+        width={88}
+        height={112}
+        loading="lazy"
+      />
+      <div className="my-opportunity-content">
+        <div className="my-opportunity-meta">
+          <span>{group}</span>
+          <span>
+            <Icon name="map-pin" />
+            {job.city}
+          </span>
+          {job.invited && job.applicationStatus && (
+            <span className="my-invitation-label">
+              <Icon name="mail-check" />
+              دعوت مستقیم
+            </span>
+          )}
+        </div>
+        <h2>{job.title}</h2>
+        <p>{status.note}</p>
+        <span
+          className={
+            "my-opportunity-deadline" +
+            (job.remainingDays === 1 ? " is-last-day" : "")
+          }
+        >
+          <Icon name="calendar-days" />
+          {job.remainingDays === 1
+            ? "امروز آخرین فرصت"
+            : fa(job.remainingDays) + " روز تا پایان فراخوان"}
+        </span>
+      </div>
+      <div className="my-opportunity-action">
+        <span className={"my-opportunity-status is-" + status.tone}>
+          <Icon name={status.icon} />
+          {status.label}
+        </span>
+        <span className="my-opportunity-open">
+          {job.applicationStatus ? "پیگیری درخواست" : "مشاهده دعوت"}
+          <Icon name="arrow-left" />
+        </span>
+      </div>
+    </article>
+  );
+}
 export function JobsPage({ my = false }: { my?: boolean }) {
   const app = useApp(),
     [manual, setManual] = useState(blankJobFilters),
@@ -190,10 +302,15 @@ export function JobsPage({ my = false }: { my?: boolean }) {
   const label = (options: keyof JobResults["options"], value: string) =>
     result?.options[options].find((o) => o.value === value)?.label || value;
   return (
-    <div id="jobsPage" className="page">
+    <div id="jobsPage" className={"page" + (my ? " my-jobs-page" : "")}>
       <div className="page-head jobs-page-head">
         <div>
           <h1>{my ? "فرصت‌های من" : "فرصت‌های شغلی"}</h1>
+          {my && (
+            <p className="my-jobs-description">
+              دعوت‌ها و درخواست‌های همکاری‌تان را از همین‌جا دنبال کنید.
+            </p>
+          )}
         </div>
         {!my && (
           <div
@@ -220,21 +337,38 @@ export function JobsPage({ my = false }: { my?: boolean }) {
             </button>
           </div>
         )}
+        {my && (
+          <Link href="/jobs" className="btn my-jobs-browse">
+            <Icon name="search-x" />
+            مشاهده فرصت‌های شغلی
+            <Icon name="arrow-up-left" />
+          </Link>
+        )}
       </div>
       <section
-        className="card panel-box jobs-panel"
-        aria-label="فراخوان‌های جذب و همکاری"
+        className={"card panel-box jobs-panel" + (my ? " my-jobs-panel" : "")}
+        aria-label={
+          my ? "دعوت‌ها و درخواست‌های من" : "فراخوان‌های جذب و همکاری"
+        }
       >
         {my ? (
           <div className="my-jobs-controls">
             <MyJobsToggle
               value={scope}
               onChange={(value) => {
+                if (value === scope) return;
                 setScope(value);
                 setOffset(0);
                 setBusy(true);
               }}
             />
+            <span className="my-jobs-total" aria-live="polite">
+              {busy
+                ? "در حال دریافت…"
+                : error
+                  ? ""
+                  : fa(result?.total || 0) + " فرصت"}
+            </span>
           </div>
         ) : (
           <div id="jobsControls">
@@ -340,6 +474,17 @@ export function JobsPage({ my = false }: { my?: boolean }) {
                 تلاش دوباره
               </button>
             </div>
+          ) : my && result && result.items.length > 0 ? (
+            <div className="my-opportunities-list">
+              {result.items.map((j) => (
+                <MyOpportunity
+                  key={j.id}
+                  job={j}
+                  group={label("groups", j.group)}
+                  onOpen={() => setOpenedJob(j)}
+                />
+              ))}
+            </div>
           ) : result && result.items.length > 0 ? (
             <div className="job-calls-grid">
               {result.items.map((j, index) => (
@@ -430,6 +575,38 @@ export function JobsPage({ my = false }: { my?: boolean }) {
                   </div>
                 </article>
               ))}
+            </div>
+          ) : my && !busy ? (
+            <div className="jobs-empty my-jobs-empty">
+              <span className="my-jobs-empty-icon">
+                <Icon
+                  name={
+                    scope === "invitations"
+                      ? "mail-check"
+                      : scope === "applications"
+                        ? "send"
+                        : "briefcase-business"
+                  }
+                />
+              </span>
+              <h2>
+                {scope === "invitations"
+                  ? "هنوز دعوتی دریافت نکرده‌اید"
+                  : scope === "applications"
+                    ? "هنوز درخواستی ارسال نکرده‌اید"
+                    : "فرصت‌های بعدی شما از اینجا شروع می‌شود"}
+              </h2>
+              <p>
+                {scope === "invitations"
+                  ? "وقتی برگزارکننده‌ای شما را دعوت کند، دعوتش در این بخش نمایش داده می‌شود."
+                  : scope === "applications"
+                    ? "یک فرصت مناسب پیدا کنید؛ پس از ارسال درخواست، می‌توانید روند بررسی آن را اینجا دنبال کنید."
+                    : "دعوت‌های برگزارکنندگان و درخواست‌های ارسالی شما، همراه با آخرین وضعیتشان در این صفحه قرار می‌گیرند."}
+              </p>
+              <Link href="/jobs" className="btn btn-accent">
+                پیدا کردن فرصت شغلی
+                <Icon name="arrow-up-left" />
+              </Link>
             </div>
           ) : (
             !busy && (

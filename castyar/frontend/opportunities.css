@@ -329,3 +329,65 @@
 .job-call-open{position:absolute;inset:0;z-index:2;width:100%;height:100%;border-radius:inherit;cursor:pointer}
 .job-call-open:focus-visible{outline:3px solid var(--accent);outline-offset:-4px}
 .job-call-card:has(.job-call-open:hover){border-color:var(--text-3)}
+
+/* Personal opportunities: a compact, readable follow-up list. */
+.my-jobs-page .jobs-page-head{margin-bottom:24px}
+.my-jobs-description{font-size:var(--t-sm);color:var(--text-2);line-height:1.9;margin-top:8px}
+.my-jobs-browse{gap:8px;min-height:44px;flex-shrink:0}
+.my-jobs-browse svg{width:16px;height:16px}
+.my-jobs-panel{padding:0}
+.my-jobs-controls{align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;border-bottom:1px solid var(--line)}
+.my-jobs-total{font-size:var(--t-xs);color:var(--text-3);white-space:nowrap;min-width:58px;text-align:end}
+.my-jobs-panel .jobs-results{margin:0;padding:20px 24px;min-height:360px}
+.my-jobs-panel .jobs-sample-note{margin:0;padding:12px 24px 0;font-size:var(--t-xs)}
+.my-opportunities-list{display:grid;gap:12px}
+.my-opportunity{position:relative;display:grid;grid-template-columns:88px minmax(0,1fr) auto;align-items:center;gap:20px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--surface);transition:border-color .18s,box-shadow .18s}
+.my-opportunity:has(.job-call-open:hover),.my-opportunity:has(.job-call-open:focus-visible){border-color:var(--line-2);box-shadow:0 4px 18px rgba(24,38,28,.06)}
+.my-opportunity-image{width:88px;height:112px;border-radius:10px;object-fit:cover;background:var(--surface-2)}
+.my-opportunity-content{min-width:0}
+.my-opportunity-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;font-size:var(--t-xs);color:var(--text-3);margin-bottom:7px}
+.my-opportunity-meta>span{display:inline-flex;align-items:center;gap:4px}
+.my-opportunity-meta svg{width:13px;height:13px}
+.my-opportunity h2{font-size:var(--t-base);font-weight:600;line-height:1.9;overflow-wrap:anywhere}
+.my-opportunity-content>p{font-size:var(--t-xs);color:var(--text-2);line-height:1.9;margin-top:5px}
+.my-opportunity-deadline{display:inline-flex;align-items:center;gap:5px;font-size:var(--t-xs);color:var(--text-3);margin-top:10px}
+.my-opportunity-deadline svg{width:13px;height:13px}
+.my-opportunity-deadline.is-last-day{color:var(--red)}
+.my-opportunity-action{align-self:stretch;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:20px;padding-block:4px}
+.my-opportunity-status{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 10px;background:var(--surface-2);color:var(--text-2);font-size:var(--t-xs);font-weight:500;white-space:nowrap}
+.my-opportunity-status svg{width:14px;height:14px;flex-shrink:0}
+.my-opportunity-status.is-attention{background:var(--accent-soft);color:var(--accent-2)}
+.my-opportunity-status.is-success,.my-opportunity-status.is-invited{background:#edf7f0;color:#21663e}
+[data-theme="dark"] .my-opportunity-status.is-success,[data-theme="dark"] .my-opportunity-status.is-invited{background:#20382a;color:#a3dfb8}
+.my-invitation-label{color:var(--text-2)}
+.my-opportunity-open{display:inline-flex;align-items:center;gap:8px;font-size:var(--t-xs);font-weight:500;color:var(--text);padding:7px 0;white-space:nowrap}
+.my-opportunity-open svg{width:15px;height:15px}
+.my-jobs-empty{min-height:320px;gap:12px}
+.my-jobs-empty-icon{display:grid;place-items:center;width:64px;height:64px;border:1px solid var(--line);border-radius:20px;background:var(--surface-2);margin-bottom:6px;color:var(--text-2)}
+.my-jobs-empty-icon svg{width:26px;height:26px}
+.my-jobs-empty p{max-width:440px;line-height:2}
+.my-jobs-empty .btn{gap:8px;min-height:44px}
+.my-jobs-empty .btn svg{width:16px;height:16px}
+.my-jobs-panel>.btn{margin:0 24px 20px}
+@media(max-width:900px){.my-opportunity{grid-template-columns:72px minmax(0,1fr);gap:14px}.my-opportunity-image{width:72px;height:96px;align-self:start}.my-opportunity-action{grid-column:2;flex-direction:row;align-items:center;padding:0;gap:10px}.my-opportunity-content>p{max-width:100%}}
+@media(max-width:640px){
+ .my-jobs-page .jobs-page-head{gap:14px;margin-bottom:18px}
+ .my-jobs-browse{align-self:stretch;justify-content:center}
+ .my-jobs-panel{padding:0}
+ .my-jobs-controls{padding:14px;flex-wrap:wrap;gap:10px}
+ .my-jobs-total{width:100%;text-align:start;padding-inline:4px}
+ .my-jobs-panel .jobs-results{padding:14px;min-height:320px}
+ .my-jobs-panel .jobs-sample-note{padding:12px 14px 0;line-height:1.9}
+ .my-opportunity{padding:12px;grid-template-columns:56px minmax(0,1fr);gap:12px;border-radius:12px}
+ .my-opportunity-image{width:56px;height:76px;border-radius:8px}
+ .my-opportunity-meta{gap:5px 10px;margin-bottom:4px}
+ .my-opportunity h2{font-size:var(--t-sm);line-height:1.9}
+ .my-opportunity-content>p{grid-column:1/-1}
+ .my-opportunity-action{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px;margin-top:2px;gap:8px}
+ .my-opportunity-status{padding:5px 8px;gap:4px}
+ .my-opportunity-status svg{width:13px;height:13px}
+ .my-opportunity-open{gap:4px}
+ .my-jobs-empty{min-height:300px;padding:24px 8px}
+ .my-jobs-panel>.btn{margin-inline:14px}
+}
+@media(prefers-reduced-motion:reduce){.my-opportunity{transition:none}}
