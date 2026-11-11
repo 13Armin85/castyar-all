@@ -111,7 +111,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       (app.account.first + " " + app.account.last).trim() || "کاربر کست‌یار";
   const requested = pathname === "/" ? "dashboard" : pathname.split("/")[1],
     key =
-      ["projects", "groups"].includes(requested) && plan === "free"
+      ((requested === "projects" && !app.entitlements.canManageProjects) ||
+        (requested === "groups" && !app.entitlements.canManageGroups))
         ? "dashboard"
         : requested,
     current = ROUTES[key] || ROUTES.dashboard,
@@ -216,7 +217,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <hr
                   key={"sep" + index}
                   className="nav-sep"
-                  hidden={index === 9 && plan === "free"}
+                  hidden={index === 9 && !app.entitlements.canManageProjects && !app.entitlements.canManageGroups}
                 />
               ) : (
                 <Link
@@ -230,7 +231,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                       : ROUTES[item].title
                   }
                   hidden={
-                    ["projects", "groups"].includes(item) && plan === "free"
+                    (item === "projects" && !app.entitlements.canManageProjects) ||
+                    (item === "groups" && !app.entitlements.canManageGroups)
                   }
                   onClick={navigate}
                 >

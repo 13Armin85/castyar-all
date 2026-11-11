@@ -1,5 +1,21 @@
 # Shared phone authentication integration — current direction
 
+## Current operator direction (supersedes the historical notes below)
+
+Castyar stays on 185.26.32.132 and uses the existing central HTTPS service at
+https://api.actyar.ir/auth. Dedicated Castyar credentials have been supplied and
+installed privately on that host. The HTTP adapter is now wired into an opt-in
+backend configuration, with encrypted local sessions, explicit identity mapping,
+live validation, durable refresh, CSRF and app-scoped device management. Password
+entry is disabled in central mode. See [the current runbook](CENTRAL_AUTH.md).
+
+The release is active at https://185.26.32.132. All ten permanent containers are
+healthy and live configuration reports central identity with passwords disabled.
+A real login challenge for the owner's supplied phone was accepted; the owner
+explicitly chose to perform real-code verification themselves, so successful
+end-to-end real SMS login is not claimed. Historical statements below about
+missing DNS/credentials or building a separate SMS sender do not describe this rollout.
+
 The operator has now confirmed that no external shared HTTP authentication
 service is deployed and asked to build phone/SMS login using SMS.ir. This
 supersedes the earlier external-service assumptions recorded below.

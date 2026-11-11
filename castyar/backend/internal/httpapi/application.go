@@ -20,6 +20,7 @@ import (
 	"castyar/backend/internal/catalog"
 	"castyar/backend/internal/identity"
 	pb "castyar/backend/internal/identitypb"
+	"castyar/backend/internal/membership"
 	"castyar/backend/internal/platform/storage"
 )
 
@@ -57,6 +58,9 @@ func (a *Application) Routes() http.Handler {
 	r.Use(a.centralCSRF)
 	r.Get("/catalog/profile-types", serveCatalog(catalog.ProfileTypesJSON))
 	r.Get("/catalog/specialty-groups", serveCatalog(catalog.SpecialtyGroupsJSON))
+	r.Get("/plans", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, membership.All())
+	})
 	r.Get("/auth/config", a.authConfig)
 	r.Post("/auth/phone/start", a.startPhoneAuth)
 	r.Post("/auth/phone/verify", a.verifyPhoneAuth)
@@ -212,7 +216,7 @@ func (a *Application) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	profile.Avatar = avatarURL(user.Avatar)
-	writeJSON(w, 200, map[string]any{"account": account, "profile": profile, "plan": plan, "version": version, "loginEmail": user.Email, "loginPhone": user.Phone, "userId": user.Id, "nidOk": false, "preferences": preferences})
+	writeJSON(w, 200, map[string]any{"account": account, "profile": profile, "plan": plan, "entitlements": membership.For(plan), "version": version, "loginEmail": user.Email, "loginPhone": user.Phone, "userId": user.Id, "nidOk": false, "preferences": preferences})
 }
 
 func (a *Application) updateMe(w http.ResponseWriter, r *http.Request) {
@@ -261,7 +265,7 @@ func (a *Application) saveMe(w http.ResponseWriter, r *http.Request, account *Ac
 			return
 		}
 		if profile.Catalog != nil {
-			if err := catalog.Validate(*profile.Catalog); err != nil {
+			if err := catalog.ValidateProfile(*profile.Catalog); err != nil {
 				apiError(w, 422, err.Error())
 				return
 			}
@@ -313,7 +317,7 @@ func (a *Application) listSpecialties(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = tx.Rollback(r.Context()) }()
-	rows, err := tx.Query(r.Context(), "SELECT id,status,group_key,step,experience,resume,resume_saved,travel_available,filters,review_status FROM specialties WHERE profile_id=$1 ORDER BY id", userID(r))
+	rows, err := tx.Query(r.Context(), "SELECT id,status,group_key,step,experience,resume,resume_saved,travel_available,filters,review_status,catalog FROM specialties WHERE profile_id=$1 ORDER BY id", userID(r))
 	if err != nil {
 		a.failure(w, err)
 		return
@@ -324,13 +328,20 @@ func (a *Application) listSpecialties(w http.ResponseWriter, r *http.Request) {
 		var s Specialty
 		var travel *bool
 		var filters []byte
-		if err := rows.Scan(&s.ID, &s.Status, &s.Group, &s.Step, &s.Experience, &s.Resume, &s.ResumeSaved, &travel, &filters, &s.ReviewStatus); err != nil {
+		var answers []byte
+		if err := rows.Scan(&s.ID, &s.Status, &s.Group, &s.Step, &s.Experience, &s.Resume, &s.ResumeSaved, &travel, &filters, &s.ReviewStatus, &answers); err != nil {
 			a.failure(w, err)
 			return
 		}
 		if err := json.Unmarshal(filters, &s.Filters); err != nil {
 			a.failure(w, err)
 			return
+		}
+		if len(answers) > 0 {
+			if err := json.Unmarshal(answers, &s.Catalog); err != nil {
+				a.failure(w, err)
+				return
+			}
 		}
 		if travel != nil {
 			if *travel {
@@ -366,6 +377,9 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 	var s Specialty
 	if !decodeJSON(w, r, &s) {
 		return
+	}
+	if s.Catalog != nil {
+		s.Catalog.GroupID, s.Catalog.Jobs, s.Catalog.Filters = s.Group, s.Roles, s.Filters
 	}
 	submit := r.URL.Query().Get("submit") == "true"
 	var id int64
@@ -437,6 +451,12 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 422, err.Error())
 		return
 	}
+	if s.Catalog != nil {
+		if err := a.checkCatalogMedia(r.Context(), tx, userID(r), s.Catalog); err != nil {
+			apiError(w, 422, err.Error())
+			return
+		}
+	}
 	for kind, items := range map[string][]Media{"images": s.Images, "videos": s.Videos} {
 		for _, m := range items {
 			if err := a.checkMedia(r.Context(), tx, userID(r), m, kind); err != nil {
@@ -464,11 +484,7 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 			a.failure(w, err)
 			return
 		}
-		limit := 20
-		if plan == "free" {
-			limit = 1
-		}
-		if count >= limit {
+		if membership.Exceeded(membership.For(plan).Specialties, count+1) {
 			apiError(w, 403, "سقف تخصص\u200cهای پلن شما پر شده است")
 			return
 		}

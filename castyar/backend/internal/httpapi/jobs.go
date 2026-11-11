@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"castyar/backend/internal/catalog"
+	"castyar/backend/internal/membership"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -260,9 +261,18 @@ func (a *Application) listJobs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if scope != "" {
+		var plan string
+		if err := tx.QueryRow(r.Context(), "SELECT plan FROM profiles WHERE id=$1", userID(r)).Scan(&plan); err != nil {
+			a.failure(w, err)
+			return
+		}
 		args = append(args, userID(r))
 		invite := "EXISTS(SELECT 1 FROM job_invitations i WHERE i.call_id=j.id AND i.profile_id=$1)"
 		applied := "EXISTS(SELECT 1 FROM job_applications a WHERE a.call_id=j.id AND a.profile_id=$1)"
+		if !membership.For(plan).CanApply {
+			// The reference shows only invited calls in My Jobs for free users.
+			applied = "(" + invite + " AND " + applied + ")"
+		}
 		switch scope {
 		case "invitations":
 			where = append(where, invite)

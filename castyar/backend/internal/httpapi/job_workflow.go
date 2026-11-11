@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"castyar/backend/internal/membership"
 	"context"
 	"encoding/json"
 	"errors"
@@ -59,7 +60,8 @@ func emptyCallPayload() callPayload {
 func (a *Application) readWorkflow(ctx context.Context, tx pgx.Tx, id, owner int64) (callWorkflow, error) {
 	w := callWorkflow{Payload: emptyCallPayload(), SubmittedPayload: emptyCallPayload(), Events: []callEvent{}}
 	var raw []byte
-	err := tx.QueryRow(ctx, `SELECT j.project_name,j.application_schema,EXISTS(SELECT 1 FROM job_invitations i WHERE i.call_id=j.id AND i.profile_id=$2),p.plan IN ('silver','gold') FROM job_calls j CROSS JOIN profiles p WHERE j.id=$1 AND p.id=$2`, id, owner).Scan(&w.Project, &raw, &w.Invited, &w.CanSend)
+	var plan string
+	err := tx.QueryRow(ctx, `SELECT j.project_name,j.application_schema,EXISTS(SELECT 1 FROM job_invitations i WHERE i.call_id=j.id AND i.profile_id=$2),p.plan FROM job_calls j CROSS JOIN profiles p WHERE j.id=$1 AND p.id=$2`, id, owner).Scan(&w.Project, &raw, &w.Invited, &plan)
 	if err != nil {
 		return w, err
 	}
@@ -69,7 +71,7 @@ func (a *Application) readWorkflow(ctx context.Context, tx pgx.Tx, id, owner int
 	if w.Schema.Fields == nil {
 		w.Schema.Fields = []callField{}
 	}
-	w.CanSend = w.CanSend || w.Invited
+	w.CanSend = membership.For(plan).CanApply || w.Invited
 	err = tx.QueryRow(ctx, "SELECT payload,version FROM job_application_drafts WHERE call_id=$1 AND profile_id=$2", id, owner).Scan(&raw, &w.Version)
 	if err == nil {
 		if err = json.Unmarshal(raw, &w.Payload); err != nil {

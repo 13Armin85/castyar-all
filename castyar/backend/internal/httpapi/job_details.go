@@ -69,9 +69,9 @@ func (a *Application) getJob(w http.ResponseWriter, r *http.Request) {
 	j.Recommended = recommendedJob(j.jobCall, personal)
 	var applicationID *int64
 	var createdAt *time.Time
-	err = tx.QueryRow(r.Context(), `SELECT p.plan NOT IN ('silver','gold'),a.id,a.created_at
+	err = tx.QueryRow(r.Context(), `SELECT a.id,a.created_at
  FROM profiles p LEFT JOIN job_applications a ON a.profile_id=p.id AND a.call_id=$1
- WHERE p.id=$2`, id, userID(r)).Scan(&j.RequiresPlan, &applicationID, &createdAt)
+ WHERE p.id=$2`, id, userID(r)).Scan(&applicationID, &createdAt)
 	if err != nil {
 		a.failure(w, err)
 		return

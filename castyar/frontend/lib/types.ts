@@ -1,4 +1,5 @@
 import { normaliseCatalogProfile, type CatalogProfile } from "./catalog";
+import type { Entitlements, PlanID } from "./membership";
 export type Theme = "light" | "dark";
 export interface Birth {
   y: number;
@@ -52,6 +53,9 @@ export interface Profile {
   catalog?: CatalogProfile;
 }
 export interface Specialty {
+
+  /** Per-specialty answers from the catalog APIs, independent of public profile. */
+  catalog?: CatalogProfile;
   reviewStatus?: "review" | "active" | "revision";
   id: number;
   group: string;
@@ -83,7 +87,8 @@ export interface Me {
   account: Account;
   profile: Profile;
   version: number;
-  plan: "free" | "silver" | "gold";
+  plan: PlanID;
+  entitlements?: Entitlements;
   loginEmail: string;
   loginPhone?: string;
   userId: string;

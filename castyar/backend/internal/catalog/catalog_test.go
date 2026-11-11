@@ -59,3 +59,22 @@ func TestAccepted(t *testing.T) {
 		t.Fatal("accepted patterns")
 	}
 }
+
+func TestProfileClassificationDoesNotRequireSpecialtyAnswers(t *testing.T) {
+	p := Profile{TypeID: 2, SubtypeIDs: []int64{8, 10}}
+	if err := ValidateProfile(p); err != nil {
+		t.Fatal("classification alone must save", err)
+	}
+	if Validate(p) == nil {
+		t.Fatal("full catalog validation must still require answers")
+	}
+	p.Fields = map[string]json.RawMessage{"height": raw("abc")}
+	if ValidateProfile(p) == nil {
+		t.Fatal("invalid existing answers must still be rejected")
+	}
+	p.Fields = nil
+	p.SubtypeIDs = []int64{999999}
+	if ValidateProfile(p) == nil {
+		t.Fatal("invalid subtype accepted")
+	}
+}

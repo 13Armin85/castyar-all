@@ -1,3 +1,18 @@
+# Current deployment: central SMS identity (2026-11-11)
+
+The external central service at https://api.actyar.ir/auth is now connected to
+Castyar on 185.26.32.132 using its dedicated backend-only credential. Live
+configuration is mode=phone, allowPassword=false, provider=central. All ten
+permanent containers and HTTPS readiness passed after activation. The owner
+will perform real-code phone verification themselves; only real challenge-start
+acceptance was observed, not successful end-to-end production login. No further
+SMS was requested after that instruction. Existing legacy records remain intact.
+
+Release: /opt/castyar-transfer/central-auth-20261111-145416/state.json.
+See [the current central-auth runbook](CENTRAL_AUTH.md).
+
+The following notes are historical and describe the superseded direct-SMS stage.
+
 # Phone authentication rollout status — 2026-11-11
 
 Current public UI: mobile-number entry is the default, verified at

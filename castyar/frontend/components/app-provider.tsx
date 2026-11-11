@@ -9,13 +9,13 @@ import {
   type ReactNode,
 } from "react";
 import { APIError, request, upload } from "@/lib/api";
+import { FREE_ENTITLEMENTS } from "@/lib/membership";
 import { DEFAULT_AVATAR, fa, toEn, MAX_FILE, OK_TYPES } from "@/lib/content";
 import {
   catalogMedia,
   cleanCatalogProfile,
   emptyCatalogProfile,
   loadCatalog,
-  missingRequired,
   type Catalog,
   type CatalogProfile,
 } from "@/lib/catalog";
@@ -45,11 +45,8 @@ interface AvatarDraft {
 function useApplication(initialMe: Me | null) {
   const [phase, setPhase] = useState<Phase>("loading"),
     [connectionError, setConnectionError] = useState("");
-  // Definitions come from the catalog API; onboarding keeps the signup steps
-  // open after the account is created.
   const [catalog, setCatalog] = useState<Catalog | null>(null),
-    [catalogUploads, setCatalogUploads] = useState(0),
-    [onboarding, setOnboarding] = useState(false);
+    [catalogUploads, setCatalogUploads] = useState(0);
   const [me, setMe] = useState<Me | null>(initialMe),
     [account, setAccount] = useState<Account>(
       initialMe?.account || emptyAccount,
@@ -237,8 +234,7 @@ function useApplication(initialMe: Me | null) {
   function catalogProblem(value: CatalogProfile | undefined) {
     if (catalogUploads) return "تا پایان بارگذاری فایل‌ها صبر کنید.";
     if (!value) return "";
-    const missing = missingRequired(catalog, value)[0];
-    return missing ? `تکمیل «${missing.label}» الزامی است.` : "";
+    return "";
   }
   async function deleteRemoved(before: Profile, after: Profile) {
     const urls = (p: Profile) =>
@@ -254,42 +250,6 @@ function useApplication(initialMe: Me | null) {
         ),
       ),
     );
-  }
-  /** Saves only the catalog answers on top of the last saved profile. */
-  async function saveCatalog(value: CatalogProfile) {
-    const problem = catalogProblem(value);
-    if (problem) {
-      toast(problem, "circle-alert", true);
-      return false;
-    }
-    try {
-      await serial(async () => {
-        if (conflicted.current)
-          throw new Error(
-            "اطلاعات در پنجره دیگری تغییر کرده؛ صفحه را تازه‌سازی کنید.",
-          );
-        const before = lastProfile.current,
-          snapshot: Profile = {
-            ...before,
-            avatar: serverAvatar,
-            catalog: cleanCatalogProfile(catalog, value),
-          };
-        const result = await request<{ version: number }>("/me/profile", {
-          method: "PUT",
-          body: { profile: snapshot, version: version.current },
-        });
-        version.current = result.version;
-        lastProfile.current = snapshot;
-        setProfile((prev) => ({ ...prev, catalog: snapshot.catalog }));
-        await deleteRemoved(before, snapshot);
-      });
-      return true;
-    } catch (error) {
-      if (error instanceof APIError && error.status === 409)
-        conflicted.current = true;
-      report(error, "ذخیره نشد: ");
-      return false;
-    }
   }
   async function saveAccount() {
     if (accountSaving || !accountDirty) return;
@@ -351,7 +311,8 @@ function useApplication(initialMe: Me | null) {
     setProfileDirty(true);
   }
   function addPhotos(kind: "gallery" | "awards", files: File[]): string[] {
-    const limit = kind === "gallery" && me?.plan === "free" ? 5 : 20,
+    const limits = me?.entitlements || FREE_ENTITLEMENTS,
+      limit = kind === "gallery" ? limits.publicGallery : limits.awards,
       errors: string[] = [],
       accepted: Media[] = [];
     let room = limit - profile[kind].length;
@@ -509,12 +470,9 @@ function useApplication(initialMe: Me | null) {
       method: "POST",
       body: fields,
     });
-    // A new account continues with the profile steps of signup.
-    setOnboarding(register);
     await boot();
   }
-  async function completePhoneSignIn(registered: boolean) {
-    setOnboarding(registered);
+  async function completePhoneSignIn() {
     await boot();
   }
   async function signOut() {
@@ -527,7 +485,6 @@ function useApplication(initialMe: Me | null) {
       setAccountDirty(false);
       setProfileDirty(false);
       setLogoutOpen(false);
-      setOnboarding(false);
       setMe(null);
       setPhase("anonymous");
       setTheme("light");
@@ -575,13 +532,11 @@ function useApplication(initialMe: Me | null) {
     catalog,
     catalogUploads,
     trackUpload,
-    onboarding,
-    finishOnboarding: () => setOnboarding(false),
     editCatalog,
-    saveCatalog,
     connectionError,
     boot,
     me,
+    entitlements: me?.entitlements || FREE_ENTITLEMENTS,
     account,
     nid,
     profile,

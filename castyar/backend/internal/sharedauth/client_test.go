@@ -31,6 +31,25 @@ func TestNormalizePhoneAndCode(t *testing.T) {
 		t.Fatal("leading zero was discarded")
 	}
 }
+
+func TestRegistrationNeedsOnlyPhone(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/auth/registration/start" {
+			t.Error("wrong registration route")
+		}
+		var input map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+			t.Fatal(err)
+		}
+		if input["phone"] != "+989123456789" || input["name"] != "کاربر کست‌یار" {
+			t.Error("missing phone or default display name")
+		}
+		json.NewEncoder(w).Encode(Challenge{ID: testSession, ExpiresAt: time.Now().Add(2 * time.Minute), ResendAfterSeconds: 60})
+	})
+	if _, err := c.Start(context.Background(), "registration", "09123456789", "", "Castyar web"); err != nil {
+		t.Fatal(err)
+	}
+}
 func testClient(t *testing.T, handler http.HandlerFunc) *Client {
 	t.Helper()
 	server := httptest.NewTLSServer(handler)

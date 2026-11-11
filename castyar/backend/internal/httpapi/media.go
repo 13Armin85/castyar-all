@@ -340,7 +340,7 @@ func (a *Application) deleteMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var referenced bool
-	err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM profile_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM specialty_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM profile_catalog_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM job_application_media WHERE profile_id=$1 AND media_id=$2)`, owner, id).Scan(&referenced)
+	err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM profile_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM specialty_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM profile_catalog_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM specialty_catalog_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM job_application_media WHERE profile_id=$1 AND media_id=$2)`, owner, id).Scan(&referenced)
 	if err != nil {
 		a.failure(w, err)
 		return

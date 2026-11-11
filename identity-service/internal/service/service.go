@@ -177,8 +177,8 @@ func (s *Service) Register(ctx context.Context, request *pb.RegisterRequest) (*p
 	}
 	address, err := mail.ParseAddress(email)
 	first, last := strings.TrimSpace(request.FirstName), strings.TrimSpace(request.LastName)
-	if err != nil || address.Address != email || len(email) > 254 || len(request.Password) < 10 || len(request.Password) > 72 || first == "" || last == "" || len(first) > 200 || len(last) > 200 {
-		return nil, status.Error(codes.InvalidArgument, "valid email, names and a 10-72 byte password are required")
+	if err != nil || address.Address != email || len(email) > 254 || len(request.Password) < 10 || len(request.Password) > 72 || len(first) > 200 || len(last) > 200 {
+		return nil, status.Error(codes.InvalidArgument, "valid email and a 10-72 byte password are required")
 	}
 	release, err := s.acquireAuth()
 	if err != nil {

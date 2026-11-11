@@ -26,6 +26,7 @@ Commands:
   init                       apply migrations and provision the local storage bucket
   identity-finalize          verify imported users via gRPC and remove legacy credentials
   avatar-migrate             copy and verify legacy avatars via privileged gRPC
+  plan set <profile-id> <id>  assign free, silver or gold (operator only)
   migrate up                 apply all pending migrations
   migrate down [-yes]        roll back the most recent migration (-yes required in production)
   migrate status             list migrations and whether they are applied
@@ -97,6 +98,14 @@ func run(args []string, stdout, stderr io.Writer) error {
 	case "storage":
 		return withRuntime(stderr, bootstrap.Requirements{}, func(ctx context.Context, rt deps) error {
 			return storageCmd(ctx, rt, args[1:], stdout)
+		})
+	case "plan":
+		profileID, plan, err := parsePlanArgs(args[1:])
+		if err != nil {
+			return err
+		}
+		return withRuntime(stderr, bootstrap.Requirements{Database: true}, func(ctx context.Context, rt deps) error {
+			return setPlan(ctx, rt, profileID, plan, stdout)
 		})
 	default:
 		return fmt.Errorf("%w: unknown command %q", errUsage, args[0])

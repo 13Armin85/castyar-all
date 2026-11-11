@@ -26,7 +26,7 @@ func (a *Application) identityError(w http.ResponseWriter, err error) {
 	case codes.AlreadyExists:
 		apiError(w, 409, "این ایمیل قبلاً ثبت شده است")
 	case codes.InvalidArgument:
-		apiError(w, 422, "ایمیل و نام معتبر و رمز عبور ۱۰ تا ۷۲ بایتی وارد کنید")
+		apiError(w, 422, "ایمیل معتبر و رمز عبور ۱۰ تا ۷۲ بایتی وارد کنید")
 	case codes.ResourceExhausted:
 		w.Header().Set("Retry-After", "300")
 		apiError(w, 429, "تعداد تلاش\u200cها زیاد است؛ چند دقیقه بعد دوباره تلاش کنید")

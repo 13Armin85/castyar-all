@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"castyar/backend/internal/catalog"
+	"castyar/backend/internal/membership"
 	"errors"
 	"net/mail"
 	"net/url"
@@ -84,6 +85,8 @@ type Specialty struct {
 	Status       string   `json:"status"`
 	// Filters are schema choices of the group, keyed by section position.
 	Filters map[string][]string `json:"filters"`
+	// Catalog stores the profile-type/subtype answers for this specialty only.
+	Catalog *catalog.Profile `json:"catalog,omitempty"`
 }
 
 func validateAccount(a Account) error {
@@ -122,11 +125,8 @@ func validateAccount(a Account) error {
 }
 
 func validateProfile(p Profile, plan string) error {
-	limit := 20
-	if plan == "free" {
-		limit = 5
-	}
-	if len(p.Gallery) > limit || len(p.Awards) > 20 || len(p.Langs) > 20 || len(p.PersonalSkills) > 30 {
+	limits := membership.For(plan)
+	if len(p.Gallery) > limits.PublicGallery || len(p.Awards) > limits.Awards || len(p.Langs) > 20 || len(p.PersonalSkills) > 30 {
 		return errors.New("تعداد موارد از سقف پلن بیشتر است")
 	}
 	for _, s := range []string{p.OtherLang, p.SpecialAppearance, p.Biography} {
@@ -156,6 +156,13 @@ func validateProfile(p Profile, plan string) error {
 }
 
 func validateSpecialty(s Specialty, submit bool, plan string) error {
+	limits := membership.For(plan)
+	if limits.ID == "free" && len(s.Roles) > 1 {
+		return errors.New("در پلن رایگان فقط یک عنوان شغلی قابل انتخاب است")
+	}
+	if len(s.Images) > limits.SpecialtyImages || membership.Exceeded(limits.SpecialtyVideos, len(s.Videos)) {
+		return errors.New("تعداد تصاویر یا ویدئوها از سقف پلن بیشتر است")
+	}
 	for _, items := range [][]Media{s.Images, s.Videos} {
 		for _, m := range items {
 			if utf8.RuneCountInString(m.ProjectTitle) > 80 || strings.ContainsAny(m.ProjectTitle, "\x00\r\n") {
@@ -170,11 +177,24 @@ func validateSpecialty(s Specialty, submit bool, plan string) error {
 	if err := catalog.ValidateFilters(s.Group, s.Filters); err != nil {
 		return err
 	}
-	if s.Step < 1 || s.Step > 4 || len(s.Roles) > 20 || len(s.Abilities) > 20 || len(s.Experiences) > 20 || len(s.Images) > 20 || len(s.Videos) > 5 || len(s.Resume) > 20000 {
+	if s.Step < 1 || s.Step > 4 || len(s.Roles) > 20 || len(s.Abilities) > 20 || len(s.Experiences) > 20 || len(s.Resume) > 20000 {
 		return errors.New("اطلاعات تخصص نامعتبر است")
 	}
 	if err := validateProfile(s.Actor, plan); err != nil {
 		return err
+	}
+	if s.Catalog != nil {
+		t := catalog.FindType(s.Catalog.TypeID)
+		if t == nil || t.Slug != catalog.FindGroup(s.Group).ProfileTypeSlug {
+			return errors.New("نوع اطلاعات تخصص با گروه انتخاب‌شده مطابقت ندارد")
+		}
+		if len(s.Roles) == 0 {
+			return errors.New("حداقل یک عنوان شغلی را انتخاب کنید")
+		}
+		if submit {
+			return catalog.Validate(*s.Catalog)
+		}
+		return catalog.ValidateProfile(*s.Catalog)
 	}
 	if !submit {
 		return nil

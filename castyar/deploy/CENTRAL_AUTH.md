@@ -1,5 +1,15 @@
 # Central SMS identity deployment
 
+Active release (2026-11-11):
+`/opt/castyar-transfer/central-auth-20261111-145416/state.json`.
+Live configuration is `provider=central`, `mode=phone`, `allowPassword=false`.
+The ten permanent containers and public HTTPS readiness passed after activation.
+Private staged frontend/backend checks, unit tests, disposable PostgreSQL/Redis
+lifecycle tests, Go vet, frontend typecheck/lint/build and responsive browser
+tests passed. A real login start was accepted. The owner explicitly waived
+further phone testing and will verify the received code themselves; real-code
+login, refresh and device revocation are not claimed as production acceptance.
+
 Castyar runs on 185.26.32.132. With `IDENTITY_BASE_URL` configured, its backend
 uses https://api.actyar.ir/auth for registration, login, live session validation,
 refresh, logout and application-scoped device management. Password routes return

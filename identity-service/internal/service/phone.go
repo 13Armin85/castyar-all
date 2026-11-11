@@ -95,7 +95,7 @@ func (s *Service) StartPhoneAuth(ctx context.Context, r *pb.StartPhoneAuthReques
 	if err != nil {
 		return nil, err
 	}
-	if !bindingPattern.MatchString(r.BrowserBinding) || len(r.ClientIp) > 200 || (r.Purpose != "login" && r.Purpose != "registration" && r.Purpose != "link") || len(first) > 200 || len(last) > 200 || r.Purpose == "registration" && (first == "" || last == "") {
+	if !bindingPattern.MatchString(r.BrowserBinding) || len(r.ClientIp) > 200 || (r.Purpose != "login" && r.Purpose != "registration" && r.Purpose != "link") || len(first) > 200 || len(last) > 200 {
 		return nil, status.Error(codes.InvalidArgument, "invalid phone authentication input")
 	}
 	if r.PreviousChallengeId != "" {

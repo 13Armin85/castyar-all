@@ -353,6 +353,16 @@ func ValidateFilters(groupID string, filters map[string][]string) error {
 
 // Validate checks every answer against the catalog, including required fields.
 func Validate(p Profile) error {
+	return validate(p, true)
+}
+
+// ValidateProfile allows classification without specialty answers. Existing
+// answers still receive full structural and value validation.
+func ValidateProfile(p Profile) error {
+	return validate(p, false)
+}
+
+func validate(p Profile, requireFields bool) error {
 	if p.TypeID == 0 {
 		if len(p.SubtypeIDs) > 0 || len(p.Fields) > 0 {
 			return errors.New("ابتدا نوع پروفایل را انتخاب کنید")
@@ -379,7 +389,7 @@ func Validate(p Profile) error {
 			known[f.Key] = true
 			raw, ok := p.Fields[f.Key]
 			if !ok || Empty(raw) {
-				if f.IsRequired {
+				if requireFields && f.IsRequired {
 					return fmt.Errorf("تکمیل «%s» الزامی است", f.Label)
 				}
 				continue

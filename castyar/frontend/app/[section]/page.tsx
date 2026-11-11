@@ -14,6 +14,8 @@ export default async function Page({
     <JobsPage my />
   ) : section === "projects" ? (
     <ProjectPage />
+  ) : section === "groups" ? (
+    <ProjectPage section="groups" />
   ) : (
     <WipPage section={section} />
   );

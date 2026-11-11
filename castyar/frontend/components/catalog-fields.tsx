@@ -9,6 +9,7 @@ import {
   LABEL_PREFIX,
   accepted,
   fieldsOf,
+  isMediaField,
   mediaLimit,
   selectItems,
   type Catalog,
@@ -96,16 +97,18 @@ export function TypePicker({
   value,
   onChange,
   idPrefix,
+  hideType = false,
 }: {
   catalog: Catalog;
   value: CatalogProfile;
   onChange: Patch;
   idPrefix: string;
+  hideType?: boolean;
 }) {
   const type = catalog.types.find((t) => t.id === value.typeId);
   return (
     <>
-      <div className="field">
+      <div className="field" hidden={hideType}>
         <label htmlFor={idPrefix + "-type"}>
           <span>
             نوع پروفایل <em>*</em>
@@ -121,16 +124,9 @@ export function TypePicker({
           onChange={(raw) => {
             const id = Number(raw) || 0;
             if (id === value.typeId) return;
-            const next = catalog.types.find((t) => t.id === id),
-              group = catalog.groups.find(
-                (g) => g.profile_type_slug === next?.slug,
-              );
             onChange({
               typeId: id,
               subtypeIds: [],
-              ...(group && !value.groupId
-                ? { groupId: group.id, jobs: [], filters: {} }
-                : {}),
             });
           }}
         />
@@ -605,6 +601,7 @@ export function TypeFields({
   onBusy,
   idPrefix,
   empty,
+  media,
 }: {
   catalog: Catalog;
   value: CatalogProfile;
@@ -612,9 +609,11 @@ export function TypeFields({
   onBusy: (delta: number) => void;
   idPrefix: string;
   empty?: ReactNode;
+  /** Split the unchanged API fields across wizard steps. */
+  media?: boolean;
 }) {
   const type = catalog.types.find((t) => t.id === value.typeId),
-    fields = fieldsOf(type, value.subtypeIds);
+    fields = fieldsOf(type, value.subtypeIds).filter(f => media === undefined || isMediaField(f) === media);
   if (!fields.length) return <>{empty}</>;
   return (
     <>

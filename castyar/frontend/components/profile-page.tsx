@@ -2,16 +2,15 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { useApp } from "./app-provider";
 import { Icon } from "./icon";
-import { GroupPicker, TypeFields, TypePicker } from "./catalog-fields";
+import { TypePicker } from "./catalog-fields";
 import { DEFAULT_AVATAR, fa } from "@/lib/content";
 import { emptyCatalogProfile } from "@/lib/catalog";
-/** Profile type, its fields and the specialty group from the catalog API. */
+/** Public classification; specialty answers live in the skills wizard. */
 function CatalogSections() {
   const app = useApp(),
     catalog = app.catalog,
     value = app.profile.catalog || emptyCatalogProfile();
   if (!catalog) return null;
-  const type = catalog.types.find((t) => t.id === value.typeId);
   return (
     <>
       <section
@@ -36,59 +35,6 @@ function CatalogSections() {
           />
         </div>
       </section>
-      {type && (
-        <section
-          className="p-section"
-          style={{ "--i": 2 } as CSSProperties}
-          data-catalog="fields"
-        >
-          <div className="sec-head">
-            <span className="s-ico">
-              <Icon name="user-round" />
-            </span>
-            <div>
-              <h2>اطلاعات پروفایل {type.name}</h2>
-            </div>
-          </div>
-          <div className="appearance-grid">
-            <TypeFields
-              catalog={catalog}
-              value={value}
-              onChange={app.editCatalog}
-              onBusy={app.trackUpload}
-              idPrefix="profile"
-              empty={
-                <span className="fmt-note">
-                  <Icon name="info" />
-                  برای این نوع پروفایل فیلد دیگری تعریف نشده است.
-                </span>
-              }
-            />
-          </div>
-        </section>
-      )}
-      <section
-        className="p-section"
-        style={{ "--i": 3 } as CSSProperties}
-        data-catalog="group"
-      >
-        <div className="sec-head">
-          <span className="s-ico">
-            <Icon name="sparkles" />
-          </span>
-          <div>
-            <h2>گروه تخصصی</h2>
-          </div>
-        </div>
-        <div className="appearance-grid">
-          <GroupPicker
-            catalog={catalog}
-            value={value}
-            onChange={app.editCatalog}
-            idPrefix="profile"
-          />
-        </div>
-      </section>
     </>
   );
 }
@@ -97,7 +43,7 @@ function Photos({ kind }: { kind: "gallery" | "awards" }) {
     items = app.profile[kind],
     [errors, setErrors] = useState<string[]>([]),
     [drag, setDrag] = useState(false),
-    limit = kind === "gallery" && app.me?.plan === "free" ? 5 : 20;
+    limit = kind === "gallery" ? app.entitlements.publicGallery : app.entitlements.awards;
   useEffect(() => {
     if (!errors.length) return;
     const timer = setTimeout(() => setErrors([]), 6000);

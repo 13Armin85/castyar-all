@@ -303,4 +303,62 @@ func TestOpportunityDiscoveryAndSpecialtyTitles(t *testing.T) {
 	if records[0].ReviewStatus != "review" || records[0].Images[0].ProjectTitle != "نام ویرایش‌شده" {
 		t.Fatal("edit/re-review failed")
 	}
+	// Real database entitlements, independent of browser controls or a forged body.
+	call("POST", "/specialties", httpapi.Specialty{Group: "directing", Step: 1}, 403)
+	call("PUT", "/me", map[string]any{"plan": "gold", "version": me.Version}, 400)
+	uninvitedPath := fmt.Sprintf("/jobs/%d", all.Items[2].ID)
+	call("PUT", uninvitedPath+"/draft", map[string]any{}, 403)
+	var mediaItems, videoItems []httpapi.Media
+	for _, kind := range []string{"images", "videos"} {
+		count, contentType := 21, "image/png"
+		if kind == "videos" {
+			count, contentType = 6, "video/webm"
+		}
+		for i := 0; i < count; i++ {
+			var id int64
+			key := fmt.Sprintf("test/plan/%s/%d", kind, i)
+			if err := infra.DB.QueryRow(ctx, "INSERT INTO media(profile_id,kind,object_key,name,content_type,size) VALUES($1,$2,$3,$3,$4,100) RETURNING id", owner, kind, key, contentType).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			m := httpapi.Media{ID: id, URL: fmt.Sprintf("/api/v1/media/%d", id), Name: key, Done: true}
+			if kind == "images" {
+				mediaItems = append(mediaItems, m)
+			} else {
+				videoItems = append(videoItems, m)
+			}
+		}
+	}
+	mediaDraft := httpapi.Specialty{Group: "directing", Step: 4, Images: mediaItems[:6]}
+	call("POST", "/specialties", mediaDraft, 422)
+	mediaDraft.Images, mediaDraft.Videos = mediaItems[:5], videoItems[:2]
+	call("POST", "/specialties", mediaDraft, 422)
+	for _, plan := range []string{"silver", "gold"} {
+		if _, err := infra.DB.Exec(ctx, "UPDATE profiles SET plan=$2 WHERE id=$1", owner, plan); err != nil {
+			t.Fatal(err)
+		}
+		var snapshot map[string]any
+		_ = json.Unmarshal(call("GET", "/me", nil, 200), &snapshot)
+		limits := snapshot["entitlements"].(map[string]any)
+		if snapshot["plan"] != plan || limits["specialties"] != nil || limits["specialtyVideos"] != nil || limits["canApply"] != true {
+			t.Fatalf("incorrect paid entitlements: %v", snapshot)
+		}
+		var detail map[string]any
+		_ = json.Unmarshal(call("GET", uninvitedPath, nil, 200), &detail)
+		if detail["workflow"].(map[string]any)["canSend"] != true {
+			t.Fatal("paid non-invited user cannot send")
+		}
+		mediaDraft.Images, mediaDraft.Videos = mediaItems[:20], videoItems
+		call("POST", "/specialties", mediaDraft, 200)
+		mediaDraft.Images = mediaItems
+		call("POST", "/specialties", mediaDraft, 422)
+		// The supplied prototype has no paid specialty-count cap.
+		for i := 0; i < 21; i++ {
+			call("POST", "/specialties", httpapi.Specialty{Group: "directing", Step: 1}, 200)
+		}
+	}
+	if _, err := infra.DB.Exec(ctx, "UPDATE profiles SET plan='free' WHERE id=$1", owner); err != nil {
+		t.Fatal(err)
+	}
+	call("PUT", uninvitedPath+"/draft", map[string]any{}, 403)
+	call("POST", "/specialties", httpapi.Specialty{Group: "directing", Step: 1}, 403)
 }

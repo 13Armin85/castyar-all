@@ -12,8 +12,6 @@ export function PhoneLogin({ link = false }: { link?: boolean }) {
   const app = useApp();
   const [register, setRegister] = useState(false),
     [phone, setPhone] = useState(""),
-    [first, setFirst] = useState(""),
-    [last, setLast] = useState(""),
     [code, setCode] = useState(""),
     [challenge, setChallenge] = useState<Challenge | null>(null),
     [resendAt, setResendAt] = useState(0),
@@ -40,8 +38,6 @@ export function PhoneLogin({ link = false }: { link?: boolean }) {
           body: {
             phone: toEn(phone.trim()),
             purpose: link ? "link" : register ? "registration" : "login",
-            first,
-            last,
           },
         },
       );
@@ -61,11 +57,11 @@ export function PhoneLogin({ link = false }: { link?: boolean }) {
     setBusy(true);
     setError("");
     try {
-      const result = await request<{ registered: boolean }>(
+      await request<{ registered: boolean }>(
         "/auth/phone/verify",
         { method: "POST", timeout: 15000, body: { code: toEn(code.trim()) } },
       );
-      await app.completePhoneSignIn(result.registered);
+      await app.completePhoneSignIn();
     } catch (err) {
       setError(err instanceof Error ? err.message : "بررسی کد ممکن نشد.");
     } finally {
@@ -105,32 +101,6 @@ export function PhoneLogin({ link = false }: { link?: boolean }) {
       >
         {!challenge ? (
           <>
-            {register && (
-              <>
-                <label htmlFor="phoneFirst">نام</label>
-                <input
-                  id="phoneFirst"
-                  className="input"
-                  value={first}
-                  onChange={(e) => setFirst(e.target.value)}
-                  required
-                  maxLength={80}
-                  autoComplete="given-name"
-                  disabled={busy}
-                />
-                <label htmlFor="phoneLast">نام خانوادگی</label>
-                <input
-                  id="phoneLast"
-                  className="input"
-                  value={last}
-                  onChange={(e) => setLast(e.target.value)}
-                  required
-                  maxLength={80}
-                  autoComplete="family-name"
-                  disabled={busy}
-                />
-              </>
-            )}
             <label htmlFor="authPhone">شماره موبایل</label>
             <input
               id="authPhone"

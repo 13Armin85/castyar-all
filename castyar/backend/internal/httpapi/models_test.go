@@ -35,6 +35,30 @@ func TestSpecialtyRequiresCompleteSubmission(t *testing.T) {
 	}
 }
 
+func TestSpecialtyMediaPlanBoundaries(t *testing.T) {
+	for _, plan := range []string{"free", "silver", "gold", "unknown"} {
+		images, videos := 5, 1
+		if plan == "silver" || plan == "gold" {
+			images, videos = 20, 6 // Paid videos must exceed the old arbitrary five.
+		}
+		s := Specialty{Group: "acting", Step: 4, Images: make([]Media, images), Videos: make([]Media, videos)}
+		if err := validateSpecialty(s, false, plan); err != nil {
+			t.Fatalf("%s valid boundary: %v", plan, err)
+		}
+		s.Images = append(s.Images, Media{})
+		if validateSpecialty(s, false, plan) == nil {
+			t.Fatalf("%s accepted too many images", plan)
+		}
+		if plan == "free" || plan == "unknown" {
+			s.Images = nil
+			s.Videos = append(s.Videos, Media{})
+			if validateSpecialty(s, false, plan) == nil {
+				t.Fatalf("%s accepted two videos", plan)
+			}
+		}
+	}
+}
+
 func TestMediaRejectsSpoofedContent(t *testing.T) {
 	if _, err := mediaType([]byte("<script>alert(1)</script>"), false); err == nil {
 		t.Fatal("HTML accepted as image")

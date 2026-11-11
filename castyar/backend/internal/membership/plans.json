@@ -1,0 +1,38 @@
+[
+  {
+    "id": "free",
+    "name": "پلن رایگان",
+    "specialties": 1,
+    "specialtyImages": 5,
+    "specialtyVideos": 1,
+    "publicGallery": 5,
+    "awards": 20,
+    "canApply": false,
+    "canManageProjects": false,
+    "canManageGroups": false
+  },
+  {
+    "id": "silver",
+    "name": "پلن نقره‌ای",
+    "specialties": null,
+    "specialtyImages": 20,
+    "specialtyVideos": null,
+    "publicGallery": 20,
+    "awards": 20,
+    "canApply": true,
+    "canManageProjects": true,
+    "canManageGroups": true
+  },
+  {
+    "id": "gold",
+    "name": "پلن طلایی",
+    "specialties": null,
+    "specialtyImages": 20,
+    "specialtyVideos": null,
+    "publicGallery": 20,
+    "awards": 20,
+    "canApply": true,
+    "canManageProjects": true,
+    "canManageGroups": true
+  }
+]

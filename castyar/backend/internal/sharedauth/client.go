@@ -202,12 +202,17 @@ func (c *Client) Start(ctx context.Context, purpose, phone, name, device string)
 		return result, &Error{400}
 	}
 	normalized, err := NormalizePhone(phone)
-	if err != nil || len(name) > 200 || len(device) > 200 || purpose == "registration" && strings.TrimSpace(name) == "" {
+	if err != nil || len(name) > 200 || len(device) > 200 {
 		return result, &Error{400}
 	}
 	body := map[string]string{"phone": normalized, "device_label": device}
 	if purpose == "registration" {
-		body["name"] = strings.TrimSpace(name)
+		// The provider requires a display name; personal details are edited later.
+		name = strings.TrimSpace(name)
+		if name == "" {
+			name = "کاربر کست‌یار"
+		}
+		body["name"] = name
 	}
 	if err = c.call(ctx, "/"+purpose+"/start", body, "", &result); err != nil {
 		return Challenge{}, err

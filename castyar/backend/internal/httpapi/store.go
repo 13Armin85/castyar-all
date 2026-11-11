@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"castyar/backend/internal/catalog"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -219,6 +221,32 @@ func readMedia(ctx context.Context, q queryer, id int64, specialty bool) (map[st
 }
 
 func writeSpecialtyChildren(ctx context.Context, q queryer, owner int64, s Specialty) error {
+	if s.Catalog != nil {
+		data, err := json.Marshal(s.Catalog)
+		if err != nil {
+			return err
+		}
+		if _, err := q.Exec(ctx, "UPDATE specialties SET catalog=$2 WHERE id=$1", s.ID, data); err != nil {
+			return err
+		}
+		if _, err := q.Exec(ctx, "DELETE FROM specialty_catalog_media WHERE specialty_id=$1", s.ID); err != nil {
+			return err
+		}
+		for _, f := range catalog.FindType(s.Catalog.TypeID).AllFields(s.Catalog.SubtypeIDs) {
+			if !catalog.IsMedia(f) || catalog.Empty(s.Catalog.Fields[f.Key]) {
+				continue
+			}
+			var items []catalog.Media
+			if err := json.Unmarshal(s.Catalog.Fields[f.Key], &items); err != nil {
+				return err
+			}
+			for i, item := range items {
+				if _, err := q.Exec(ctx, "INSERT INTO specialty_catalog_media(specialty_id,profile_id,field_key,media_id,position) VALUES($1,$2,$3,$4,$5)", s.ID, owner, f.Key, item.ID, i); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	if err := writeProfile(ctx, q, s.ID, s.Actor, true); err != nil {
 		return err
 	}
