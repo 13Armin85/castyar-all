@@ -152,8 +152,9 @@ placeholder. Another registered consumer sees the same photo and may change it
 only with its own live session for that user. Services must authorize end users
 before exposing directory reads or image bytes through their own public APIs.
 
-Limits: real JPEG/PNG only, up to 2 MiB and 25 million pixels; the complete image
-is decoded and checked. gRPC request/response limits are 3 MiB. Replacing an
+Limits: real JPEG/PNG only, up to 2 MiB, 25 million pixels and 64 MiB of decoded
+image memory (including 16-bit PNG expansion); the complete image is decoded
+and checked. gRPC request/response limits are 3 MiB. Replacing an
 avatar invalidates the old revision; Aborted signals a stale revision. Normal
 replacement and deletion remove previous bytes. Imported unused photos are
 marked is_current=false and hidden from ordinary consumers.

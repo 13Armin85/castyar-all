@@ -11,16 +11,17 @@ files are retained by the code-only security release.
 | Area | Finding and implemented change |
 | --- | --- |
 | Public transport | HTTP previously served authenticated application traffic. Nginx redirects to HTTPS using the existing valid IP certificate. Cookies are explicitly Secure behind TLS termination; HSTS is enabled. |
+| Runtime secrets | Three development PostgreSQL/Redis/storage secrets were present in the server settings. They are replaced with independent random 256-bit secrets. PostgreSQL and Redis reject their previous passwords; storage authentication is checked by initialization/readiness. User passwords and session tokens are retained. |
 | Authentication | A combined email/IP rate-limit key could be bypassed by varying either value. Separate consumer/email and consumer/IP counters now enforce both budgets. Password validation and two concurrent bcrypt slots bound CPU work. |
 | Trusted proxy | Arbitrary forwarding headers could spoof the login IP. Nginx replaces them; Next.js sends a private shared proxy credential and the Go API validates it before trusting the client address. Browser origins must match the configured scheme and host exactly. |
 | Browser scripts | Both applications use a fresh CSP nonce on each HTML response. Production scripts exclude unsafe-eval and unsafe-inline. Authenticated HTML is private/no-store. Existing inline CSS remains allowed for the design and media crop controls. |
-| Uploads and media | Upload and avatar decoding have concurrency limits. PNG/JPEG bytes are fully decoded, filenames are canonicalized and PDFs download with a sandbox policy. Owner authorization precedes ETag/304 responses; private cache, single-range bounds and If-Range behavior are enforced. |
+| Uploads and media | Upload and avatar decoding have concurrency limits and a 64 MiB decoded-image budget, including 16-bit PNG expansion. PNG/JPEG bytes are fully decoded, filenames are canonicalized and PDFs download with a sandbox policy. Owner authorization precedes ETag/304 responses; private cache, single-range bounds and If-Range behavior are enforced. |
 | Database load | Authenticated requests no longer perform an INSERT-conflict transaction to find an existing profile. A single indexed lookup serves existing users. Concurrent applications share a job lock while publication changes remain protected. Batched identity lookups fetch avatar metadata in one query. |
 | Transfer cost | Catalog ETags avoid repeat bodies, private media supports conditional and range requests, and static fonts/images have explicit cache lifetimes. Nginx compresses suitable page/static content and retains upstream connections. |
 | Request abuse | Nginx has separate authentication/API/page/RPC budgets, body limits and timeouts. Go/gRPC header limits, stream limits and buffered-body concurrency protect memory. |
 | Dependencies | Go 1.27.4, Next.js 16.4.6 and patched Go/JavaScript dependencies replace vulnerable versions. Runtime OS packages are updated and unused global npm/yarn tooling is removed from Node production images. PostgreSQL's gosu helper is rebuilt with the patched Go runtime. |
 | Object storage | The retired pgsty/minio image had known vulnerabilities. Its maintained Silo continuation is built from pinned commit d998292387ccf1d2907749e0fb1575ef5fb93fda using patched Go dependencies. Existing S3 settings and disk format are retained; the process runs as UID 10001. |
-| Containers | Services have memory/PID budgets, applications drop capabilities and use read-only roots, Redis is bounded with noeviction, and identity logs rotate. Unneeded pgAdmin/RedisInsight services use an optional admin profile and remain stopped. |
+| Containers | Services have memory/PID budgets, applications drop capabilities and use read-only roots, Redis is bounded with noeviction, and all permanent service logs rotate at 10 MiB with three files. Unneeded pgAdmin/RedisInsight services use an optional admin profile and remain stopped. |
 | Host and release | UFW permits only SSH, HTTP, HTTPS and the authenticated TLS gRPC endpoint. A release retains server settings, verifies artifact/image hashes, freezes writers, backs up every volume and database, clones storage, checks file hashes and database counts, and restores the prior deployment on failure. |
 
 ## Verification
@@ -28,6 +29,9 @@ files are retained by the code-only security release.
 - Go unit tests and real-container integration tests cover identity authorization,
   independent rate limits, account/profile persistence, cross-user media access,
   304/range handling, malformed uploads, legacy migration and job applications.
+  Image allocation tests distinguish ordinary 12 MP photos from 16-bit images
+  that would exceed the decoded-memory budget. A portal browser regression
+  verifies CSP also covers the canonical `/identity` root without a trailing slash.
 - Both frontend production builds/type checks and dependency audits are run.
   Frontend ESLint checks the changed proxy and configuration files.
 - Offline Trivy scans of all eight distinct permanent runtime images report zero
@@ -65,6 +69,13 @@ method; key-only SSH requires an installed and verified operator key.
 The existing IP certificate is short-lived. Its renewal timer and ACME HTTP
 challenge path must remain enabled. Backups in private transfer bundles share
 the server's failure domain; arrange independent encrypted backup retention.
+
+The deployed security bundle also contains explicit portal CSP and decoded-image
+patch manifests/state files. The final runtime verification combines these with
+the original release manifest. Following secret rotation, retain the current
+private backend `.env` when rolling source/images back; an archived `.env` has an
+obsolete PostgreSQL role password. Any password rollback must coordinate the
+database role and service configuration together.
 
 ## Primary references
 

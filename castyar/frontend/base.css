@@ -19,7 +19,7 @@
   color-scheme: dark;
 }
 [data-theme="light"]{
-  --bg:#F2F3F5; --bg-2:#ECEDF0; --surface:#FFFFFF; --surface-2:#F6F7F9; --surface-3:#E7E9ED;
+  --bg:#F9F9F9; --bg-2:#ECEDF0; --surface:#FFFFFF; --surface-2:#F6F7F9; --surface-3:#E7E9ED;
   --line:rgba(20,24,32,.08); --line-2:rgba(20,24,32,.14);
   --text:#16181D; --text-2:#545A66; --text-3:#8B919C;
   --accent:#C9821C; --accent-2:#A86A10; --on-accent:#fff; --accent-soft:rgba(201,130,28,.12);
@@ -607,15 +607,10 @@ svg.lucide{width:18px;height:18px;stroke-width:1.8;flex-shrink:0}
 }
 
 /* theme toggle */
-.theme-toggle{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;height:40px;padding:3px;border-radius:12px;background:var(--surface);border:1px solid var(--line-2);flex-shrink:0;isolation:isolate}
-.tt-opt{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:9px;font-size:12.5px;color:var(--text-3);transition:color .35s}
-.tt-opt b{font-weight:600}
-.tt-opt svg{width:16px;height:16px;transition:transform .6s var(--spring)}
-.tt-knob{position:absolute;top:3px;bottom:3px;width:calc(50% - 3px);inset-inline-start:3px;border-radius:9px;background:var(--accent);box-shadow:0 6px 16px -6px var(--accent);transition:transform .55s var(--spring);z-index:0}
-[data-theme="light"] .tt-light,[data-theme="dark"] .tt-dark{color:var(--on-accent)}
-[data-theme="dark"] .tt-knob{transform:translateX(-100%)}
-[data-theme="light"] .tt-light svg{transform:rotate(90deg)}
-[data-theme="dark"] .tt-dark svg{transform:rotate(-20deg)}
-.theme-toggle:hover{border-color:var(--text-3)}
+.theme-toggle{display:inline-grid;place-items:center;width:44px;height:44px;padding:0;background:transparent;border:0;box-shadow:none;color:var(--text-2);flex-shrink:0}
+.theme-toggle svg{width:21px;height:21px}
+.theme-toggle .tt-dark{display:none}
+[data-theme="dark"] .theme-toggle .tt-light{display:none}
+[data-theme="dark"] .theme-toggle .tt-dark{display:block}
+.theme-toggle:hover{color:var(--text)}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
-@media (max-width:640px){.tt-opt b{display:none}.tt-opt{padding:0 9px}}

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "./app-provider";
 import { Icon } from "./icon";
 import { JobDetailsDialog } from "./job-details-dialog";
@@ -31,7 +31,61 @@ const fields: {
     all: "همه سوابق",
   },
 ];
-export function JobsPage() {
+function MyJobsToggle({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const align = () => {
+      const button = element.querySelector<HTMLButtonElement>(
+          '[aria-pressed="true"]',
+        ),
+        thumb = element.querySelector<HTMLElement>(".my-jobs-thumb");
+      if (!button || !thumb) return;
+      thumb.style.width = button.offsetWidth + "px";
+      thumb.style.transform = `translateX(${button.offsetLeft}px)`;
+      element.classList.add("is-measured");
+      requestAnimationFrame(() => element.classList.add("is-ready"));
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(element);
+    void document.fonts.ready.then(align);
+    return () => observer.disconnect();
+  }, [value]);
+  return (
+    <div
+      ref={ref}
+      className="jobs-mode-toggle my-jobs-toggle"
+      role="group"
+      aria-label="نمایش فرصت‌های من"
+    >
+      <span className="my-jobs-thumb" aria-hidden="true" />
+      {[
+        ["all", "همه"],
+        ["invitations", "دعوت‌ها"],
+        ["applications", "درخواست‌های من"],
+      ].map(([key, title]) => (
+        <button
+          key={key}
+          type="button"
+          data-testid={"my-jobs-" + key}
+          aria-pressed={value === key}
+          onClick={() => onChange(key)}
+        >
+          {title}
+        </button>
+      ))}
+    </div>
+  );
+}
+export function JobsPage({ my = false }: { my?: boolean }) {
   const app = useApp(),
     [manual, setManual] = useState(blankJobFilters),
     [mode, setMode] = useState<"all" | "mine">("all"),
@@ -41,6 +95,7 @@ export function JobsPage() {
     [retry, setRetry] = useState(0),
     [openedJob, setOpenedJob] = useState<JobCall | null>(null),
     [offset, setOffset] = useState(0);
+  const [scope, setScope] = useState("all");
   const ready = app.phase === "ready",
     profileVersion = app.me?.version;
   useEffect(() => {
@@ -54,6 +109,7 @@ export function JobsPage() {
           limit: "60",
           offset: String(offset),
         });
+        if (my) params.set("scope", scope);
         const response = await fetch("/api/v1/jobs?" + params, {
           cache: "no-store",
           credentials: "same-origin",
@@ -108,7 +164,7 @@ export function JobsPage() {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [ready, manual, mode, retry, offset, profileVersion]);
+  }, [ready, manual, mode, retry, offset, profileVersion, my, scope]);
   function filter(key: keyof JobFilters, value: string) {
     setBusy(true);
     setError("");
@@ -137,106 +193,123 @@ export function JobsPage() {
     <div id="jobsPage" className="page">
       <div className="page-head jobs-page-head">
         <div>
-          <h1>فرصت‌های شغلی</h1>
+          <h1>{my ? "فرصت‌های من" : "فرصت‌های شغلی"}</h1>
         </div>
-        <div
-          className="jobs-mode-toggle"
-          role="group"
-          aria-label="نمایش فراخوان‌ها"
-        >
-          <button
-            type="button"
-            data-jobs-mode="all"
-            aria-pressed={mode === "all"}
-            onClick={() => changeMode("all")}
+        {!my && (
+          <div
+            className="jobs-mode-toggle"
+            role="group"
+            aria-label="نمایش فراخوان‌ها"
           >
-            همه فراخوان‌ها
-          </button>
-          <button
-            type="button"
-            data-jobs-mode="mine"
-            aria-pressed={mode === "mine"}
-            onClick={() => changeMode("mine")}
-          >
-            <Icon name="sparkles" />
-            مناسب من
-          </button>
-        </div>
+            <button
+              type="button"
+              data-jobs-mode="all"
+              aria-pressed={mode === "all"}
+              onClick={() => changeMode("all")}
+            >
+              همه فراخوان‌ها
+            </button>
+            <button
+              type="button"
+              data-jobs-mode="mine"
+              aria-pressed={mode === "mine"}
+              onClick={() => changeMode("mine")}
+            >
+              <Icon name="sparkles" />
+              مناسب من
+            </button>
+          </div>
+        )}
       </div>
       <section
         className="card panel-box jobs-panel"
         aria-label="فراخوان‌های جذب و همکاری"
       >
-        <div id="jobsControls">
-          <div
-            className={
-              "jobs-filter-grid " + (mode === "mine" ? "is-locked" : "")
-            }
-            id="jobsFilters"
-          >
-            {fields.map(({ key, title, options, all }) => {
-              const value = selected[key],
-                multi =
-                  key === "group" &&
-                  mode === "mine" &&
-                  (result?.personal.groups.length || 0) > 1;
-              return (
-                <div className="jobs-filter" key={key}>
-                  <label htmlFor={"job-filter-" + key}>{title}</label>
-                  <span
-                    className={
-                      "sel-wrap " + (value || multi ? "is-selected" : "")
-                    }
-                  >
-                    <select
-                      className="select"
-                      id={"job-filter-" + key}
-                      data-job-filter={key}
-                      value={multi ? "__personal__" : value}
-                      disabled={mode === "mine" || !result}
-                      onChange={(e) => filter(key, e.target.value)}
-                    >
-                      <option value="">{all}</option>
-                      {multi && (
-                        <option value="__personal__">گروه‌های تخصصی من</option>
-                      )}
-                      {value &&
-                        !(result?.options[options] || []).some(
-                          (o) => o.value === value,
-                        ) && <option value={value}>{value}</option>}
-                      {result?.options[options].map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                    <span
-                      className="jobs-filter-chevron"
-                      hidden={!!value || multi}
-                    >
-                      <Icon name="chevron-down" />
-                    </span>
-                    <button
-                      type="button"
-                      className="jobs-filter-clear"
-                      data-clear-job-filter={key}
-                      aria-label={"پاک کردن فیلتر " + title}
-                      title={"پاک کردن فیلتر " + title}
-                      hidden={!value && !multi}
-                      disabled={mode === "mine"}
-                      onClick={() => {
-                        filter(key, "");
-                        document.getElementById("job-filter-" + key)?.focus();
-                      }}
-                    >
-                      <Icon name="x" />
-                    </button>
-                  </span>
-                </div>
-              );
-            })}
+        {my ? (
+          <div className="my-jobs-controls">
+            <MyJobsToggle
+              value={scope}
+              onChange={(value) => {
+                setScope(value);
+                setOffset(0);
+                setBusy(true);
+              }}
+            />
           </div>
-        </div>
+        ) : (
+          <div id="jobsControls">
+            <div
+              className={
+                "jobs-filter-grid " + (mode === "mine" ? "is-locked" : "")
+              }
+              id="jobsFilters"
+            >
+              {fields.map(({ key, title, options, all }) => {
+                const value = selected[key],
+                  multi =
+                    key === "group" &&
+                    mode === "mine" &&
+                    (result?.personal.groups.length || 0) > 1;
+                return (
+                  <div className="jobs-filter" key={key}>
+                    <label htmlFor={"job-filter-" + key}>{title}</label>
+                    <span
+                      className={
+                        "sel-wrap " + (value || multi ? "is-selected" : "")
+                      }
+                    >
+                      <select
+                        className="select"
+                        id={"job-filter-" + key}
+                        data-job-filter={key}
+                        value={multi ? "__personal__" : value}
+                        disabled={mode === "mine" || !result}
+                        onChange={(e) => filter(key, e.target.value)}
+                      >
+                        <option value="">{all}</option>
+                        {multi && (
+                          <option value="__personal__">
+                            گروه‌های تخصصی من
+                          </option>
+                        )}
+                        {value &&
+                          !(result?.options[options] || []).some(
+                            (o) => o.value === value,
+                          ) && <option value={value}>{value}</option>}
+                        {result?.options[options].map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                      <span
+                        className="jobs-filter-chevron"
+                        hidden={!!value || multi}
+                      >
+                        <Icon name="chevron-down" />
+                      </span>
+                      <button
+                        type="button"
+                        className="jobs-filter-clear"
+                        data-clear-job-filter={key}
+                        aria-label={"پاک کردن فیلتر " + title}
+                        title={"پاک کردن فیلتر " + title}
+                        hidden={!value && !multi}
+                        disabled={mode === "mine"}
+                        onClick={() => {
+                          filter(key, "");
+                          document.getElementById("job-filter-" + key)?.focus();
+                        }}
+                      >
+                        <Icon name="x" />
+                      </button>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {result?.items.some((j) => j.sample) && (
           <p className="jobs-sample-note">
             این فراخوان‌ها نمونهٔ نمایشی‌اند؛ فرصت استخدام واقعی نیستند.
@@ -295,8 +368,15 @@ export function JobsPage() {
                       loading={index < 4 ? "eager" : "lazy"}
                       decoding="async"
                     />
-                    <span className="job-call-category">
-                      {label("types", j.type)}
+                    <span
+                      className={
+                        "job-call-category" +
+                        (my && j.invited ? " is-invited" : "")
+                      }
+                    >
+                      {my && j.invited
+                        ? "دعوت شده‌اید"
+                        : label("types", j.type)}
                       {j.recommended && (
                         <>
                           {" "}
@@ -332,6 +412,21 @@ export function JobsPage() {
                       </span>
                     </div>
                     <h2 title={j.title}>{j.title}</h2>
+                    {my && j.applicationStatus && (
+                      <p
+                        className={
+                          "job-call-response" +
+                          (j.applicationStatus !== "pending"
+                            ? " is-answered"
+                            : "")
+                        }
+                      >
+                        <Icon name="messages-square" />
+                        {j.applicationStatus === "pending"
+                          ? "در انتظار پاسخ برگزارکننده"
+                          : "پاسخ برگزارکننده را مشاهده کنید"}
+                      </p>
+                    )}
                   </div>
                 </article>
               ))}
@@ -343,7 +438,9 @@ export function JobsPage() {
                 <h2>
                   {mode === "mine" && !result?.personal.groups.length
                     ? "برای پیشنهاد فرصت‌ها، تخصص خود را ثبت کنید"
-                    : "فراخوانی با این مشخصات پیدا نشد"}
+                    : my
+                      ? "هنوز درخواستی ارسال نکرده‌اید"
+                      : "فراخوانی با این مشخصات پیدا نشد"}
                 </h2>
                 <p>
                   {mode === "mine" && !result?.personal.groups.length
@@ -388,7 +485,21 @@ export function JobsPage() {
           key={openedJob.id}
           job={openedJob}
           options={result.options}
-          onClose={() => setOpenedJob(null)}
+          onClose={() => {
+            setOpenedJob(null);
+            if (my) {
+              setBusy(true);
+              setRetry((n) => n + 1);
+            }
+          }}
+          onSubmitted={() => {
+            setOpenedJob(null);
+            app.toast(
+              "فراخوان مورد نظر به بخش فرصت های من منتقل شد",
+              "circle-check-big",
+            );
+            setRetry((n) => n + 1);
+          }}
         />
       )}
     </div>

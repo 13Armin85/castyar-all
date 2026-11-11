@@ -85,7 +85,7 @@ func avatarInput(data []byte, name string) (*pb.Avatar, error) {
 		return nil, status.Error(codes.InvalidArgument, "avatar must be a JPEG or PNG image")
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > 25000000 {
+	if err != nil || !safeImageDimensions(cfg) {
 		return nil, status.Error(codes.InvalidArgument, "invalid avatar dimensions")
 	}
 	// Verify the entire image, not just its header.

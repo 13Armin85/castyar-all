@@ -26,5 +26,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/|_next/static|_next/image|images/|fonts/|icon.svg|healthz|readyz).*)"],
+  // Next.js adds basePath to these patterns. The root needs its own matcher:
+  // the catch-all requires a slash and would skip the canonical /identity URL.
+  matcher: ["/", "/((?!api/|_next/static|_next/image|images/|fonts/|icon.svg|healthz|readyz).*)"],
 };

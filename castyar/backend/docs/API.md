@@ -1,6 +1,13 @@
 # Frontend API contract
 
 Base path: `/api/v1`. JSON errors are `{ "error": "message" }`.
+
+Job details include `requiresPlan` and the database-backed `workflow`.
+Submitting `{payload,version}` requires a server-assigned `silver`/`gold` plan or
+an explicit invitation for that account/call. Free accounts without an invitation
+receive 403. Existing applications remain visible after a downgrade. Drafts,
+material requirements and revision events are described in
+[the v4 workflow](../../deploy/REFERENCE_V4.md). Plan purchases remain unavailable.
 The frontend uses a same-origin Next.js Route Handler proxy; no CORS setup or frontend
 credentials are needed. Every write requires `X-Requested-With: Castyar`.
 Requests with a different `Origin` host are rejected.
@@ -108,7 +115,8 @@ See [database ownership](DATA_MODEL.md) and [external identity setup](../../../i
 `plan` and identity verification status cannot be set through profile writes.
 Free accounts can save one specialty and five gallery images; other plans allow
 20. Awards and specialty images are limited to 20; videos to five. Images must be
-real JPEG/PNG, at most 2 MiB and 25 million pixels; videos at most 50 MiB. Total
+real JPEG/PNG, at most 2 MiB, 25 million pixels and 64 MiB decoded memory;
+videos at most 50 MiB. The decoded limit accounts for 16-bit PNG expansion. Total
 Castyar upload retention is limited to 200 files / 1 GiB per profile. The global
 avatar is limited to one current JPEG/PNG, at most 2 MiB / 25 million pixels, and
 is stored with the user in the identity database. Uploaded files removed

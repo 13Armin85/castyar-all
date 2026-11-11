@@ -34,7 +34,7 @@ func mediaType(data []byte, video bool) (string, error) {
 			return "", errors.New("فقط تصویر واقعی JPG یا PNG مجاز است")
 		}
 		cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > 25000000 {
+		if err != nil || !safeImageDimensions(cfg) {
 			return "", errors.New("ابعاد یا محتوای تصویر معتبر نیست")
 		}
 		if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
@@ -314,7 +314,7 @@ func (a *Application) deleteMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var referenced bool
-	err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM profile_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM specialty_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM profile_catalog_media WHERE profile_id=$1 AND media_id=$2)`, owner, id).Scan(&referenced)
+	err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM profile_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM specialty_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM profile_catalog_media WHERE profile_id=$1 AND media_id=$2) OR EXISTS(SELECT 1 FROM job_application_media WHERE profile_id=$1 AND media_id=$2)`, owner, id).Scan(&referenced)
 	if err != nil {
 		a.failure(w, err)
 		return

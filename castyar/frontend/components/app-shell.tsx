@@ -110,7 +110,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     name =
       (app.account.first + " " + app.account.last).trim() || "کاربر کست‌یار";
   const requested = pathname === "/" ? "dashboard" : pathname.split("/")[1],
-    key = requested === "projects" && plan === "free" ? "dashboard" : requested,
+    key =
+      ["projects", "groups"].includes(requested) && plan === "free"
+        ? "dashboard"
+        : requested,
     current = ROUTES[key] || ROUTES.dashboard,
     title = key === "skills" && submitted ? "تخصص‌های من" : current.title;
   useEffect(() => {
@@ -210,7 +213,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav className="nav" aria-label="منوی اصلی">
             {nav.map((item, index) =>
               item === null ? (
-                <hr key={"sep" + index} className="nav-sep" />
+                <hr
+                  key={"sep" + index}
+                  className="nav-sep"
+                  hidden={index === 9 && plan === "free"}
+                />
               ) : (
                 <Link
                   key={item}
@@ -222,7 +229,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                       ? "تخصص‌های من"
                       : ROUTES[item].title
                   }
-                  hidden={item === "projects" && plan === "free"}
+                  hidden={
+                    ["projects", "groups"].includes(item) && plan === "free"
+                  }
                   onClick={navigate}
                 >
                   <Icon name={ROUTES[item].icon} />
@@ -307,14 +316,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-busy={app.themeBusy || undefined}
                 onClick={() => void app.toggleTheme()}
               >
-                <span className="tt-knob" />
-                <span className="tt-opt tt-light">
+                <span className="tt-light">
                   <Icon name="sun" />
-                  <b>روشن</b>
                 </span>
-                <span className="tt-opt tt-dark">
+                <span className="tt-dark">
                   <Icon name="moon" />
-                  <b>تاریک</b>
                 </span>
               </button>
               <div

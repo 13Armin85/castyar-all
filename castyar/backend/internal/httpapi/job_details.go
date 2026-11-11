@@ -21,6 +21,8 @@ type jobDetail struct {
 	Description  string          `json:"description"`
 	Requirements string          `json:"requirements"`
 	Application  *jobApplication `json:"application"`
+	RequiresPlan bool            `json:"requiresPlan"`
+	Workflow     callWorkflow    `json:"workflow"`
 }
 
 func jobID(w http.ResponseWriter, r *http.Request) (int64, bool) {
@@ -65,61 +67,27 @@ func (a *Application) getJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	j.Recommended = recommendedJob(j.jobCall, personal)
-	var application jobApplication
-	err = tx.QueryRow(r.Context(), "SELECT id,created_at FROM job_applications WHERE call_id=$1 AND profile_id=$2", id, userID(r)).Scan(&application.ID, &application.CreatedAt)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	var applicationID *int64
+	var createdAt *time.Time
+	err = tx.QueryRow(r.Context(), `SELECT p.plan NOT IN ('silver','gold'),a.id,a.created_at
+ FROM profiles p LEFT JOIN job_applications a ON a.profile_id=p.id AND a.call_id=$1
+ WHERE p.id=$2`, id, userID(r)).Scan(&j.RequiresPlan, &applicationID, &createdAt)
+	if err != nil {
 		a.failure(w, err)
 		return
 	}
-	if err == nil {
-		j.Application = &application
+	if applicationID != nil && createdAt != nil {
+		j.Application = &jobApplication{ID: *applicationID, CreatedAt: *createdAt}
 	}
+	j.Workflow, err = a.readWorkflow(r.Context(), tx, id, userID(r))
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	j.RequiresPlan = !j.Workflow.CanSend
 	if err = tx.Commit(r.Context()); err != nil {
 		a.failure(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, j)
-}
-
-func (a *Application) applyForJob(w http.ResponseWriter, r *http.Request) {
-	id, ok := jobID(w, r)
-	if !ok {
-		return
-	}
-	tx, err := a.db.Begin(r.Context())
-	if err != nil {
-		a.failure(w, err)
-		return
-	}
-	defer func() { _ = tx.Rollback(r.Context()) }()
-	// Lock the call while checking availability and inserting the application.
-	// Concurrent publication/deadline edits cannot invalidate that decision.
-	var available bool
-	err = tx.QueryRow(r.Context(), `SELECT published AND closes_on >= (clock_timestamp() AT TIME ZONE 'Asia/Tehran')::date
- FROM job_calls WHERE id=$1 FOR SHARE`, id).Scan(&available)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && !available {
-		apiError(w, http.StatusNotFound, "این فراخوان در دسترس نیست یا مهلت آن تمام شده است")
-		return
-	}
-	if err != nil {
-		a.failure(w, err)
-		return
-	}
-	var application jobApplication
-	err = tx.QueryRow(r.Context(), `INSERT INTO job_applications(call_id,profile_id) VALUES($1,$2)
- ON CONFLICT(call_id,profile_id) DO NOTHING RETURNING id,created_at`, id, userID(r)).Scan(&application.ID, &application.CreatedAt)
-	status := http.StatusCreated
-	if errors.Is(err, pgx.ErrNoRows) {
-		status = http.StatusOK
-		err = tx.QueryRow(r.Context(), "SELECT id,created_at FROM job_applications WHERE call_id=$1 AND profile_id=$2", id, userID(r)).Scan(&application.ID, &application.CreatedAt)
-	}
-	if err != nil {
-		a.failure(w, err)
-		return
-	}
-	if err = tx.Commit(r.Context()); err != nil {
-		a.failure(w, err)
-		return
-	}
-	writeJSON(w, status, application)
 }

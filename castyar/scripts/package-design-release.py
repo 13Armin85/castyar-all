@@ -1,0 +1,13 @@
+"""Package tested v4 application artifacts without production settings/data."""
+import datetime as dt,hashlib,json,subprocess,tarfile
+from pathlib import Path
+root=Path(__file__).resolve().parents[2];out=root/'castyar/.cache/deployment'/dt.datetime.now(dt.timezone.utc).strftime('design-v4-%Y%m%d-%H%M%S');out.mkdir()
+for tag,name,files,folder in [('castyar-frontend:dev','frontend-runtime.tar.gz',['.next','server.js','public'],'/app'),('castyar-backend:dev','backend-runtime.tar.gz',['app','doctor','demo'],'/usr/local/bin')]:
+ with (out/name).open('wb') as f:subprocess.run(['docker','run','--rm','--entrypoint','tar',tag,'-czf','-','-C',folder,*files],stdout=f,check=True)
+with (out/'migrations.tar.gz').open('wb') as f:subprocess.run(['docker','run','--rm','--entrypoint','tar','castyar-backend:dev','-czf','-','-C','/app','migrations'],stdout=f,check=True)
+files=['castyar/frontend/'+f for f in ['base.css','opportunities.css','app/[section]/page.tsx','components/app-shell.tsx','components/icon.tsx','components/job-details-dialog.tsx','components/jobs-page.tsx','components/call-caption-editor.tsx','components/dialog.tsx','lib/jobs.ts']]+['castyar/backend/'+f for f in ['internal/httpapi/application.go','internal/httpapi/job_details.go','internal/httpapi/job_workflow.go','internal/httpapi/jobs.go','internal/httpapi/media.go','migrations/00008_job_application_workflow.sql','tests/integration/opportunities_test.go','tests/integration/application_test.go','tests/integration/migration_test.go','tests/integration/v4_browser_test.go','docs/API.md']]+['castyar/deploy/REFERENCE_V4.md','castyar/deploy/release-design-ubuntu.py','castyar/scripts/v4-browser-smoke.cjs','castyar/scripts/package-design-release.py']
+files+=['castyar/scripts/job-details-smoke.cjs','castyar/scripts/v4-production-smoke.cjs']
+with tarfile.open(out/'source.tar.gz','w:gz') as archive:
+ for name in files:archive.add(root/name,arcname=name,recursive=False)
+manifest={'files':{name:hashlib.sha256((out/name).read_bytes()).hexdigest() for name in ['frontend-runtime.tar.gz','backend-runtime.tar.gz','migrations.tar.gz','source.tar.gz']},'sourceFiles':files,'frontendDependencies':{name:hashlib.sha256((root/'castyar/frontend'/name).read_bytes()).hexdigest() for name in ['package.json','package-lock.json']},'goDependencies':{name:hashlib.sha256((root/'castyar/backend'/name).read_bytes()).hexdigest() for name in ['go.mod','go.sum']},'migration':8,'dataPolicy':'retain all production data and secrets; only sample call project/copy/schema updated'}
+(out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n');(root/'castyar/.cache/deployment/latest-design-release.txt').write_text(str(out));print(out);print('Package MiB:',sum(p.stat().st_size for p in out.iterdir())//1048576)

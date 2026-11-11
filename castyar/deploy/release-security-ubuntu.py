@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Deploy tested code/images while retaining live production data and rollback."""
-import argparse,datetime as dt,hashlib,json,os,re,runpy,secrets,shutil,subprocess,tarfile,urllib.request
+import argparse,datetime as dt,hashlib,json,os,re,runpy,secrets,shutil,subprocess,tarfile,time,traceback,urllib.request
 from pathlib import Path
 os.environ['COMPOSE_ANSI']='never';os.environ['COMPOSE_PROGRESS']='plain'
 os.umask(0o077)
@@ -16,7 +16,24 @@ state={};before.mkdir(mode=0o700);statefile.write_text('{}');statefile.chmod(0o6
 def save():statefile.write_text(json.dumps(state,indent=2)+'\n')
 def compose(project,*args,base=target):return run(['docker','compose','--project-directory',str(base/project),*args])
 def ready(url):
- with urllib.request.urlopen(url,timeout=30) as r:assert r.status==200,url
+ # nginx reload returns before old maintenance workers have drained. Verify
+ # readiness through that short transition instead of rolling back on its 503.
+ for attempt in range(30):
+  try:
+   with urllib.request.urlopen(url,timeout=10) as r:assert r.status==200,url
+   return
+  except (OSError,AssertionError):
+   if attempt==29:raise
+   time.sleep(2)
+
+def fingerprints(container):
+ names=h['sql'](container,"SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename;").splitlines()
+ result={}
+ for name in names:
+  table='"'+name.replace('"','""')+'"'
+  data=h['sql'](container,"SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]')::text FROM public."+table+' t;')
+  result[name]=hashlib.sha256(data.encode()).hexdigest()
+ return result
 def restore_nginx():
  for original,backup in state.get('nginx',{}).items():
   p=Path(original)
@@ -33,7 +50,7 @@ try:
  state['storageVolume']=state['oldStorage']+'-'+b.name
  for i,image in enumerate(state['oldImages'].values()):run(['docker','tag',image,'castyar-rollback:'+b.name+'-'+str(i)])
  state['nginx']={}
- for i,name in enumerate(['/etc/nginx/sites-available/castyar.conf','/etc/nginx/sites-available/identity-web.conf','/etc/nginx/conf.d/castyar-hardening.conf','/etc/nginx/snippets/castyar-proxy.conf']):
+ for i,name in enumerate(['/etc/nginx/sites-available/castyar.conf','/etc/nginx/sites-available/identity-web.conf','/etc/nginx/conf.d/castyar-hardening.conf','/etc/nginx/snippets/castyar-proxy.conf','/etc/nginx/sites-available/identity-grpc.conf']):
   p=Path(name);backup=before/('nginx-'+str(i))
   if p.exists():shutil.copy2(p,backup);state['nginx'][name]=str(backup)
   else:state['nginx'][name]=None
@@ -56,14 +73,22 @@ try:
  run(['docker','build','-t','castyar-postgres:18.6-secure','-f',str(stage/'castyar/docker/infra/postgres.runtime.Dockerfile'),str(b)])
  run(['docker','build','-t','castyar-redis:8.8.4-secure','-f',str(stage/'castyar/docker/infra/redis.Dockerfile'),str(b)])
  assert run(['docker','run','--rm','--entrypoint','sha256sum','castyar-postgres:18.6-secure','/usr/local/bin/gosu'],capture=True).split()[0]==manifest['files']['gosu']
+ for tag,packages in manifest['infrastructurePackages'].items():
+  assert sorted(run(['docker','run','--rm','--entrypoint','apk',tag,'info','-v'],capture=True).splitlines())==packages,tag+' differs from the locally scanned package inventory'
  compose('identity-service','config','--quiet',base=stage);compose('castyar','config','--quiet',base=stage)
  # Freeze public application writes while data and runtime are switched.
- Path('/etc/nginx/sites-available/castyar.conf').write_text('server { listen 80 default_server; listen [::]:80 default_server; server_name _; location / { return 503; } }\n')
+ Path('/etc/nginx/sites-available/castyar.conf').write_text('server { listen 80 default_server; listen [::]:80 default_server; server_name _; location ^~ /.well-known/acme-challenge/ { root /var/www/castyar-acme; } location / { return 503; } }\n')
+ # Freeze the public portal and external consumer as well as the main site.
+ # No client can write between service restart and the preservation checks.
+ for name in ['/etc/nginx/sites-available/identity-web.conf','/etc/nginx/sites-available/identity-grpc.conf']:
+  p=Path(name);text=p.read_text();assert 'server {' in text
+  p.write_text(text.replace('server {','server {\n    return 503;',1))
  run(['nginx','-t']);run(['systemctl','reload','nginx']);state['maintenance']=True;save()
  state['writersStopped']=True;save()
  compose('castyar','stop','frontend','api','pgadmin','redisinsight')
  compose('identity-service','stop','identity-web','identity-gateway','identity-api','identity-pgadmin')
  state['counts']={'castyar':counts('castyar-postgres-1'),'identity':counts('castyar-identity-identity-postgres-1')};save()
+ state['rowFingerprints']={'castyar':fingerprints('castyar-postgres-1'),'identity':fingerprints('castyar-identity-identity-postgres-1')};save()
  for name in ['castyar-postgres-1','castyar-identity-identity-postgres-1']:
   with (before/(name+'.dump')).open('wb') as f:subprocess.run(['docker','exec',name,'sh','-c','exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc'],stdout=f,check=True)
  compose('castyar','--profile','admin','stop');compose('identity-service','--profile','admin','stop');state['stopped']=True;save()
@@ -83,8 +108,10 @@ try:
  compose('identity-service','up','-d','--no-build','--pull','never','--wait','--wait-timeout','240')
  compose('castyar','up','-d','--no-build','--pull','never','--wait','--wait-timeout','240')
  assert {'castyar':counts('castyar-postgres-1'),'identity':counts('castyar-identity-identity-postgres-1')}==state['counts'],'Database records changed during the release'
+ assert {'castyar':fingerprints('castyar-postgres-1'),'identity':fingerprints('castyar-identity-identity-postgres-1')}==state['rowFingerprints'],'Database contents changed during the release'
  ready('http://127.0.0.1:13000/readyz');ready('http://127.0.0.1:15080/identity/api/readyz')
  for src,dest in [('nginx-hardening.conf','/etc/nginx/conf.d/castyar-hardening.conf'),('nginx-proxy.conf','/etc/nginx/snippets/castyar-proxy.conf'),('nginx-http.conf','/etc/nginx/sites-available/castyar.conf'),('nginx-https.conf','/etc/nginx/sites-available/identity-web.conf')]:shutil.copy2(target/'castyar/deploy'/src,dest)
+ shutil.copy2(state['nginx']['/etc/nginx/sites-available/identity-grpc.conf'],'/etc/nginx/sites-available/identity-grpc.conf')
  run(['nginx','-t']);run(['systemctl','reload','nginx'])
  ready('https://185.26.32.132/readyz');ready('https://185.26.32.132/identity/api/readyz')
  run(['ufw','default','deny','incoming']);run(['ufw','default','allow','outgoing']);run(['ufw','limit','22/tcp'])
@@ -94,6 +121,7 @@ try:
  (b/'verification.json').write_text(json.dumps({'url':'https://185.26.32.132','databaseCounts':state['counts'],'allProductionRecordsRetained':True,'privateImageHashesVerified':True,'storageClonedForRollback':True,'sourceRollback':str(before/'source'),'adminPanels':'stopped; data retained; optional admin profile','ufwEnabled':True,'httpsAndIdentityReady':True,'verifiedAt':state['verifiedAt']},indent=2)+'\n')
  print('SECURITY RELEASE COMPLETE: HTTPS, preserved data, patched services, bounded resources and firewall verified.',flush=True)
 except BaseException:
+ traceback.print_exc()
  print('Release failed; restoring previous source, images and proxy configuration.',flush=True)
  if state.get('sourceMoved'):
   if target.exists():

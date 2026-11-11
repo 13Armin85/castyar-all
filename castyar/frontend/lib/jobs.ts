@@ -24,6 +24,8 @@ export interface JobCall {
   closesOn: string;
   sample: boolean;
   recommended: boolean;
+  invited?: boolean;
+  applicationStatus?: string;
 }
 export interface JobResults {
   items: JobCall[];
@@ -50,6 +52,45 @@ export interface JobDetail extends JobCall {
   description: string;
   requirements: string;
   application: JobApplication | null;
+  requiresPlan: boolean;
+  workflow: CallWorkflow;
+}
+export interface CallField {
+  key: string;
+  title: string;
+  type: "image" | "video" | "audio" | "text";
+  hint: string;
+  min: number;
+  max: number;
+}
+export interface CallPayload {
+  values: Record<string, string>;
+  files: Record<string, import("./types").Media[]>;
+  consent: boolean;
+}
+export interface CallWorkflow {
+  submittedPayload?: CallPayload;
+  project: string;
+  schema: {
+    attendance: boolean;
+    fee: number;
+    note: string;
+    fields: CallField[];
+  };
+  invited: boolean;
+  canSend: boolean;
+  payload: CallPayload;
+  version: number;
+  status: string;
+  revised: boolean;
+  revisionKey: string;
+  events: {
+    id: number;
+    kind: string;
+    message: string;
+    actor: string;
+    createdAt: string;
+  }[];
 }
 export const blankJobFilters = (): JobFilters => ({
   group: "",

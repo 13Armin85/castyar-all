@@ -183,7 +183,7 @@ func TestApplicationFlow(t *testing.T) {
 	var jsonColumns, credentialColumns int
 	// Catalog answers intentionally use the three JSON fields added in migration 5.
 	// Other application state and all authentication credentials stay normalized.
-	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb') AND NOT (table_name='profile_catalog' AND column_name IN ('fields','filters') OR table_name='specialties' AND column_name='filters')").Scan(&jsonColumns); err != nil {
+	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb') AND NOT (table_name='profile_catalog' AND column_name IN ('fields','filters') OR table_name='specialties' AND column_name='filters' OR table_name='job_calls' AND column_name='application_schema' OR table_name IN ('job_application_drafts','job_applications') AND column_name='payload')").Scan(&jsonColumns); err != nil {
 		t.Fatal(err)
 	}
 	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND column_name IN ('password_hash','token_hash')").Scan(&credentialColumns); err != nil {

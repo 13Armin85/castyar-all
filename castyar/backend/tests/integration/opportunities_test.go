@@ -18,7 +18,6 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"path/filepath"
-	"sync"
 	"testing"
 	"time"
 )
@@ -126,6 +125,7 @@ func TestOpportunityDiscoveryAndSpecialtyTitles(t *testing.T) {
 		Requirements string       `json:"requirements"`
 		Organizer    string       `json:"organizer"`
 		Application  *application `json:"application"`
+		RequiresPlan bool         `json:"requiresPlan"`
 	}
 	readDetail := func(path string) detail {
 		t.Helper()
@@ -144,71 +144,75 @@ func TestOpportunityDiscoveryAndSpecialtyTitles(t *testing.T) {
 	if readDetail(detailPath).Description != "Database detail update" {
 		t.Fatal("detail did not read updated database copy")
 	}
-	var applied application
-	if err = json.Unmarshal(call("POST", applicationPath, nil, 201), &applied); err != nil {
+
+	// Server-backed v4 workflow: entitlements, drafts, submissions and revisions.
+	workflow := func() map[string]any {
+		var value map[string]any
+		if err := json.Unmarshal(call("GET", detailPath, nil, 200), &value); err != nil {
+			t.Fatal(err)
+		}
+		return value["workflow"].(map[string]any)
+	}
+	call("POST", applicationPath, map[string]any{"plan": "gold"}, 403)
+	if workflow()["canSend"] != false {
+		t.Fatal("free plan bypassed entitlement")
+	}
+	var firstOwner int64
+	if err = infra.DB.QueryRow(ctx, "SELECT id FROM profiles LIMIT 1").Scan(&firstOwner); err != nil {
 		t.Fatal(err)
 	}
-	if applied.ID == 0 || applied.CreatedAt.IsZero() {
-		t.Fatal("application not persisted")
+	if _, err = infra.DB.Exec(ctx, "INSERT INTO job_invitations(call_id,profile_id) VALUES($1,$2)", all.Items[0].ID, firstOwner); err != nil {
+		t.Fatal(err)
 	}
-	var duplicate application
-	_ = json.Unmarshal(call("POST", applicationPath, nil, 200), &duplicate)
-	if duplicate != applied {
-		t.Fatal("retry changed the existing application")
+	if workflow()["invited"] != true || workflow()["canSend"] != true {
+		t.Fatal("direct invitation did not unlock submission")
 	}
-	if d := readDetail(detailPath); d.Application == nil || *d.Application != applied {
-		t.Fatal("application missing after reopening")
+	if decode("/jobs?scope=invitations").Total != 1 {
+		t.Fatal("invitation list missing")
 	}
-	// New sessions only see their own applications for the same call.
+	// Use a text specification to test persistence without synthetic file bytes.
+	if _, err = infra.DB.Exec(ctx, `UPDATE job_calls SET application_schema='{"attendance":false,"fee":0,"note":"","fields":[{"key":"material0","title":"Writing","type":"text","hint":"","min":1,"max":1}]}' WHERE id=$1`, all.Items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	payload := map[string]any{"values": map[string]string{"material0": "A durable text sample containing more than twenty characters."}, "files": map[string]any{}, "consent": false}
+	var draftSaved map[string]any
+	if err = json.Unmarshal(call("PUT", detailPath+"/draft", map[string]any{"payload": payload, "version": 0}, 200), &draftSaved); err != nil {
+		t.Fatal(err)
+	}
+	if workflow()["version"] != float64(1) {
+		t.Fatal("draft lost after reopening")
+	}
+	call("PUT", detailPath+"/draft", map[string]any{"payload": payload, "version": 0}, 409)
+	call("POST", applicationPath, map[string]any{"payload": payload, "version": 1}, 200)
+	if workflow()["status"] != "pending" || decode("/jobs?scope=applications").Total != 1 {
+		t.Fatal("submission not persisted")
+	}
+	call("POST", applicationPath, map[string]any{"payload": payload, "version": 2}, 409)
+	call("POST", detailPath+"/sample-response", nil, 200)
+	if workflow()["status"] != "revision" {
+		t.Fatal("sample revision missing")
+	}
+	call("PUT", detailPath+"/draft", map[string]any{"payload": payload, "version": 3}, 200)
+	if workflow()["version"] != float64(4) {
+		t.Fatal("revision draft lost")
+	}
+	call("POST", applicationPath, map[string]any{"payload": payload, "version": 4}, 200)
+	call("POST", detailPath+"/sample-response", nil, 200)
+	if workflow()["status"] != "accepted" {
+		t.Fatal("revised sample did not reach acceptance")
+	}
 	firstClient := client
 	otherJar, _ := cookiejar.New(nil)
 	client = &http.Client{Jar: otherJar, Timeout: 20 * time.Second}
 	call("POST", "/auth/register", map[string]string{"email": "other-opportunity@example.test", "password": "opportunities-password", "first": "Other", "last": "Artist"}, 201)
-	if readDetail(detailPath).Application != nil {
-		t.Fatal("another user's application exposed")
+	if workflow()["status"] != "" || workflow()["invited"] != false || decode("/jobs?scope=all").Total != 0 {
+		t.Fatal("another account's data leaked")
 	}
-	call("POST", applicationPath, nil, 201)
+	call("POST", applicationPath, nil, 403)
 	client = firstClient
-	if d := readDetail(detailPath); d.Application == nil || *d.Application != applied {
-		t.Fatal("another user overwrote application")
-	}
 	for _, path := range []string{"/jobs/0", "/jobs/-1", "/jobs/invalid", "/jobs/9223372036854775808", "/jobs/9999999"} {
 		call("GET", path, nil, 404)
 		call("POST", path+"/applications", nil, 404)
-	}
-	// Simultaneous first submissions remain one durable record.
-	concurrentPath := fmt.Sprintf("/jobs/%d/applications", all.Items[2].ID)
-	var submissions sync.WaitGroup
-	results := make(chan error, 6)
-	for i := 0; i < 6; i++ {
-		submissions.Add(1)
-		go func() {
-			defer submissions.Done()
-			req, e := http.NewRequestWithContext(ctx, "POST", server.URL+"/api/v1"+concurrentPath, nil)
-			if e != nil {
-				results <- e
-				return
-			}
-			req.Header.Set("X-Requested-With", "Castyar")
-			r, e := client.Do(req)
-			if e != nil {
-				results <- e
-				return
-			}
-			defer r.Body.Close()
-			if r.StatusCode != 200 && r.StatusCode != 201 {
-				results <- fmt.Errorf("concurrent application: %d", r.StatusCode)
-			}
-		}()
-	}
-	submissions.Wait()
-	close(results)
-	for e := range results {
-		t.Error(e)
-	}
-	var count int
-	if err = infra.DB.QueryRow(ctx, "SELECT count(*) FROM job_applications WHERE call_id=$1", all.Items[2].ID).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("duplicate rows: %d, %v", count, err)
 	}
 	females := decode("/jobs?gender=female")
 	for _, j := range females.Items {

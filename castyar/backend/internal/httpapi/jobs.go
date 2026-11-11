@@ -37,19 +37,21 @@ type jobPersonal struct {
 	Incomplete bool     `json:"incomplete"`
 }
 type jobCall struct {
-	ID            int64    `json:"id"`
-	Title         string   `json:"title"`
-	Group         string   `json:"group"`
-	Type          string   `json:"type"`
-	City          string   `json:"city"`
-	Gender        string   `json:"gender"`
-	Ages          []string `json:"ages"`
-	Experience    string   `json:"experience"`
-	Image         string   `json:"image"`
-	RemainingDays int      `json:"remainingDays"`
-	ClosesOn      string   `json:"closesOn"`
-	Sample        bool     `json:"sample"`
-	Recommended   bool     `json:"recommended"`
+	ID                int64    `json:"id"`
+	Title             string   `json:"title"`
+	Group             string   `json:"group"`
+	Type              string   `json:"type"`
+	City              string   `json:"city"`
+	Gender            string   `json:"gender"`
+	Ages              []string `json:"ages"`
+	Experience        string   `json:"experience"`
+	Image             string   `json:"image"`
+	RemainingDays     int      `json:"remainingDays"`
+	ClosesOn          string   `json:"closesOn"`
+	Sample            bool     `json:"sample"`
+	Recommended       bool     `json:"recommended"`
+	Invited           bool     `json:"invited"`
+	ApplicationStatus string   `json:"applicationStatus"`
 }
 
 func validJobOption(options []jobOption, value string) bool {
@@ -252,6 +254,24 @@ func (a *Application) listJobs(w http.ResponseWriter, r *http.Request) {
 	}
 	args := []any{}
 	where := []string{"j.published", "j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date"}
+	scope := q.Get("scope")
+	if scope != "" && scope != "all" && scope != "invitations" && scope != "applications" {
+		apiError(w, 422, "حالت فرصت‌های من نامعتبر است")
+		return
+	}
+	if scope != "" {
+		args = append(args, userID(r))
+		invite := "EXISTS(SELECT 1 FROM job_invitations i WHERE i.call_id=j.id AND i.profile_id=$1)"
+		applied := "EXISTS(SELECT 1 FROM job_applications a WHERE a.call_id=j.id AND a.profile_id=$1)"
+		switch scope {
+		case "invitations":
+			where = append(where, invite)
+		case "applications":
+			where = append(where, applied)
+		default:
+			where = append(where, "("+invite+" OR "+applied+")")
+		}
+	}
 	if mode == "mine" && len(groups) == 0 {
 		// Without a specialty we cannot identify suitable calls for this user.
 		where = append(where, "false")
@@ -310,6 +330,39 @@ func (a *Application) listJobs(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.failure(w, err)
 		return
+	}
+	// Fetch ownership-specific badges once for the returned page, not per card.
+	if len(items) > 0 {
+		ids := make([]int64, len(items))
+		byID := map[int64]int{}
+		for i, item := range items {
+			ids[i] = item.ID
+			byID[item.ID] = i
+		}
+		meta, e := tx.Query(r.Context(), `SELECT j.id,EXISTS(SELECT 1 FROM job_invitations i WHERE i.call_id=j.id AND i.profile_id=$1),COALESCE((SELECT status FROM job_applications a WHERE a.call_id=j.id AND a.profile_id=$1),'') FROM job_calls j WHERE j.id=ANY($2::bigint[])`, userID(r), ids)
+		if e != nil {
+			a.failure(w, e)
+			return
+		}
+		for meta.Next() {
+			var id int64
+			var invited bool
+			var status string
+			if e = meta.Scan(&id, &invited, &status); e != nil {
+				meta.Close()
+				a.failure(w, e)
+				return
+			}
+			i := byID[id]
+			items[i].Invited = invited
+			items[i].ApplicationStatus = status
+		}
+		e = meta.Err()
+		meta.Close()
+		if e != nil {
+			a.failure(w, e)
+			return
+		}
 	}
 	options := map[string]any{"types": jobTypes, "genders": jobGenders, "ages": jobAges, "experience": jobExperience}
 	groupOptions := []jobOption{}

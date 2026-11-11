@@ -251,7 +251,7 @@ func TestLegacyMigrationPreservesAccountsAndDocuments(t *testing.T) {
 		t.Fatal(err)
 	}
 	var jsonColumns int
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb') AND NOT (table_name='profile_catalog' AND column_name IN ('fields','filters') OR table_name='specialties' AND column_name='filters')").Scan(&jsonColumns); err != nil || jsonColumns != 0 {
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb') AND NOT (table_name='profile_catalog' AND column_name IN ('fields','filters') OR table_name='specialties' AND column_name='filters' OR table_name='job_calls' AND column_name='application_schema' OR table_name IN ('job_application_drafts','job_applications') AND column_name='payload')").Scan(&jsonColumns); err != nil || jsonColumns != 0 {
 		t.Fatalf("document state survived normalization: %d, %v", jsonColumns, err)
 	}
 }
