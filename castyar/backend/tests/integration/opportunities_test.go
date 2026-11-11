@@ -18,6 +18,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -75,6 +76,8 @@ func TestOpportunityDiscoveryAndSpecialtyTitles(t *testing.T) {
 		return b
 	}
 	call("GET", "/jobs", nil, 401)
+	call("GET", "/jobs/1", nil, 401)
+	call("POST", "/jobs/1/applications", nil, 401)
 	call("POST", "/auth/register", map[string]string{"email": "opportunities@example.test", "password": "opportunities-password", "first": "Job", "last": "Test"}, 201)
 	type item struct {
 		ID          int64  `json:"id"`
@@ -109,6 +112,103 @@ func TestOpportunityDiscoveryAndSpecialtyTitles(t *testing.T) {
 		if !j.Sample || j.Remaining < 1 || j.Recommended {
 			t.Fatal("incorrect sample/recommendation")
 		}
+	}
+	// Detail copy and the current user's application are read from PostgreSQL.
+	detailPath := fmt.Sprintf("/jobs/%d", all.Items[0].ID)
+	applicationPath := detailPath + "/applications"
+	type application struct {
+		ID        int64     `json:"id"`
+		CreatedAt time.Time `json:"createdAt"`
+	}
+	type detail struct {
+		ID           int64        `json:"id"`
+		Description  string       `json:"description"`
+		Requirements string       `json:"requirements"`
+		Organizer    string       `json:"organizer"`
+		Application  *application `json:"application"`
+	}
+	readDetail := func(path string) detail {
+		t.Helper()
+		var d detail
+		if e := json.Unmarshal(call("GET", path, nil, 200), &d); e != nil {
+			t.Fatal(e)
+		}
+		return d
+	}
+	if d := readDetail(detailPath); d.ID != all.Items[0].ID || d.Description == "" || d.Requirements == "" || d.Organizer == "" || d.Application != nil {
+		t.Fatalf("missing detail or application leaked: %+v", d)
+	}
+	if _, err = infra.DB.Exec(ctx, "UPDATE job_calls SET description=$1 WHERE id=$2", "Database detail update", all.Items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if readDetail(detailPath).Description != "Database detail update" {
+		t.Fatal("detail did not read updated database copy")
+	}
+	var applied application
+	if err = json.Unmarshal(call("POST", applicationPath, nil, 201), &applied); err != nil {
+		t.Fatal(err)
+	}
+	if applied.ID == 0 || applied.CreatedAt.IsZero() {
+		t.Fatal("application not persisted")
+	}
+	var duplicate application
+	_ = json.Unmarshal(call("POST", applicationPath, nil, 200), &duplicate)
+	if duplicate != applied {
+		t.Fatal("retry changed the existing application")
+	}
+	if d := readDetail(detailPath); d.Application == nil || *d.Application != applied {
+		t.Fatal("application missing after reopening")
+	}
+	// New sessions only see their own applications for the same call.
+	firstClient := client
+	otherJar, _ := cookiejar.New(nil)
+	client = &http.Client{Jar: otherJar, Timeout: 20 * time.Second}
+	call("POST", "/auth/register", map[string]string{"email": "other-opportunity@example.test", "password": "opportunities-password", "first": "Other", "last": "Artist"}, 201)
+	if readDetail(detailPath).Application != nil {
+		t.Fatal("another user's application exposed")
+	}
+	call("POST", applicationPath, nil, 201)
+	client = firstClient
+	if d := readDetail(detailPath); d.Application == nil || *d.Application != applied {
+		t.Fatal("another user overwrote application")
+	}
+	for _, path := range []string{"/jobs/0", "/jobs/-1", "/jobs/invalid", "/jobs/9223372036854775808", "/jobs/9999999"} {
+		call("GET", path, nil, 404)
+		call("POST", path+"/applications", nil, 404)
+	}
+	// Simultaneous first submissions remain one durable record.
+	concurrentPath := fmt.Sprintf("/jobs/%d/applications", all.Items[2].ID)
+	var submissions sync.WaitGroup
+	results := make(chan error, 6)
+	for i := 0; i < 6; i++ {
+		submissions.Add(1)
+		go func() {
+			defer submissions.Done()
+			req, e := http.NewRequestWithContext(ctx, "POST", server.URL+"/api/v1"+concurrentPath, nil)
+			if e != nil {
+				results <- e
+				return
+			}
+			req.Header.Set("X-Requested-With", "Castyar")
+			r, e := client.Do(req)
+			if e != nil {
+				results <- e
+				return
+			}
+			defer r.Body.Close()
+			if r.StatusCode != 200 && r.StatusCode != 201 {
+				results <- fmt.Errorf("concurrent application: %d", r.StatusCode)
+			}
+		}()
+	}
+	submissions.Wait()
+	close(results)
+	for e := range results {
+		t.Error(e)
+	}
+	var count int
+	if err = infra.DB.QueryRow(ctx, "SELECT count(*) FROM job_applications WHERE call_id=$1", all.Items[2].ID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("duplicate rows: %d, %v", count, err)
 	}
 	females := decode("/jobs?gender=female")
 	for _, j := range females.Items {
@@ -154,12 +254,17 @@ func TestOpportunityDiscoveryAndSpecialtyTitles(t *testing.T) {
 	if decode("/jobs").Total != 34 {
 		t.Fatal("unpublished call returned")
 	}
+	call("GET", detailPath, nil, 404)
+	call("POST", applicationPath, nil, 404)
 	if _, err = infra.DB.Exec(ctx, "UPDATE job_calls SET closes_on=CURRENT_DATE-2 WHERE id=$1", all.Items[1].ID); err != nil {
 		t.Fatal(err)
 	}
 	if decode("/jobs").Total != 33 {
 		t.Fatal("expired call returned")
 	}
+	expiredPath := fmt.Sprintf("/jobs/%d", all.Items[1].ID)
+	call("GET", expiredPath, nil, 404)
+	call("POST", expiredPath+"/applications", nil, 404)
 	var owner, media int64
 	if err = infra.DB.QueryRow(ctx, "SELECT id FROM profiles WHERE identity_user_id=$1", me.UserID).Scan(&owner); err != nil {
 		t.Fatal(err)

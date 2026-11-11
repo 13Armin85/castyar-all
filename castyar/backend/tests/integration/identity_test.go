@@ -4,6 +4,7 @@ package integration
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -22,6 +23,31 @@ import (
 	"castyar/backend/internal/identity"
 	pb "castyar/backend/internal/identitypb"
 )
+
+func TestIdentityIndependentAuthenticationBudgets(t *testing.T) {
+	ctx := context.Background()
+	fixture := startIdentity(t, ctx)
+	for i := 0; i < 21; i++ {
+		_, err := fixture.client.API.Register(ctx, &pb.RegisterRequest{Email: "fixed-target@example.test", ClientIp: fmt.Sprintf("192.0.2.%d", i+1), Password: "short"})
+		want := codes.InvalidArgument
+		if i == 20 {
+			want = codes.ResourceExhausted
+		}
+		if status.Code(err) != want {
+			t.Fatalf("rotating IP bypassed account budget at %d: %v", i, err)
+		}
+	}
+	for i := 0; i < 121; i++ {
+		_, err := fixture.client.API.Register(ctx, &pb.RegisterRequest{Email: fmt.Sprintf("rotating-%d@example.test", i), ClientIp: "198.51.100.1", Password: "short"})
+		want := codes.InvalidArgument
+		if i == 120 {
+			want = codes.ResourceExhausted
+		}
+		if status.Code(err) != want {
+			t.Fatalf("rotating email bypassed IP budget at %d: %v", i, err)
+		}
+	}
+}
 
 const identityTestToken = "identity-integration-client-token-long-enough"
 const otherTestToken = "identity-integration-other-client-token-long-enough"

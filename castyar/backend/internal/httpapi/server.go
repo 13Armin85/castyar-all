@@ -21,7 +21,7 @@ import (
 // responses contain statuses only; dependency errors remain in server logs.
 func NewHandler(name, version string, checks []doctor.Check, timeout time.Duration, logger *slog.Logger, applications ...*Application) http.Handler {
 	mux := chi.NewRouter()
-	mux.Use(middleware.RequestID, middleware.Recoverer)
+	mux.Use(middleware.RequestID, middleware.Recoverer, securityHeaders)
 	mux.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{
 			"service": name, "version": version, "health": "/healthz", "readiness": "/readyz",
@@ -71,7 +71,7 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler, shu
 		ReadTimeout:       120 * time.Second,
 		WriteTimeout:      120 * time.Second,
 		IdleTimeout:       60 * time.Second,
-		MaxHeaderBytes:    1 << 20,
+		MaxHeaderBytes:    16 << 10,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}
 	stopped := make(chan error, 1)

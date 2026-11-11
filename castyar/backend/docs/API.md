@@ -84,6 +84,20 @@ can prompt for missing profile details. The initial 35 calls and their artwork
 come from the supplied ZIP prototype; `sample:true` identifies these fictional
 examples. Discovery reads PostgreSQL, rather than an in-browser list.
 
+`GET /jobs/{id}` returns the same call fields plus `organizer`, `description`,
+`requirements`, and `application` (null, or the current user's `{id,createdAt}`).
+Unpublished, expired, missing, and invalid IDs return 404. The detail and personal
+recommendation use a consistent database snapshot.
+
+`POST /jobs/{id}/applications` registers an application for the authenticated
+profile, with no request body. It returns `{id,createdAt}` with 201 on creation
+or 200 for an existing application; retries and concurrent clicks cannot create
+duplicates. The call must still be published and open when registering. The
+endpoint records interest in PostgreSQL; it does not email an employer.
+Applications to `sample:true` calls are explicitly labeled experimental in the UI.
+Both endpoints require authentication, and POST requires the usual same-origin
+and `X-Requested-With` checks. An application only exposes its owner's state.
+
 Authentication is delegated over authenticated gRPC to the standalone identity
 service. Password credentials and authoritative hashed sessions live only in its
 separate PostgreSQL database; its own Redis handles authentication limits.

@@ -41,9 +41,9 @@ import (
 
 // Images match compose.yaml so tests exercise the same server versions.
 const (
-	postgresImage = "postgres:18.6-alpine3.24"
-	redisImage    = "redis:8.8.4-alpine3.23"
-	minioImage    = "pgsty/minio:RELEASE.2026-08-04T00-00-00Z"
+	postgresImage = "castyar-postgres:18.6-secure"
+	redisImage    = "castyar-redis:8.8.4-secure"
+	minioImage    = "castyar-storage:20261109-go1.27.4"
 
 	minioUser     = "integration-user"
 	minioPassword = "integration-password"

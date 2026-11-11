@@ -116,3 +116,11 @@ calls with `is_sample=true`; their closing dates are initialized relative to
 the migration date and then expire normally. No existing profile, specialty,
 identity, or media data is removed by applying this migration. The rollback
 removes only these new tables and columns, including any data added to them.
+
+`00007_job_details_and_applications.sql` adds organizer, description and
+requirements to each call and `job_applications`. Each application references
+the local profile and call, records its creation time, and has a unique
+`(call_id,profile_id)` constraint. A profile index supports looking up a user's
+applications. Only the ZIP's sample calls receive illustrative detail text.
+Other existing calls retain empty optional detail fields. Rolling back removes
+these detail columns and the application records, leaving the calls intact.

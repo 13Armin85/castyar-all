@@ -24,16 +24,22 @@ import (
 )
 
 type Application struct {
-	db       *pgxpool.Pool
-	cache    *redis.Client
-	storage  *storage.Client
-	secure   bool
-	logger   *slog.Logger
-	identity *identity.Client
+	db          *pgxpool.Pool
+	cache       *redis.Client
+	storage     *storage.Client
+	secure      bool
+	logger      *slog.Logger
+	identity    *identity.Client
+	proxyToken  string
+	uploadSlots chan struct{}
 }
 
-func NewApplication(db *pgxpool.Pool, cache *redis.Client, objects *storage.Client, secure bool, logger *slog.Logger, users *identity.Client) *Application {
-	return &Application{db: db, cache: cache, storage: objects, secure: secure, logger: logger, identity: users}
+func NewApplication(db *pgxpool.Pool, cache *redis.Client, objects *storage.Client, secure bool, logger *slog.Logger, users *identity.Client, proxyToken ...string) *Application {
+	a := &Application{db: db, cache: cache, storage: objects, secure: secure, logger: logger, identity: users, uploadSlots: make(chan struct{}, 2)}
+	if len(proxyToken) > 0 {
+		a.proxyToken = proxyToken[0]
+	}
+	return a
 }
 
 func (a *Application) Routes() http.Handler {
@@ -45,6 +51,7 @@ func (a *Application) Routes() http.Handler {
 	r.Post("/auth/login", a.login)
 	r.Group(func(r chi.Router) {
 		r.Use(a.authenticate)
+		r.Use(a.limitUploads)
 		r.Post("/auth/logout", a.logout)
 		r.Get("/me", a.me)
 		r.Put("/me", a.updateMe)
@@ -56,6 +63,8 @@ func (a *Application) Routes() http.Handler {
 			apiError(w, 501, "سرویس استعلام هویت هنوز متصل نیست؛ هویت شما تأیید نشده است")
 		})
 		r.Get("/jobs", a.listJobs)
+		r.Get("/jobs/{id}", a.getJob)
+		r.Post("/jobs/{id}/applications", a.applyForJob)
 		r.Get("/specialties", a.listSpecialties)
 		r.Post("/specialties", a.saveSpecialty)
 		r.Put("/specialties/{id}", a.saveSpecialty)

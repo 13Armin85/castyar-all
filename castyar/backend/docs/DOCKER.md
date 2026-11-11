@@ -145,7 +145,7 @@ an existing bucket and never creates one.
 
 ## Application image
 
-The Dockerfile builds static binaries with Go 1.27.3 and verified module
+The Dockerfile builds static binaries with Go 1.27.4 and verified module
 checksums, then copies them into Alpine 3.24 with CA certificates, tzdata and
 SQL migrations. BuildKit caches modules and compilation. Set `GOPROXY` if needed.
 

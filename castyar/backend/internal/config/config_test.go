@@ -73,6 +73,16 @@ func TestLoadDefaults(t *testing.T) {
 	}
 }
 
+func TestHTTPSProxyConfiguration(t *testing.T) {
+	cfg, err := Load(MapLookup(with(validEnv(), "COOKIE_SECURE", "true", "INTERNAL_PROXY_TOKEN", strings.Repeat("x", 32))))
+	if err != nil || !cfg.HTTP.CookieSecure || !cfg.HTTP.ProxyToken.IsSet() {
+		t.Fatal("HTTPS proxy settings", err)
+	}
+	if _, err = Load(MapLookup(with(validEnv(), "INTERNAL_PROXY_TOKEN", "short"))); err == nil {
+		t.Fatal("short proxy credential accepted")
+	}
+}
+
 func TestLoadParsesValues(t *testing.T) {
 	env := with(validEnv(),
 		"APP_NAME", "svc",

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -18,6 +19,16 @@ type queryer interface {
 }
 
 func (a *Application) ensureProfile(ctx context.Context, user *pb.User) (int64, error) {
+	// Existing users need one indexed read, with no write transaction or sequence
+	// allocation on every API request. Provisioning stays atomic for new users.
+	var existing int64
+	err := a.db.QueryRow(ctx, "SELECT id FROM profiles WHERE identity_user_id=$1", user.Id).Scan(&existing)
+	if err == nil {
+		return existing, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return 0, err
+	}
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return 0, err

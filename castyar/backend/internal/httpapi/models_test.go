@@ -49,6 +49,9 @@ func TestMediaRejectsSpoofedContent(t *testing.T) {
 	if _, err := mediaType(b.Bytes(), true); err == nil {
 		t.Fatal("image accepted as video")
 	}
+	if _, err := mediaType(b.Bytes()[:40], false); err == nil {
+		t.Fatal("truncated PNG accepted")
+	}
 }
 
 func TestBrowserRequestsRejectCrossOriginWrites(t *testing.T) {

@@ -1,8 +1,15 @@
 # This is a separate Docker Compose project with its own database and volumes.
 name: castyar-identity
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
 services:
   identity-postgres:
-    image: postgres:18.6-alpine3.24
+    mem_limit: 256m
+    pids_limit: 256
+    logging: *logging
+    image: castyar-postgres:18.6-secure
+    build: {context: ../castyar, dockerfile: docker/infra/postgres.Dockerfile}
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${IDENTITY_DB_NAME:-identity}
@@ -18,12 +25,16 @@ services:
     security_opt: [no-new-privileges:true]
 
   identity-redis:
-    image: redis:8.8.4-alpine3.23
+    mem_limit: 96m
+    pids_limit: 256
+    logging: *logging
+    image: castyar-redis:8.8.4-secure
+    build: {context: ../castyar, dockerfile: docker/infra/redis.Dockerfile}
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${IDENTITY_REDIS_PASSWORD:?create identity-service/.env}
       REDISCLI_AUTH: ${IDENTITY_REDIS_PASSWORD}
-    command: [sh, -c, 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    command: [sh, -c, 'exec redis-server --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"']
     volumes: [identity-redis-data:/data]
     networks: [private]
     healthcheck:
@@ -34,6 +45,9 @@ services:
     security_opt: [no-new-privileges:true]
 
   identity-api:
+    mem_limit: 384m
+    pids_limit: 256
+    logging: *logging
     build: .
     image: castyar-identity:dev
     restart: unless-stopped
@@ -44,6 +58,7 @@ services:
       IDENTITY_REDIS_ADDR: identity-redis:6379
       IDENTITY_GRPC_ADDR: 0.0.0.0:50051
       IDENTITY_HTTP_ADDR: 0.0.0.0:8081
+      GOMEMLIMIT: 256MiB
     expose: ["50051", "8081"]
     networks: [private, rpc]
     depends_on:
@@ -61,7 +76,11 @@ services:
     stop_grace_period: 30s
 
   identity-pgadmin:
-    image: dpage/pgadmin4:9.17
+    profiles: [admin]
+    mem_limit: 384m
+    pids_limit: 256
+    logging: *logging
+    image: dpage/pgadmin4:9.19
     restart: unless-stopped
     environment:
       PGADMIN_DEFAULT_EMAIL: ${IDENTITY_PGADMIN_EMAIL:-admin@identity.castyar.com}
@@ -104,5 +123,8 @@ networks:
 
 volumes:
   identity-postgres-data:
+    name: ${IDENTITY_POSTGRES_VOLUME:-castyar-identity_identity-postgres-data}
   identity-redis-data:
+    name: ${IDENTITY_REDIS_VOLUME:-castyar-identity_identity-redis-data}
   identity-pgadmin-data:
+    name: ${IDENTITY_PGADMIN_VOLUME:-castyar-identity_identity-pgadmin-data}

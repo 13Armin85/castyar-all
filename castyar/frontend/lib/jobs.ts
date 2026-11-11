@@ -41,6 +41,16 @@ export interface JobResults {
   hasMore: boolean;
   mode: "all" | "mine";
 }
+export interface JobApplication {
+  id: number;
+  createdAt: string;
+}
+export interface JobDetail extends JobCall {
+  organizer: string;
+  description: string;
+  requirements: string;
+  application: JobApplication | null;
+}
 export const blankJobFilters = (): JobFilters => ({
   group: "",
   type: "",

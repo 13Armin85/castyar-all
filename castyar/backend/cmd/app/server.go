@@ -56,7 +56,7 @@ func serve(ctx context.Context, rt deps) error {
 		{Name: "storage", Run: rt.infra.Storage.CheckBucket},
 		{Name: "identity", Run: users.Check},
 	}
-	application := httpapi.NewApplication(rt.infra.DB, rt.infra.Redis, rt.infra.Storage, rt.cfg.App.IsProduction(), rt.logger, users)
+	application := httpapi.NewApplication(rt.infra.DB, rt.infra.Redis, rt.infra.Storage, rt.cfg.HTTP.CookieSecure, rt.logger, users, rt.cfg.HTTP.ProxyToken.Reveal())
 	handler := httpapi.NewHandler(rt.cfg.App.Name, version, checks, 3*time.Second, rt.logger, application)
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp", rt.cfg.HTTP.Addr)

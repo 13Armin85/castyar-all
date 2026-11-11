@@ -11,14 +11,16 @@ import (
 	_ "image/jpeg" // Register supported image decoders.
 	_ "image/png"
 	"io"
+	"mime"
 	"net/http"
-	"path/filepath"
+	"path"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	smithyhttp "github.com/aws/smithy-go/transport/http"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
@@ -34,6 +36,9 @@ func mediaType(data []byte, video bool) (string, error) {
 		cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > 25000000 {
 			return "", errors.New("ابعاد یا محتوای تصویر معتبر نیست")
+		}
+		if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
+			return "", errors.New("محتوای تصویر ناقص یا نامعتبر است")
 		}
 	} else {
 		if len(data) >= 12 && string(data[4:8]) == "ftyp" {
@@ -104,8 +109,8 @@ func (a *Application) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 422, err.Error())
 		return
 	}
-	name := filepath.Base(part.FileName())
-	if len(name) > 240 {
+	name := path.Base(strings.ReplaceAll(part.FileName(), "\\", "/"))
+	if len(name) > 240 || name == "." || name == "/" || strings.ContainsAny(name, "\x00\r\n") {
 		name = "upload"
 	}
 	var random [16]byte
@@ -171,8 +176,9 @@ func (a *Application) getMedia(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 404, "فایل یافت نشد")
 		return
 	}
-	var key, contentType string
-	err = a.db.QueryRow(r.Context(), "SELECT object_key,content_type FROM media WHERE id=$1 AND profile_id=$2", id, userID(r)).Scan(&key, &contentType)
+	var key, contentType, name string
+	var size int64
+	err = a.db.QueryRow(r.Context(), "SELECT object_key,content_type,name,size FROM media WHERE id=$1 AND profile_id=$2", id, userID(r)).Scan(&key, &contentType, &name, &size)
 	if errors.Is(err, pgx.ErrNoRows) {
 		apiError(w, 404, "فایل یافت نشد")
 		return
@@ -182,18 +188,66 @@ func (a *Application) getMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input := &s3.GetObjectInput{Bucket: aws.String(a.storage.Bucket()), Key: aws.String(key)}
-	if value := r.Header.Get("Range"); strings.HasPrefix(value, "bytes=") {
+	allowRange := true
+	if ifRange := r.Header.Get("If-Range"); ifRange != "" && r.Header.Get("Range") != "" {
+		meta, e := a.storage.S3().HeadObject(r.Context(), &s3.HeadObjectInput{Bucket: input.Bucket, Key: input.Key})
+		if e != nil {
+			a.failure(w, e)
+			return
+		}
+		allowRange = meta.ETag != nil && ifRange == *meta.ETag
+		if date, e := http.ParseTime(ifRange); e == nil && meta.LastModified != nil {
+			allowRange = !meta.LastModified.Truncate(time.Second).After(date)
+		}
+	}
+	// Every cache revalidation first passes authentication and ownership checks.
+	w.Header().Set("Cache-Control", "private, no-cache")
+	w.Header().Set("Vary", "Cookie")
+	w.Header().Set("Accept-Ranges", "bytes")
+	if contentType == "application/pdf" {
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+		w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	}
+	if value := r.Header.Get("Range"); value != "" && allowRange {
+		if !validMediaRange(value, size) {
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", size))
+			w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+			return
+		}
 		input.Range = aws.String(value)
+	}
+	if value := r.Header.Get("If-None-Match"); value != "" {
+		input.IfNoneMatch = aws.String(value)
 	}
 	object, err := a.storage.S3().GetObject(r.Context(), input)
 	if err != nil {
+		var response *smithyhttp.ResponseError
+		if errors.As(err, &response) {
+			switch response.HTTPStatusCode() {
+			case http.StatusNotFound:
+				apiError(w, http.StatusNotFound, "فایل یافت نشد")
+				return
+			case http.StatusNotModified:
+				if etag := response.Response.Header.Get("ETag"); etag != "" {
+					w.Header().Set("ETag", etag)
+				}
+				w.WriteHeader(http.StatusNotModified)
+				return
+			case http.StatusRequestedRangeNotSatisfiable:
+				w.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", size))
+				w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+				return
+			}
+		}
 		a.failure(w, err)
 		return
 	}
 	defer object.Body.Close()
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Cache-Control", "private, max-age=300")
+	if object.ETag != nil {
+		w.Header().Set("ETag", *object.ETag)
+	}
 	w.Header().Set("Accept-Ranges", "bytes")
 	if object.ContentLength != nil {
 		w.Header().Set("Content-Length", strconv.FormatInt(*object.ContentLength, 10))
@@ -205,6 +259,29 @@ func (a *Application) getMedia(w http.ResponseWriter, r *http.Request) {
 	if _, err := io.Copy(w, object.Body); err != nil {
 		a.logger.Warn("stream media", "error", err)
 	}
+}
+
+func validMediaRange(value string, size int64) bool {
+	if !strings.HasPrefix(value, "bytes=") || strings.Contains(value, ",") || strings.ContainsAny(value, "+ \t\r\n") {
+		return false
+	}
+	start, end, ok := strings.Cut(strings.TrimPrefix(value, "bytes="), "-")
+	if !ok || size <= 0 {
+		return false
+	}
+	if start == "" {
+		n, err := strconv.ParseInt(end, 10, 64)
+		return err == nil && n > 0
+	}
+	first, err := strconv.ParseInt(start, 10, 64)
+	if err != nil || first < 0 || first >= size {
+		return false
+	}
+	if end == "" {
+		return true
+	}
+	last, err := strconv.ParseInt(end, 10, 64)
+	return err == nil && last >= first
 }
 
 // Lock the owner just like profile/specialty writes so a file cannot be

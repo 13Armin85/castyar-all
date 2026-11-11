@@ -51,7 +51,9 @@ type Config struct {
 
 // HTTP contains the server's listening address.
 type HTTP struct {
-	Addr string
+	Addr         string
+	CookieSecure bool
+	ProxyToken   Secret
 }
 
 // App contains process-wide settings.
@@ -81,6 +83,14 @@ func Load(lookup Lookup) (Config, error) {
 		Storage:  parseStorage(p, app.Env),
 		HTTP:     parseHTTP(p),
 		Identity: parseIdentity(p, app.Env),
+	}
+	cfg.HTTP.CookieSecure = p.boolean("COOKIE_SECURE", app.IsProduction())
+	if app.IsProduction() && !cfg.HTTP.CookieSecure {
+		p.fail("COOKIE_SECURE", "must be true in production")
+	}
+	cfg.HTTP.ProxyToken = Secret(p.str("INTERNAL_PROXY_TOKEN", ""))
+	if cfg.HTTP.ProxyToken.IsSet() && len(cfg.HTTP.ProxyToken.Reveal()) < 32 {
+		p.fail("INTERNAL_PROXY_TOKEN", "must contain at least 32 characters")
 	}
 	if err := p.err(); err != nil {
 		return Config{}, fmt.Errorf("invalid configuration: %w", err)

@@ -46,6 +46,36 @@ func (s *Service) attachAvatar(ctx context.Context, u *pb.User) error {
 	return nil
 }
 
+func (s *Service) attachAvatars(ctx context.Context, users []*pb.User) error {
+	if len(users) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(users))
+	byID := make(map[string]*pb.User, len(users))
+	for _, u := range users {
+		ids = append(ids, u.Id)
+		byID[u.Id] = u
+	}
+	rows, err := s.DB.Query(ctx, "SELECT "+avatarColumns+" FROM avatar WHERE user_id=ANY($1::uuid[]) AND is_current", ids)
+	if err != nil {
+		return s.internal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		a, err := scanAvatar(rows)
+		if err != nil {
+			return s.internal(err)
+		}
+		if u := byID[a.UserId]; u != nil {
+			u.Avatar = a
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return s.internal(err)
+	}
+	return nil
+}
+
 func avatarInput(data []byte, name string) (*pb.Avatar, error) {
 	if len(data) == 0 || len(data) > maxAvatarSize {
 		return nil, status.Error(codes.InvalidArgument, "avatar must be between 1 byte and 2 MiB")
@@ -75,6 +105,11 @@ func (s *Service) SetAvatar(ctx context.Context, r *pb.SetAvatarRequest) (*pb.Av
 	if err != nil {
 		return nil, err
 	}
+	release, err := s.acquireAvatar()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	a, err := avatarInput(r.Data, r.Name)
 	if err != nil {
 		return nil, err
@@ -170,6 +205,11 @@ func (s *Service) ImportAvatar(ctx context.Context, r *pb.ImportAvatarRequest) (
 	if _, err := uuid.Parse(r.UserId); err != nil || r.SourceReference == "" || len(r.SourceReference) > 200 {
 		return nil, status.Error(codes.InvalidArgument, "user UUID and stable source reference required")
 	}
+	release, err := s.acquireAvatar()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	a, err := avatarInput(r.Data, r.Name)
 	if err != nil {
 		return nil, err
@@ -210,4 +250,13 @@ func (s *Service) ImportAvatar(ctx context.Context, r *pb.ImportAvatarRequest) (
 		return nil, s.internal(err)
 	}
 	return a, nil
+}
+
+func (s *Service) acquireAvatar() (func(), error) {
+	select {
+	case s.avatarSlots <- struct{}{}:
+		return func() { <-s.avatarSlots }, nil
+	default:
+		return nil, status.Error(codes.ResourceExhausted, "avatar processing is busy; retry shortly")
+	}
 }

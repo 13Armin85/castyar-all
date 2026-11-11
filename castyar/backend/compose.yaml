@@ -10,11 +10,13 @@
 name: castyar
 
 x-hardening: &hardening
+  pids_limit: 256
   security_opt:
     - no-new-privileges:true
 
 x-app: &app
   <<: *hardening
+  mem_limit: 384m
   build:
     context: .
     args:
@@ -32,6 +34,7 @@ x-app: &app
     HTTP_ADDR: 0.0.0.0:8080
     IDENTITY_ADDR: ${IDENTITY_DOCKER_ADDR:-identity-api:50051}
     MIGRATIONS_DIR: /app/migrations
+    GOMEMLIMIT: 256MiB
   read_only: true
   cap_drop: [ALL]
   networks: [backend]
@@ -44,12 +47,16 @@ x-app: &app
 services:
   frontend:
     <<: *hardening
+    mem_limit: 320m
     build:
       context: ..
       dockerfile: docker/frontend/Dockerfile
     image: castyar-frontend:${VERSION:-dev}
     environment:
       BACKEND_INTERNAL_URL: http://api:8080
+      INTERNAL_PROXY_TOKEN: ${INTERNAL_PROXY_TOKEN:-}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      NODE_OPTIONS: --max-old-space-size=192
     restart: unless-stopped
     ports:
       - name: frontend
@@ -74,7 +81,9 @@ services:
 
   postgres:
     <<: *hardening
-    image: postgres:18.6-alpine3.24
+    mem_limit: 256m
+    image: castyar-postgres:18.6-secure
+    build: {context: .., dockerfile: docker/infra/postgres.Dockerfile}
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env}
@@ -96,8 +105,10 @@ services:
     networks: [backend]
 
   pgadmin:
+    profiles: [admin]
     <<: *hardening
-    image: dpage/pgadmin4:9.17
+    mem_limit: 384m
+    image: dpage/pgadmin4:9.19
     restart: unless-stopped
     entrypoint: ["/venv/bin/python3", "/bootstrap.py"]
     environment:
@@ -143,13 +154,15 @@ services:
 
   redis:
     <<: *hardening
-    image: redis:8.8.4-alpine3.23
+    mem_limit: 96m
+    image: castyar-redis:8.8.4-secure
+    build: {context: .., dockerfile: docker/infra/redis.Dockerfile}
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
       # Lets redis-cli in the health check authenticate without -a.
       REDISCLI_AUTH: ${REDIS_PASSWORD}
-    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
     # RedisInsight provides browser access; the Redis protocol stays internal.
     expose: ["6379"]
     volumes:
@@ -163,7 +176,9 @@ services:
     networks: [backend]
 
   redisinsight:
+    profiles: [admin]
     <<: *hardening
+    mem_limit: 256m
     image: redis/redisinsight:3.8.0
     restart: unless-stopped
     environment:
@@ -203,14 +218,17 @@ services:
 
   minio:
     <<: *hardening
-    # Community-maintained build of the MinIO server (the upstream
-    # minio/minio images are no longer published). See docs/DOCKER.md.
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    mem_limit: 320m
+    # Maintained continuation of pgsty/minio, built with the patched Go runtime.
+    image: castyar-storage:20261109-go1.27.4
+    build: {context: .., dockerfile: docker/storage/Dockerfile}
     restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
       MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      GOMEMLIMIT: 200MiB
+    cap_drop: [ALL]
     ports:
       - name: minio-console
         target: 9001
@@ -295,7 +313,12 @@ networks:
 
 volumes:
   postgres-data:
+    name: ${CASTYAR_POSTGRES_VOLUME:-castyar_postgres-data}
   redis-data:
+    name: ${CASTYAR_REDIS_VOLUME:-castyar_redis-data}
   minio-data:
+    name: ${CASTYAR_MINIO_VOLUME:-castyar_minio-data}
   pgadmin-data:
+    name: ${CASTYAR_PGADMIN_VOLUME:-castyar_pgadmin-data}
   redisinsight-data:
+    name: ${CASTYAR_REDISINSIGHT_VOLUME:-castyar_redisinsight-data}

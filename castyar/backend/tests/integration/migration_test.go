@@ -25,6 +25,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"castyar/backend/internal/avatarmigration"
+	"castyar/backend/internal/catalog"
 	"castyar/backend/internal/config"
 	"castyar/backend/internal/httpapi"
 	identityclient "castyar/backend/internal/identity"
@@ -226,6 +227,11 @@ func TestLegacyMigrationPreservesAccountsAndDocuments(t *testing.T) {
 	if err := json.Unmarshal(call("GET", "/me", nil), &actual); err != nil {
 		t.Fatal(err)
 	}
+	// Migration 5 adds an empty catalog to legacy profiles without changing
+	// their existing answers; migration 6 adds review metadata to specialties.
+	profile.Catalog = &catalog.Profile{SubtypeIDs: []int64{}, Fields: map[string]json.RawMessage{}, Jobs: []string{}, Filters: map[string][]string{}}
+	specialty.Filters = map[string][]string{}
+	specialty.ReviewStatus = "review"
 	if !reflect.DeepEqual(actual.Account, account) || !reflect.DeepEqual(actual.Profile, profile) {
 		t.Fatalf("legacy forms changed: account=%+v profile=%+v", actual.Account, actual.Profile)
 	}
@@ -245,7 +251,7 @@ func TestLegacyMigrationPreservesAccountsAndDocuments(t *testing.T) {
 		t.Fatal(err)
 	}
 	var jsonColumns int
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb')").Scan(&jsonColumns); err != nil || jsonColumns != 0 {
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb') AND NOT (table_name='profile_catalog' AND column_name IN ('fields','filters') OR table_name='specialties' AND column_name='filters')").Scan(&jsonColumns); err != nil || jsonColumns != 0 {
 		t.Fatalf("document state survived normalization: %d, %v", jsonColumns, err)
 	}
 }

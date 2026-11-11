@@ -3,9 +3,15 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useApp } from "./app-provider";
 import { Icon } from "./icon";
+import { JobDetailsDialog } from "./job-details-dialog";
 import { APIError } from "@/lib/api";
 import { fa } from "@/lib/content";
-import { blankJobFilters, type JobFilters, type JobResults } from "@/lib/jobs";
+import {
+  blankJobFilters,
+  type JobCall,
+  type JobFilters,
+  type JobResults,
+} from "@/lib/jobs";
 
 const fields: {
   key: keyof JobFilters;
@@ -33,6 +39,7 @@ export function JobsPage() {
     [busy, setBusy] = useState(true),
     [error, setError] = useState(""),
     [retry, setRetry] = useState(0),
+    [openedJob, setOpenedJob] = useState<JobCall | null>(null),
     [offset, setOffset] = useState(0);
   const ready = app.phase === "ready",
     profileVersion = app.me?.version;
@@ -51,10 +58,7 @@ export function JobsPage() {
           cache: "no-store",
           credentials: "same-origin",
           headers: { "X-Requested-With": "Castyar" },
-          signal: AbortSignal.any([
-            abort.signal,
-            AbortSignal.timeout(20000),
-          ]),
+          signal: AbortSignal.any([abort.signal, AbortSignal.timeout(20000)]),
         });
         const value = await response.json().catch((error: unknown) => {
           if (error instanceof Error && error.name === "TimeoutError")
@@ -275,6 +279,13 @@ export function JobsPage() {
                   data-days-left={j.remainingDays}
                   key={j.id}
                 >
+                  <button
+                    type="button"
+                    className="job-call-open"
+                    aria-label={"مشاهده جزئیات «" + j.title + "»"}
+                    aria-haspopup="dialog"
+                    onClick={() => setOpenedJob(j)}
+                  />
                   <div className="job-call-cover">
                     <img
                       src={j.image}
@@ -372,6 +383,14 @@ export function JobsPage() {
           </button>
         )}
       </section>
+      {openedJob && result && (
+        <JobDetailsDialog
+          key={openedJob.id}
+          job={openedJob}
+          options={result.options}
+          onClose={() => setOpenedJob(null)}
+        />
+      )}
     </div>
   );
 }

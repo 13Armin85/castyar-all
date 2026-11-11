@@ -26,12 +26,13 @@ type Config struct {
 	ConsumerID, HealthToken, ArchivePath, CAPath string
 }
 type Handler struct {
-	conn grpc.ClientConnInterface
-	cfg  Config
+	conn  grpc.ClientConnInterface
+	cfg   Config
+	slots chan struct{}
 }
 
 func New(conn grpc.ClientConnInterface, cfg Config) http.Handler {
-	h := &Handler{conn: conn, cfg: cfg}
+	h := &Handler{conn: conn, cfg: cfg, slots: make(chan struct{}, 2)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /readyz", h.ready)
 	mux.HandleFunc("GET /contract", h.describe)
@@ -121,6 +122,13 @@ func method(service, name string) protoreflect.MethodDescriptor {
 	return d.Methods().ByName(protoreflect.Name(name))
 }
 func (h *Handler) call(w http.ResponseWriter, r *http.Request) {
+	select {
+	case h.slots <- struct{}{}:
+		defer func() { <-h.slots }()
+	default:
+		writeError(w, codes.ResourceExhausted, "gateway is busy; retry shortly")
+		return
+	}
 	ctx, err := h.credentials(r)
 	if err != nil {
 		writeRPCError(w, err)

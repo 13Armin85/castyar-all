@@ -4,6 +4,7 @@ are embedded, logged, or written to the manifest. Private .env files are copied
 inside the source archive; keep the resulting bundle private.
 """
 from __future__ import annotations
+import argparse
 import datetime as dt
 import gzip
 import hashlib
@@ -50,6 +51,9 @@ def source_archive(target):
     return files
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--remote-inventory',type=Path,help='Verified remote image IDs; export only differing images')
+    args=parser.parse_args()
     OUT.mkdir(parents=True,exist_ok=False)
     ids=run(['docker','ps','-a','--format','{{.ID}}'],capture=True).splitlines()
     inspected=json.loads(run(['docker','inspect',*ids],capture=True))
@@ -87,8 +91,12 @@ def main():
     print('Packing the complete source tree, Git history and private configuration...',flush=True)
     manifest['source']={'archive':source.name,'files':source_archive(source),'bytes':source.stat().st_size,'sha256':digest(source)}
     image_file=OUT/'images.tar.gz'
-    print('Exporting all '+str(len(tags))+' pinned project images...',flush=True)
-    process=subprocess.Popen(['docker','image','save',*tags],cwd=ROOT,stdout=subprocess.PIPE)
+    remote=json.loads(args.remote_inventory.read_text(encoding='utf-8')) if args.remote_inventory else {}
+    export_tags=[tag for tag in tags if remote.get('images',{}).get(tag)!=images[tag]]
+    assert export_tags,'No image changes; use a source-only deployment instead of an empty Docker image archive'
+    manifest['unchangedImagesVerified']=sorted(set(tags)-set(export_tags))
+    print('Exporting '+str(len(export_tags))+' changed runtime images; '+str(len(tags)-len(export_tags))+' identical images remain on the server...',flush=True)
+    process=subprocess.Popen(['docker','image','save',*export_tags],cwd=ROOT,stdout=subprocess.PIPE)
     total=0;last=time.monotonic()
     try:
         with gzip.open(image_file,'wb',compresslevel=1) as output:

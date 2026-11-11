@@ -32,10 +32,12 @@ import (
 type Service struct {
 	pb.UnimplementedIdentityServiceServer
 	pb.UnimplementedAvatarServiceServer
-	DB     *pgxpool.Pool
-	Redis  *redis.Client
-	cfg    Config
-	logger *slog.Logger
+	DB          *pgxpool.Pool
+	Redis       *redis.Client
+	cfg         Config
+	logger      *slog.Logger
+	authSlots   chan struct{}
+	avatarSlots chan struct{}
 }
 
 func Open(ctx context.Context, cfg Config, logger *slog.Logger) (*Service, error) {
@@ -49,7 +51,7 @@ func Open(ctx context.Context, cfg Config, logger *slog.Logger) (*Service, error
 		return nil, errors.New("open identity database")
 	}
 	r := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr, Password: cfg.RedisPassword, DialTimeout: 5 * time.Second, ReadTimeout: 3 * time.Second, WriteTimeout: 3 * time.Second})
-	s := &Service{DB: db, Redis: r, cfg: cfg, logger: logger}
+	s := &Service{DB: db, Redis: r, cfg: cfg, logger: logger, authSlots: make(chan struct{}, 2), avatarSlots: make(chan struct{}, 2)}
 	if err := s.Ready(ctx); err != nil {
 		s.Close()
 		return nil, err
@@ -115,16 +117,30 @@ func (s *Service) internal(err error) error {
 }
 
 func (s *Service) limit(ctx context.Context, email, ip string) error {
-	hash := sha256.Sum256([]byte(clientID(ctx) + ":" + ip + ":" + email))
-	key := "identity:auth:" + hex.EncodeToString(hash[:])
-	n, err := s.Redis.Eval(ctx, `local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],300) end; return n`, []string{key}).Int()
+	// Independent dimensions stop password spraying and distributed attacks on
+	// one account. Rotating both email and IP no longer resets the same budget.
+	keys := []string{}
+	for _, value := range []string{"email:" + email, "ip:" + ip} {
+		hash := sha256.Sum256([]byte(clientID(ctx) + ":" + value))
+		keys = append(keys, "identity:auth:"+hex.EncodeToString(hash[:]))
+	}
+	n, err := s.Redis.Eval(ctx, `local denied=0; for i,key in ipairs(KEYS) do local n=redis.call('INCR',key); if n==1 then redis.call('EXPIRE',key,300) end; if n>tonumber(ARGV[i]) then denied=1 end end; return denied`, keys, 20, 120).Int()
 	if err != nil {
 		return s.internal(err)
 	}
-	if n > 20 {
+	if n != 0 {
 		return status.Error(codes.ResourceExhausted, "too many authentication attempts")
 	}
 	return nil
+}
+
+func (s *Service) acquireAuth() (func(), error) {
+	select {
+	case s.authSlots <- struct{}{}:
+		return func() { <-s.authSlots }, nil
+	default:
+		return nil, status.Error(codes.ResourceExhausted, "authentication is busy; retry shortly")
+	}
 }
 
 type executor interface {
@@ -147,6 +163,9 @@ func (s *Service) session(ctx context.Context, q executor, user *pb.User) (*pb.S
 }
 
 func (s *Service) Register(ctx context.Context, request *pb.RegisterRequest) (*pb.Session, error) {
+	if len(request.Email) > 254 || len(request.ClientIp) > 200 {
+		return nil, status.Error(codes.InvalidArgument, "invalid authentication input")
+	}
 	email := strings.ToLower(strings.TrimSpace(request.Email))
 	if err := s.limit(ctx, email, request.ClientIp); err != nil {
 		return nil, err
@@ -156,6 +175,11 @@ func (s *Service) Register(ctx context.Context, request *pb.RegisterRequest) (*p
 	if err != nil || address.Address != email || len(email) > 254 || len(request.Password) < 10 || len(request.Password) > 72 || first == "" || last == "" || len(first) > 200 || len(last) > 200 {
 		return nil, status.Error(codes.InvalidArgument, "valid email, names and a 10-72 byte password are required")
 	}
+	release, err := s.acquireAuth()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	hash, err := bcrypt.GenerateFromPassword([]byte(request.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, s.internal(err)
@@ -197,17 +221,25 @@ func scanUser(row pgx.Row) (*pb.User, error) {
 
 func (s *Service) Authenticate(ctx context.Context, request *pb.AuthenticateRequest) (*pb.Session, error) {
 	email := strings.ToLower(strings.TrimSpace(request.Email))
+	if len(email) > 254 || len(request.Password) > 72 || len(request.ClientIp)>200 {
+		return nil, status.Error(codes.Unauthenticated, "invalid email or password")
+	}
 	if err := s.limit(ctx, email, request.ClientIp); err != nil {
 		return nil, err
 	}
 	if len(request.Password) > 72 {
 		return nil, status.Error(codes.Unauthenticated, "invalid email or password")
 	}
+	release, err := s.acquireAuth()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	var hash string
 	var active bool
 	var user pb.User
 	var created time.Time
-	err := s.DB.QueryRow(ctx, "SELECT u.id::text,u.email,u.first_name,u.last_name,u.created_at,u.active,p.password_hash FROM users u JOIN password_credentials p ON p.user_id=u.id WHERE u.email=$1", email).Scan(&user.Id, &user.Email, &user.FirstName, &user.LastName, &created, &active, &hash)
+	err = s.DB.QueryRow(ctx, "SELECT u.id::text,u.email,u.first_name,u.last_name,u.created_at,u.active,p.password_hash FROM users u JOIN password_credentials p ON p.user_id=u.id WHERE u.email=$1", email).Scan(&user.Id, &user.Email, &user.FirstName, &user.LastName, &created, &active, &hash)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, s.internal(err)
 	}
@@ -308,10 +340,8 @@ func (s *Service) BatchGetUsers(ctx context.Context, request *pb.BatchGetUsersRe
 		return nil, s.internal(err)
 	}
 	rows.Close()
-	for _, user := range result.Users {
-		if err := s.attachAvatar(ctx, user); err != nil {
-			return nil, err
-		}
+	if err := s.attachAvatars(ctx, result.Users); err != nil {
+		return nil, err
 	}
 	return result, nil
 }

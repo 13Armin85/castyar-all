@@ -1,6 +1,11 @@
 # Independent identity developer portal; no application database or credentials.
 services:
   identity-gateway:
+    mem_limit: 160m
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     build:
       context: .
       dockerfile: deploy/Dockerfile.gateway
@@ -24,6 +29,13 @@ services:
     security_opt: [no-new-privileges:true]
 
   identity-web:
+    mem_limit: 320m
+    pids_limit: 256
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     build: ./web
     image: castyar-identity-web:dev
     restart: unless-stopped
@@ -32,6 +44,7 @@ services:
       HOSTNAME: 0.0.0.0
       IDENTITY_GATEWAY_URL: http://identity-gateway:8082
       NEXT_TELEMETRY_DISABLED: "1"
+      NODE_OPTIONS: --max-old-space-size=192
     networks: [rpc]
     ports:
       - target: 3000

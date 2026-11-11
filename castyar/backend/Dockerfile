@@ -3,7 +3,7 @@
 # ---- Build stage -------------------------------------------------------------
 # Runs on the build host's native platform and cross-compiles, so building
 # linux/arm64 images on an amd64 machine (and vice versa) is fast.
-ARG GO_VERSION=1.27.3
+ARG GO_VERSION=1.27.4
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine3.24 AS build
 
 WORKDIR /src
@@ -33,7 +33,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # ---- Runtime stage -----------------------------------------------------------
 FROM alpine:3.24
 
-RUN apk add --no-cache ca-certificates tzdata \
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata \
  && addgroup -S -g 10001 app \
  && adduser -S -D -H -u 10001 -G app -s /sbin/nologin app
 

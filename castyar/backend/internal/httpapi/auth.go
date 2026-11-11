@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"crypto/subtle"
 	"net"
 	"net/http"
 	"time"
@@ -36,7 +37,12 @@ func (a *Application) identityError(w http.ResponseWriter, err error) {
 	}
 }
 
-func clientIP(r *http.Request) string {
+func (a *Application) clientIP(r *http.Request) string {
+	if a.proxyToken != "" && subtle.ConstantTimeCompare([]byte(a.proxyToken), []byte(r.Header.Get("X-Castyar-Proxy-Token"))) == 1 {
+		if ip := net.ParseIP(r.Header.Get("X-Castyar-Client-IP")); ip != nil {
+			return ip.String()
+		}
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
@@ -66,7 +72,7 @@ func (a *Application) register(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &c) {
 		return
 	}
-	session, err := a.identity.API.Register(r.Context(), &pb.RegisterRequest{Email: c.Email, Password: c.Password, FirstName: c.First, LastName: c.Last, ClientIp: clientIP(r)})
+	session, err := a.identity.API.Register(r.Context(), &pb.RegisterRequest{Email: c.Email, Password: c.Password, FirstName: c.First, LastName: c.Last, ClientIp: a.clientIP(r)})
 	if err != nil {
 		a.identityError(w, err)
 		return
@@ -81,7 +87,7 @@ func (a *Application) login(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &c) {
 		return
 	}
-	session, err := a.identity.API.Authenticate(r.Context(), &pb.AuthenticateRequest{Email: c.Email, Password: c.Password, ClientIp: clientIP(r)})
+	session, err := a.identity.API.Authenticate(r.Context(), &pb.AuthenticateRequest{Email: c.Email, Password: c.Password, ClientIp: a.clientIP(r)})
 	if err != nil {
 		a.identityError(w, err)
 		return

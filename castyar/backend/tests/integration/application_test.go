@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"castyar/backend/internal/bootstrap"
+	"castyar/backend/internal/catalog"
 	"castyar/backend/internal/httpapi"
 	"castyar/backend/internal/platform/database"
 	"castyar/backend/internal/platform/logging"
@@ -180,7 +181,9 @@ func TestApplicationFlow(t *testing.T) {
 		t.Fatalf("normalized biography: %q, %v", biography, err)
 	}
 	var jsonColumns, credentialColumns int
-	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb')").Scan(&jsonColumns); err != nil {
+	// Catalog answers intentionally use the three JSON fields added in migration 5.
+	// Other application state and all authentication credentials stay normalized.
+	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb') AND NOT (table_name='profile_catalog' AND column_name IN ('fields','filters') OR table_name='specialties' AND column_name='filters')").Scan(&jsonColumns); err != nil {
 		t.Fatal(err)
 	}
 	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND column_name IN ('password_hash','token_hash')").Scan(&credentialColumns); err != nil {
@@ -248,7 +251,52 @@ func TestApplicationFlow(t *testing.T) {
 	call("POST", "/me/identity", map[string]string{"nid": "0012345678"}, 501)
 	media := upload("images", "", http.StatusCreated)
 	call("GET", "/media/"+strconv.FormatInt(media.ID, 10), nil, 200)
-	s := httpapi.Specialty{Group: "acting", Step: 4, Roles: []string{"بازیگر"}, Abilities: []string{"درام"}, Experience: "interested", Travel: "no", Images: []httpapi.Media{media}, Actor: httpapi.Profile{Langs: []string{"فارسی"}, SpecialAppearanceStatus: "no", Appearance: httpapi.Appearance{Height: "۱ تا ۱٫۳ متر", Weight: "متوسط", Hair: "مشکی", Eyes: "قهوه\u200cای"}}}
+	mediaPath := server.URL + "/api/v1/media/" + strconv.FormatInt(media.ID, 10)
+	getMedia := func(headers map[string]string, want int) *http.Response {
+		t.Helper()
+		req, e := http.NewRequestWithContext(ctx, "GET", mediaPath, nil)
+		if e != nil {
+			t.Fatal(e)
+		}
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		response, e := client.Do(req)
+		if e != nil {
+			t.Fatal(e)
+		}
+		_, _ = io.Copy(io.Discard, response.Body)
+		_ = response.Body.Close()
+		if response.StatusCode != want {
+			t.Fatalf("conditional/range media: got %d want %d", response.StatusCode, want)
+		}
+		return response
+	}
+	first := getMedia(nil, 200)
+	etag := first.Header.Get("ETag")
+	if etag == "" || first.Header.Get("Cache-Control") != "private, no-cache" || first.Header.Get("Vary") != "Cookie" {
+		t.Fatal("private media cache is unsafe")
+	}
+	getMedia(map[string]string{"If-None-Match": etag}, 304)
+	partial := getMedia(map[string]string{"Range": "bytes=0-9"}, 206)
+	if partial.ContentLength != 10 || partial.Header.Get("Content-Range") == "" {
+		t.Fatal("incorrect partial media response")
+	}
+	getMedia(map[string]string{"Range": "bytes=999999999-"}, 416)
+	getMedia(map[string]string{"Range": "bytes=invalid"}, 416)
+	getMedia(map[string]string{"Range": "bytes=0-9", "If-Range": etag}, 206)
+	getMedia(map[string]string{"Range": "bytes=0-9", "If-Range": `"outdated"`}, 200)
+	var beforeSequence, afterSequence int64
+	if err := infra.DB.QueryRow(ctx, "SELECT last_value FROM profiles_id_seq").Scan(&beforeSequence); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 4; i++ {
+		call("GET", "/me", nil, 200)
+	}
+	if err := infra.DB.QueryRow(ctx, "SELECT last_value FROM profiles_id_seq").Scan(&afterSequence); err != nil || beforeSequence != afterSequence {
+		t.Fatal("authenticated reads allocated profile IDs", err)
+	}
+	s := httpapi.Specialty{Group: "acting", Step: 4, Roles: catalog.FindGroup("acting").Jobs[:1], Abilities: []string{"درام"}, Experience: "interested", Travel: "no", Images: []httpapi.Media{media}, Actor: httpapi.Profile{Langs: []string{"فارسی"}, SpecialAppearanceStatus: "no", Appearance: httpapi.Appearance{Height: "۱ تا ۱٫۳ متر", Weight: "متوسط", Hair: "مشکی", Eyes: "قهوه\u200cای"}}}
 	var draft httpapi.Specialty
 	if err := json.Unmarshal(call("POST", "/specialties", s, 200), &draft); err != nil {
 		t.Fatal(err)
@@ -284,5 +332,6 @@ func TestApplicationFlow(t *testing.T) {
 		t.Fatal("theme leaked across users")
 	}
 	call("GET", "/media/"+strconv.FormatInt(media.ID, 10), nil, 404)
+	getMedia(map[string]string{"If-None-Match": etag}, 404)
 	call("PUT", "/specialties/"+strconv.FormatInt(draft.ID, 10)+"?submit=true", s, 404)
 }

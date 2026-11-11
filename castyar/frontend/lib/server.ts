@@ -1,5 +1,6 @@
 import "server-only";
 import type { NextRequest } from "next/server";
+import { isIP } from "node:net";
 export const backendURL = () =>
   process.env.BACKEND_INTERNAL_URL || "http://127.0.0.1:18080";
 const hopHeaders = [
@@ -17,7 +18,12 @@ export async function proxy(request: NextRequest, path: string) {
     host = request.headers.get("host") || new URL(request.url).host;
   if (origin) {
     try {
-      if (new URL(origin).host !== host)
+      const expected = process.env.PUBLIC_ORIGIN || new URL(request.url).origin;
+      if (
+        new URL(origin).host !== host ||
+        origin !== new URL(origin).origin ||
+        new URL(origin).origin !== expected
+      )
         return Response.json(
           { error: "مبدأ درخواست مجاز نیست" },
           { status: 403 },
@@ -30,7 +36,25 @@ export async function proxy(request: NextRequest, path: string) {
     }
   }
   const headers = new Headers(request.headers);
+  // Remove headers named by Connection as well as the standard hop-by-hop set.
+  for (const name of (headers.get("connection") || "").split(","))
+    if (name.trim()) headers.delete(name.trim());
   for (const name of hopHeaders) headers.delete(name);
+  headers.delete("x-castyar-proxy-token");
+  headers.delete("x-castyar-client-ip");
+  const clientIP = request.headers.get("x-real-ip") || "";
+  if (process.env.INTERNAL_PROXY_TOKEN && isIP(clientIP)) {
+    headers.set("X-Castyar-Proxy-Token", process.env.INTERNAL_PROXY_TOKEN);
+    headers.set("X-Castyar-Client-IP", clientIP);
+  }
+  for (const name of [
+    "forwarded",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "x-real-ip",
+  ])
+    headers.delete(name);
   headers.delete("host");
   headers.delete("content-length");
   headers.delete("accept-encoding");
