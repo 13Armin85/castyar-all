@@ -68,6 +68,10 @@ func (a *Application) acceptSession(w http.ResponseWriter, r *http.Request, sess
 }
 
 func (a *Application) register(w http.ResponseWriter, r *http.Request) {
+	if a.phoneAuth {
+		apiError(w, 403, "ثبت‌نام فقط با شماره تلفن و کد پیامکی انجام می‌شود")
+		return
+	}
 	var c credentials
 	if !decodeJSON(w, r, &c) {
 		return
@@ -83,6 +87,10 @@ func (a *Application) register(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, map[string]bool{"ok": true})
 }
 func (a *Application) login(w http.ResponseWriter, r *http.Request) {
+	if a.phoneAuth {
+		apiError(w, 403, "ورود فقط با شماره تلفن و کد پیامکی انجام می‌شود")
+		return
+	}
 	var c credentials
 	if !decodeJSON(w, r, &c) {
 		return
@@ -98,13 +106,18 @@ func (a *Application) login(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 func (a *Application) logout(w http.ResponseWriter, r *http.Request) {
-	cookie, _ := r.Cookie("castyar_session")
-	if _, err := a.identity.API.RevokeSession(r.Context(), &pb.RevokeSessionRequest{Token: cookie.Value}); err != nil {
-		a.identityError(w, err)
+	if a.central != nil {
+		a.centralLogout(w, r)
 		return
 	}
+	remoteRevoked := true
+	if cookie, err := r.Cookie("castyar_session"); err == nil && opaquePattern.MatchString(cookie.Value) {
+		_, err = a.identity.API.RevokeSession(r.Context(), &pb.RevokeSessionRequest{Token: cookie.Value})
+		remoteRevoked = err == nil
+	}
 	http.SetCookie(w, a.sessionCookie("", -1))
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	http.SetCookie(w, a.otpCookie("", -1))
+	writeJSON(w, 200, map[string]bool{"ok": true, "remoteRevoked": remoteRevoked})
 }
 
 func (a *Application) sessionCookie(token string, maxAge int) *http.Cookie {

@@ -11,6 +11,7 @@ import { Icon } from "./icon";
 import { PROVINCES, toEn } from "@/lib/content";
 import { longDate } from "@/lib/calendar";
 import { request } from "@/lib/api";
+import { AccountPhoneAccess } from "./account-phone-access";
 
 function AccountField({
   name,
@@ -113,6 +114,7 @@ export function AccountPage() {
         </span>
       </div>
       <div className="card panel-box rise">
+        <AccountPhoneAccess />
         <section className="p-section" style={sectionStyle(0)}>
           <div className="sec-head">
             <span className="s-ico">

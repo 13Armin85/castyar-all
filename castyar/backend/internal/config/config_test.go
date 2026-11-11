@@ -22,6 +22,17 @@ func validEnv() map[string]string {
 	}
 }
 
+func TestPhoneUIAndPasswordPolicyAreIndependent(t *testing.T) {
+	cfg, err := Load(MapLookup(with(validEnv(), "AUTH_PHONE_UI", "true")))
+	if err != nil || !cfg.PhoneUI || cfg.PhoneAuth {
+		t.Fatal("showing phone UI disabled passwords", err)
+	}
+	cfg, err = Load(MapLookup(with(validEnv(), "AUTH_PHONE_ONLY", "true")))
+	if err != nil || !cfg.PhoneUI || !cfg.PhoneAuth {
+		t.Fatal("verified phone-only activation did not enable phone UI", err)
+	}
+}
+
 func with(base map[string]string, kv ...string) map[string]string {
 	out := make(map[string]string, len(base)+len(kv)/2)
 	for k, v := range base {

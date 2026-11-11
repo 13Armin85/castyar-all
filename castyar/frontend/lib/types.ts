@@ -85,6 +85,7 @@ export interface Me {
   version: number;
   plan: "free" | "silver" | "gold";
   loginEmail: string;
+  loginPhone?: string;
   userId: string;
   nidOk: false;
   preferences: { theme: Theme };

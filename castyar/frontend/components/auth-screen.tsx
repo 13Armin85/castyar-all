@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { request } from "@/lib/api";
+import { PhoneLogin } from "./phone-login";
 import { useApp } from "./app-provider";
 import { GroupPicker, TypeFields, TypePicker } from "./catalog-fields";
 import { fa } from "@/lib/content";
@@ -137,9 +139,29 @@ function Onboarding() {
 }
 export function AuthScreen() {
   const app = useApp(),
+    [authMode, setAuthMode] = useState("loading"),
+    [allowPassword, setAllowPassword] = useState(false),
+    [legacyLogin, setLegacyLogin] = useState(false),
     [register, setRegister] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (app.phase !== "anonymous") return;
+    let active = true;
+    request<{ mode: string; allowPassword?: boolean }>("/auth/config")
+      .then((value) => {
+        if (active) {
+          setAuthMode(value.mode);
+          setAllowPassword(value.allowPassword === true);
+        }
+      })
+      .catch(() => {
+        if (active) setAuthMode("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [app.phase]);
   return (
     <section
       className="auth-screen"
@@ -165,6 +187,39 @@ export function AuthScreen() {
       ) : app.phase === "ready" ? (
         <div className="auth-card card">
           <Onboarding />
+        </div>
+      ) : authMode === "phone" && !(allowPassword && legacyLogin) ? (
+        <div className="auth-card card">
+          <PhoneLogin />
+          {allowPassword && (
+            <>
+              <p>تا فعال‌شدن ارسال پیامک، ورود قبلی هم در دسترس است.</p>
+              <button
+                className="auth-switch"
+                type="button"
+                onClick={() => {
+                  setLegacyLogin(true);
+                  setError("");
+                }}
+              >
+                ورود با روش قبلی
+              </button>
+            </>
+          )}
+        </div>
+      ) : authMode !== "password" &&
+        !(authMode === "phone" && allowPassword && legacyLogin) ? (
+        <div className="auth-card card">
+          <p role="status">
+            {authMode === "error"
+              ? "دریافت تنظیمات ورود ممکن نشد."
+              : "در حال آماده‌سازی ورود…"}
+          </p>
+          {authMode === "error" && (
+            <button className="btn" onClick={() => window.location.reload()}>
+              تلاش دوباره
+            </button>
+          )}
         </div>
       ) : (
         <div className="auth-card card">
@@ -262,6 +317,19 @@ export function AuthScreen() {
           >
             {register ? "حساب دارم؛ ورود" : "حساب ندارم؛ ثبت‌نام"}
           </button>
+          {authMode === "phone" && (
+            <button
+              className="auth-switch"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setLegacyLogin(false);
+                setError("");
+              }}
+            >
+              ورود با شماره موبایل
+            </button>
+          )}
         </div>
       )}
     </section>

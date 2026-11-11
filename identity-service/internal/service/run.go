@@ -34,6 +34,7 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 		return err
 	}
 	defer s.Close()
+	go s.cleanPhoneChallenges(ctx)
 	options := []grpc.ServerOption{grpc.UnaryInterceptor(s.Interceptor), grpc.MaxRecvMsgSize(3 * 1024 * 1024), grpc.MaxSendMsgSize(3 * 1024 * 1024), grpc.MaxConcurrentStreams(16), grpc.MaxHeaderListSize(16 << 10)}
 	if cfg.Certificate != "" {
 		pair, err := tls.LoadX509KeyPair(cfg.Certificate, cfg.PrivateKey)

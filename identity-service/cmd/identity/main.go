@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log/slog"
 	"os"
@@ -21,8 +22,11 @@ func main() {
 }
 
 func run(logger *slog.Logger) error {
-	if len(os.Args) != 2 {
+	if len(os.Args) < 2 {
 		return fmt.Errorf("usage: identity serve | import-legacy")
+	}
+	if os.Args[1] != "phone-start" && os.Args[1] != "phone-verify" && len(os.Args) != 2 {
+		return fmt.Errorf("unexpected identity command arguments")
 	}
 	cfg, err := service.LoadConfig()
 	if err != nil {
@@ -31,6 +35,18 @@ func run(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	switch os.Args[1] {
+	case "phone-start", "phone-verify":
+		flags := flag.NewFlagSet(os.Args[1], flag.ContinueOnError)
+		app := flags.String("app", "castyar", "registered consumer ID")
+		phone := flags.String("phone", "", "intended test phone in E.164 or local Iranian format")
+		purpose := flags.String("purpose", "login", "login or registration")
+		state := flags.String("state", "", "unique private state path")
+		if err := flags.Parse(os.Args[2:]); err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		return service.PhoneAcceptance(ctx, cfg, logger, os.Args[1], *app, *phone, *purpose, *state, os.Stdin, os.Stdout)
 	case "serve":
 		return service.Run(ctx, cfg, logger)
 	case "import-legacy":

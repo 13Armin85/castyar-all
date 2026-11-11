@@ -11,6 +11,7 @@ import (
 	"castyar/backend/internal/httpapi"
 	"castyar/backend/internal/identity"
 	"castyar/backend/internal/platform/storage"
+	"castyar/backend/internal/sharedauth"
 )
 
 // initialize is safe to run again: migrations and bucket creation are idempotent.
@@ -57,6 +58,26 @@ func serve(ctx context.Context, rt deps) error {
 		{Name: "identity", Run: users.Check},
 	}
 	application := httpapi.NewApplication(rt.infra.DB, rt.infra.Redis, rt.infra.Storage, rt.cfg.HTTP.CookieSecure, rt.logger, users, rt.cfg.HTTP.ProxyToken.Reveal())
+	if rt.cfg.SharedAuth.BaseURL != "" {
+		cfg := rt.cfg.SharedAuth
+		central, err := sharedauth.New(sharedauth.Config{BaseURL: cfg.BaseURL, AppID: cfg.AppID, AppKey: cfg.AppKey})
+		if err != nil {
+			return err
+		}
+		defer central.Close()
+		if err = central.Health(ctx); err != nil {
+			return fmt.Errorf("connect shared identity: %w", err)
+		}
+		if err = application.EnableCentralAuth(central, cfg.AppID, cfg.VaultKey); err != nil {
+			return err
+		}
+		checks = append(checks, doctor.Check{Name: "central-identity", Run: central.Health})
+	}
+	if rt.cfg.PhoneAuth {
+		application.EnablePhoneAuth()
+	} else if rt.cfg.PhoneUI {
+		application.EnablePhoneUI()
+	}
 	handler := httpapi.NewHandler(rt.cfg.App.Name, version, checks, 3*time.Second, rt.logger, application)
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp", rt.cfg.HTTP.Addr)

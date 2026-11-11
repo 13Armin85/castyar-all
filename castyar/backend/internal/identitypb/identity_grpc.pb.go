@@ -25,6 +25,8 @@ const (
 	IdentityService_RevokeSession_FullMethodName   = "/identity.v1.IdentityService/RevokeSession"
 	IdentityService_GetUser_FullMethodName         = "/identity.v1.IdentityService/GetUser"
 	IdentityService_BatchGetUsers_FullMethodName   = "/identity.v1.IdentityService/BatchGetUsers"
+	IdentityService_StartPhoneAuth_FullMethodName  = "/identity.v1.IdentityService/StartPhoneAuth"
+	IdentityService_VerifyPhoneAuth_FullMethodName = "/identity.v1.IdentityService/VerifyPhoneAuth"
 )
 
 // IdentityServiceClient is the client API for IdentityService service.
@@ -40,6 +42,8 @@ type IdentityServiceClient interface {
 	RevokeSession(ctx context.Context, in *RevokeSessionRequest, opts ...grpc.CallOption) (*Empty, error)
 	GetUser(ctx context.Context, in *GetUserRequest, opts ...grpc.CallOption) (*User, error)
 	BatchGetUsers(ctx context.Context, in *BatchGetUsersRequest, opts ...grpc.CallOption) (*BatchGetUsersResponse, error)
+	StartPhoneAuth(ctx context.Context, in *StartPhoneAuthRequest, opts ...grpc.CallOption) (*PhoneChallenge, error)
+	VerifyPhoneAuth(ctx context.Context, in *VerifyPhoneAuthRequest, opts ...grpc.CallOption) (*Session, error)
 }
 
 type identityServiceClient struct {
@@ -110,6 +114,26 @@ func (c *identityServiceClient) BatchGetUsers(ctx context.Context, in *BatchGetU
 	return out, nil
 }
 
+func (c *identityServiceClient) StartPhoneAuth(ctx context.Context, in *StartPhoneAuthRequest, opts ...grpc.CallOption) (*PhoneChallenge, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PhoneChallenge)
+	err := c.cc.Invoke(ctx, IdentityService_StartPhoneAuth_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) VerifyPhoneAuth(ctx context.Context, in *VerifyPhoneAuthRequest, opts ...grpc.CallOption) (*Session, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Session)
+	err := c.cc.Invoke(ctx, IdentityService_VerifyPhoneAuth_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IdentityServiceServer is the server API for IdentityService service.
 // All implementations must embed UnimplementedIdentityServiceServer
 // for forward compatibility.
@@ -123,6 +147,8 @@ type IdentityServiceServer interface {
 	RevokeSession(context.Context, *RevokeSessionRequest) (*Empty, error)
 	GetUser(context.Context, *GetUserRequest) (*User, error)
 	BatchGetUsers(context.Context, *BatchGetUsersRequest) (*BatchGetUsersResponse, error)
+	StartPhoneAuth(context.Context, *StartPhoneAuthRequest) (*PhoneChallenge, error)
+	VerifyPhoneAuth(context.Context, *VerifyPhoneAuthRequest) (*Session, error)
 	mustEmbedUnimplementedIdentityServiceServer()
 }
 
@@ -150,6 +176,12 @@ func (UnimplementedIdentityServiceServer) GetUser(context.Context, *GetUserReque
 }
 func (UnimplementedIdentityServiceServer) BatchGetUsers(context.Context, *BatchGetUsersRequest) (*BatchGetUsersResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BatchGetUsers not implemented")
+}
+func (UnimplementedIdentityServiceServer) StartPhoneAuth(context.Context, *StartPhoneAuthRequest) (*PhoneChallenge, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartPhoneAuth not implemented")
+}
+func (UnimplementedIdentityServiceServer) VerifyPhoneAuth(context.Context, *VerifyPhoneAuthRequest) (*Session, error) {
+	return nil, status.Error(codes.Unimplemented, "method VerifyPhoneAuth not implemented")
 }
 func (UnimplementedIdentityServiceServer) mustEmbedUnimplementedIdentityServiceServer() {}
 func (UnimplementedIdentityServiceServer) testEmbeddedByValue()                         {}
@@ -280,6 +312,42 @@ func _IdentityService_BatchGetUsers_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityService_StartPhoneAuth_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartPhoneAuthRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).StartPhoneAuth(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_StartPhoneAuth_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).StartPhoneAuth(ctx, req.(*StartPhoneAuthRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_VerifyPhoneAuth_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VerifyPhoneAuthRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).VerifyPhoneAuth(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_VerifyPhoneAuth_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).VerifyPhoneAuth(ctx, req.(*VerifyPhoneAuthRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IdentityService_ServiceDesc is the grpc.ServiceDesc for IdentityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -310,6 +378,14 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BatchGetUsers",
 			Handler:    _IdentityService_BatchGetUsers_Handler,
+		},
+		{
+			MethodName: "StartPhoneAuth",
+			Handler:    _IdentityService_StartPhoneAuth_Handler,
+		},
+		{
+			MethodName: "VerifyPhoneAuth",
+			Handler:    _IdentityService_VerifyPhoneAuth_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

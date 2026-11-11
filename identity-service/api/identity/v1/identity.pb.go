@@ -65,6 +65,7 @@ type User struct {
 	LastName      string                 `protobuf:"bytes,4,opt,name=last_name,json=lastName,proto3" json:"last_name,omitempty"`
 	CreatedAtUnix int64                  `protobuf:"varint,5,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
 	Avatar        *Avatar                `protobuf:"bytes,6,opt,name=avatar,proto3" json:"avatar,omitempty"`
+	Phone         string                 `protobuf:"bytes,7,opt,name=phone,proto3" json:"phone,omitempty"` // Verified E.164 phone; empty for unlinked legacy accounts.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -141,6 +142,249 @@ func (x *User) GetAvatar() *Avatar {
 	return nil
 }
 
+func (x *User) GetPhone() string {
+	if x != nil {
+		return x.Phone
+	}
+	return ""
+}
+
+type StartPhoneAuthRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Phone               string                 `protobuf:"bytes,1,opt,name=phone,proto3" json:"phone,omitempty"`
+	Purpose             string                 `protobuf:"bytes,2,opt,name=purpose,proto3" json:"purpose,omitempty"` // login or registration; never automatically switched.
+	FirstName           string                 `protobuf:"bytes,3,opt,name=first_name,json=firstName,proto3" json:"first_name,omitempty"`
+	LastName            string                 `protobuf:"bytes,4,opt,name=last_name,json=lastName,proto3" json:"last_name,omitempty"`
+	BrowserBinding      string                 `protobuf:"bytes,5,opt,name=browser_binding,json=browserBinding,proto3" json:"browser_binding,omitempty"` // SHA-256 of a random HttpOnly browser cookie.
+	ClientIp            string                 `protobuf:"bytes,6,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`                   // Supplied only by an authenticated backend.
+	PreviousChallengeId string                 `protobuf:"bytes,7,opt,name=previous_challenge_id,json=previousChallengeId,proto3" json:"previous_challenge_id,omitempty"`
+	SessionToken        string                 `protobuf:"bytes,8,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"` // Required only for linking a legacy logged-in user.
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *StartPhoneAuthRequest) Reset() {
+	*x = StartPhoneAuthRequest{}
+	mi := &file_api_identity_v1_identity_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartPhoneAuthRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartPhoneAuthRequest) ProtoMessage() {}
+
+func (x *StartPhoneAuthRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_identity_v1_identity_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartPhoneAuthRequest.ProtoReflect.Descriptor instead.
+func (*StartPhoneAuthRequest) Descriptor() ([]byte, []int) {
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *StartPhoneAuthRequest) GetPhone() string {
+	if x != nil {
+		return x.Phone
+	}
+	return ""
+}
+
+func (x *StartPhoneAuthRequest) GetPurpose() string {
+	if x != nil {
+		return x.Purpose
+	}
+	return ""
+}
+
+func (x *StartPhoneAuthRequest) GetFirstName() string {
+	if x != nil {
+		return x.FirstName
+	}
+	return ""
+}
+
+func (x *StartPhoneAuthRequest) GetLastName() string {
+	if x != nil {
+		return x.LastName
+	}
+	return ""
+}
+
+func (x *StartPhoneAuthRequest) GetBrowserBinding() string {
+	if x != nil {
+		return x.BrowserBinding
+	}
+	return ""
+}
+
+func (x *StartPhoneAuthRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
+	}
+	return ""
+}
+
+func (x *StartPhoneAuthRequest) GetPreviousChallengeId() string {
+	if x != nil {
+		return x.PreviousChallengeId
+	}
+	return ""
+}
+
+func (x *StartPhoneAuthRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+type PhoneChallenge struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	ChallengeId        string                 `protobuf:"bytes,1,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	ExpiresAtUnix      int64                  `protobuf:"varint,2,opt,name=expires_at_unix,json=expiresAtUnix,proto3" json:"expires_at_unix,omitempty"`
+	ResendAfterSeconds int32                  `protobuf:"varint,3,opt,name=resend_after_seconds,json=resendAfterSeconds,proto3" json:"resend_after_seconds,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *PhoneChallenge) Reset() {
+	*x = PhoneChallenge{}
+	mi := &file_api_identity_v1_identity_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PhoneChallenge) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PhoneChallenge) ProtoMessage() {}
+
+func (x *PhoneChallenge) ProtoReflect() protoreflect.Message {
+	mi := &file_api_identity_v1_identity_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PhoneChallenge.ProtoReflect.Descriptor instead.
+func (*PhoneChallenge) Descriptor() ([]byte, []int) {
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *PhoneChallenge) GetChallengeId() string {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return ""
+}
+
+func (x *PhoneChallenge) GetExpiresAtUnix() int64 {
+	if x != nil {
+		return x.ExpiresAtUnix
+	}
+	return 0
+}
+
+func (x *PhoneChallenge) GetResendAfterSeconds() int32 {
+	if x != nil {
+		return x.ResendAfterSeconds
+	}
+	return 0
+}
+
+type VerifyPhoneAuthRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ChallengeId    string                 `protobuf:"bytes,1,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	Code           string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"` // Five digits, kept as a string including leading zeroes.
+	BrowserBinding string                 `protobuf:"bytes,3,opt,name=browser_binding,json=browserBinding,proto3" json:"browser_binding,omitempty"`
+	ClientIp       string                 `protobuf:"bytes,4,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
+	SessionToken   string                 `protobuf:"bytes,5,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"` // Must prove the same user for a link challenge.
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *VerifyPhoneAuthRequest) Reset() {
+	*x = VerifyPhoneAuthRequest{}
+	mi := &file_api_identity_v1_identity_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyPhoneAuthRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyPhoneAuthRequest) ProtoMessage() {}
+
+func (x *VerifyPhoneAuthRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_identity_v1_identity_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyPhoneAuthRequest.ProtoReflect.Descriptor instead.
+func (*VerifyPhoneAuthRequest) Descriptor() ([]byte, []int) {
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *VerifyPhoneAuthRequest) GetChallengeId() string {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return ""
+}
+
+func (x *VerifyPhoneAuthRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *VerifyPhoneAuthRequest) GetBrowserBinding() string {
+	if x != nil {
+		return x.BrowserBinding
+	}
+	return ""
+}
+
+func (x *VerifyPhoneAuthRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
+	}
+	return ""
+}
+
+func (x *VerifyPhoneAuthRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
 type RegisterRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Email         string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
@@ -154,7 +398,7 @@ type RegisterRequest struct {
 
 func (x *RegisterRequest) Reset() {
 	*x = RegisterRequest{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[2]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -166,7 +410,7 @@ func (x *RegisterRequest) String() string {
 func (*RegisterRequest) ProtoMessage() {}
 
 func (x *RegisterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[2]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -179,7 +423,7 @@ func (x *RegisterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterRequest.ProtoReflect.Descriptor instead.
 func (*RegisterRequest) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{2}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *RegisterRequest) GetEmail() string {
@@ -228,7 +472,7 @@ type AuthenticateRequest struct {
 
 func (x *AuthenticateRequest) Reset() {
 	*x = AuthenticateRequest{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[3]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -240,7 +484,7 @@ func (x *AuthenticateRequest) String() string {
 func (*AuthenticateRequest) ProtoMessage() {}
 
 func (x *AuthenticateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[3]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -253,7 +497,7 @@ func (x *AuthenticateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthenticateRequest.ProtoReflect.Descriptor instead.
 func (*AuthenticateRequest) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{3}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AuthenticateRequest) GetEmail() string {
@@ -288,7 +532,7 @@ type Session struct {
 
 func (x *Session) Reset() {
 	*x = Session{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[4]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -300,7 +544,7 @@ func (x *Session) String() string {
 func (*Session) ProtoMessage() {}
 
 func (x *Session) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[4]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -313,7 +557,7 @@ func (x *Session) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Session.ProtoReflect.Descriptor instead.
 func (*Session) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{4}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Session) GetUser() *User {
@@ -346,7 +590,7 @@ type ValidateSessionRequest struct {
 
 func (x *ValidateSessionRequest) Reset() {
 	*x = ValidateSessionRequest{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[5]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -358,7 +602,7 @@ func (x *ValidateSessionRequest) String() string {
 func (*ValidateSessionRequest) ProtoMessage() {}
 
 func (x *ValidateSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[5]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -371,7 +615,7 @@ func (x *ValidateSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateSessionRequest.ProtoReflect.Descriptor instead.
 func (*ValidateSessionRequest) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{5}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ValidateSessionRequest) GetToken() string {
@@ -390,7 +634,7 @@ type RevokeSessionRequest struct {
 
 func (x *RevokeSessionRequest) Reset() {
 	*x = RevokeSessionRequest{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[6]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -402,7 +646,7 @@ func (x *RevokeSessionRequest) String() string {
 func (*RevokeSessionRequest) ProtoMessage() {}
 
 func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[6]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -415,7 +659,7 @@ func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSessionRequest) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{6}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RevokeSessionRequest) GetToken() string {
@@ -434,7 +678,7 @@ type GetUserRequest struct {
 
 func (x *GetUserRequest) Reset() {
 	*x = GetUserRequest{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[7]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -446,7 +690,7 @@ func (x *GetUserRequest) String() string {
 func (*GetUserRequest) ProtoMessage() {}
 
 func (x *GetUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[7]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -459,7 +703,7 @@ func (x *GetUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserRequest.ProtoReflect.Descriptor instead.
 func (*GetUserRequest) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{7}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetUserRequest) GetId() string {
@@ -478,7 +722,7 @@ type BatchGetUsersRequest struct {
 
 func (x *BatchGetUsersRequest) Reset() {
 	*x = BatchGetUsersRequest{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[8]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -490,7 +734,7 @@ func (x *BatchGetUsersRequest) String() string {
 func (*BatchGetUsersRequest) ProtoMessage() {}
 
 func (x *BatchGetUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[8]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -503,7 +747,7 @@ func (x *BatchGetUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchGetUsersRequest.ProtoReflect.Descriptor instead.
 func (*BatchGetUsersRequest) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{8}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *BatchGetUsersRequest) GetIds() []string {
@@ -522,7 +766,7 @@ type BatchGetUsersResponse struct {
 
 func (x *BatchGetUsersResponse) Reset() {
 	*x = BatchGetUsersResponse{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[9]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -534,7 +778,7 @@ func (x *BatchGetUsersResponse) String() string {
 func (*BatchGetUsersResponse) ProtoMessage() {}
 
 func (x *BatchGetUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[9]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -547,7 +791,7 @@ func (x *BatchGetUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchGetUsersResponse.ProtoReflect.Descriptor instead.
 func (*BatchGetUsersResponse) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{9}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *BatchGetUsersResponse) GetUsers() []*User {
@@ -573,7 +817,7 @@ type Avatar struct {
 
 func (x *Avatar) Reset() {
 	*x = Avatar{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[10]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -585,7 +829,7 @@ func (x *Avatar) String() string {
 func (*Avatar) ProtoMessage() {}
 
 func (x *Avatar) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[10]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -598,7 +842,7 @@ func (x *Avatar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Avatar.ProtoReflect.Descriptor instead.
 func (*Avatar) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{10}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Avatar) GetId() string {
@@ -670,7 +914,7 @@ type SetAvatarRequest struct {
 
 func (x *SetAvatarRequest) Reset() {
 	*x = SetAvatarRequest{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[11]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -682,7 +926,7 @@ func (x *SetAvatarRequest) String() string {
 func (*SetAvatarRequest) ProtoMessage() {}
 
 func (x *SetAvatarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[11]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -695,7 +939,7 @@ func (x *SetAvatarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAvatarRequest.ProtoReflect.Descriptor instead.
 func (*SetAvatarRequest) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{11}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetAvatarRequest) GetSessionToken() string {
@@ -736,7 +980,7 @@ type GetAvatarRequest struct {
 
 func (x *GetAvatarRequest) Reset() {
 	*x = GetAvatarRequest{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[12]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -748,7 +992,7 @@ func (x *GetAvatarRequest) String() string {
 func (*GetAvatarRequest) ProtoMessage() {}
 
 func (x *GetAvatarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[12]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -761,7 +1005,7 @@ func (x *GetAvatarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAvatarRequest.ProtoReflect.Descriptor instead.
 func (*GetAvatarRequest) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{12}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetAvatarRequest) GetUserId() string {
@@ -788,7 +1032,7 @@ type AvatarContent struct {
 
 func (x *AvatarContent) Reset() {
 	*x = AvatarContent{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[13]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -800,7 +1044,7 @@ func (x *AvatarContent) String() string {
 func (*AvatarContent) ProtoMessage() {}
 
 func (x *AvatarContent) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[13]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -813,7 +1057,7 @@ func (x *AvatarContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AvatarContent.ProtoReflect.Descriptor instead.
 func (*AvatarContent) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{13}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AvatarContent) GetAvatar() *Avatar {
@@ -840,7 +1084,7 @@ type DeleteAvatarRequest struct {
 
 func (x *DeleteAvatarRequest) Reset() {
 	*x = DeleteAvatarRequest{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[14]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -852,7 +1096,7 @@ func (x *DeleteAvatarRequest) String() string {
 func (*DeleteAvatarRequest) ProtoMessage() {}
 
 func (x *DeleteAvatarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[14]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -865,7 +1109,7 @@ func (x *DeleteAvatarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAvatarRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAvatarRequest) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{14}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeleteAvatarRequest) GetSessionToken() string {
@@ -895,7 +1139,7 @@ type ImportAvatarRequest struct {
 
 func (x *ImportAvatarRequest) Reset() {
 	*x = ImportAvatarRequest{}
-	mi := &file_api_identity_v1_identity_proto_msgTypes[15]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -907,7 +1151,7 @@ func (x *ImportAvatarRequest) String() string {
 func (*ImportAvatarRequest) ProtoMessage() {}
 
 func (x *ImportAvatarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_identity_v1_identity_proto_msgTypes[15]
+	mi := &file_api_identity_v1_identity_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -920,7 +1164,7 @@ func (x *ImportAvatarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportAvatarRequest.ProtoReflect.Descriptor instead.
 func (*ImportAvatarRequest) Descriptor() ([]byte, []int) {
-	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{15}
+	return file_api_identity_v1_identity_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ImportAvatarRequest) GetUserId() string {
@@ -963,7 +1207,7 @@ var File_api_identity_v1_identity_proto protoreflect.FileDescriptor
 const file_api_identity_v1_identity_proto_rawDesc = "" +
 	"\n" +
 	"\x1eapi/identity/v1/identity.proto\x12\videntity.v1\"\a\n" +
-	"\x05Empty\"\xbd\x01\n" +
+	"\x05Empty\"\xd3\x01\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1d\n" +
@@ -971,7 +1215,28 @@ const file_api_identity_v1_identity_proto_rawDesc = "" +
 	"first_name\x18\x03 \x01(\tR\tfirstName\x12\x1b\n" +
 	"\tlast_name\x18\x04 \x01(\tR\blastName\x12&\n" +
 	"\x0fcreated_at_unix\x18\x05 \x01(\x03R\rcreatedAtUnix\x12+\n" +
-	"\x06avatar\x18\x06 \x01(\v2\x13.identity.v1.AvatarR\x06avatar\"\x9c\x01\n" +
+	"\x06avatar\x18\x06 \x01(\v2\x13.identity.v1.AvatarR\x06avatar\x12\x14\n" +
+	"\x05phone\x18\a \x01(\tR\x05phone\"\xa2\x02\n" +
+	"\x15StartPhoneAuthRequest\x12\x14\n" +
+	"\x05phone\x18\x01 \x01(\tR\x05phone\x12\x18\n" +
+	"\apurpose\x18\x02 \x01(\tR\apurpose\x12\x1d\n" +
+	"\n" +
+	"first_name\x18\x03 \x01(\tR\tfirstName\x12\x1b\n" +
+	"\tlast_name\x18\x04 \x01(\tR\blastName\x12'\n" +
+	"\x0fbrowser_binding\x18\x05 \x01(\tR\x0ebrowserBinding\x12\x1b\n" +
+	"\tclient_ip\x18\x06 \x01(\tR\bclientIp\x122\n" +
+	"\x15previous_challenge_id\x18\a \x01(\tR\x13previousChallengeId\x12#\n" +
+	"\rsession_token\x18\b \x01(\tR\fsessionToken\"\x8d\x01\n" +
+	"\x0ePhoneChallenge\x12!\n" +
+	"\fchallenge_id\x18\x01 \x01(\tR\vchallengeId\x12&\n" +
+	"\x0fexpires_at_unix\x18\x02 \x01(\x03R\rexpiresAtUnix\x120\n" +
+	"\x14resend_after_seconds\x18\x03 \x01(\x05R\x12resendAfterSeconds\"\xba\x01\n" +
+	"\x16VerifyPhoneAuthRequest\x12!\n" +
+	"\fchallenge_id\x18\x01 \x01(\tR\vchallengeId\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\x12'\n" +
+	"\x0fbrowser_binding\x18\x03 \x01(\tR\x0ebrowserBinding\x12\x1b\n" +
+	"\tclient_ip\x18\x04 \x01(\tR\bclientIp\x12#\n" +
+	"\rsession_token\x18\x05 \x01(\tR\fsessionToken\"\x9c\x01\n" +
 	"\x0fRegisterRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1d\n" +
@@ -1027,14 +1292,16 @@ const file_api_identity_v1_identity_proto_rawDesc = "" +
 	"\x04data\x18\x03 \x01(\fR\x04data\x12\x12\n" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
-	"is_current\x18\x05 \x01(\bR\tisCurrent2\xbf\x03\n" +
+	"is_current\x18\x05 \x01(\bR\tisCurrent2\xe0\x04\n" +
 	"\x0fIdentityService\x12>\n" +
 	"\bRegister\x12\x1c.identity.v1.RegisterRequest\x1a\x14.identity.v1.Session\x12F\n" +
 	"\fAuthenticate\x12 .identity.v1.AuthenticateRequest\x1a\x14.identity.v1.Session\x12I\n" +
 	"\x0fValidateSession\x12#.identity.v1.ValidateSessionRequest\x1a\x11.identity.v1.User\x12F\n" +
 	"\rRevokeSession\x12!.identity.v1.RevokeSessionRequest\x1a\x12.identity.v1.Empty\x129\n" +
 	"\aGetUser\x12\x1b.identity.v1.GetUserRequest\x1a\x11.identity.v1.User\x12V\n" +
-	"\rBatchGetUsers\x12!.identity.v1.BatchGetUsersRequest\x1a\".identity.v1.BatchGetUsersResponse2\xa5\x02\n" +
+	"\rBatchGetUsers\x12!.identity.v1.BatchGetUsersRequest\x1a\".identity.v1.BatchGetUsersResponse\x12Q\n" +
+	"\x0eStartPhoneAuth\x12\".identity.v1.StartPhoneAuthRequest\x1a\x1b.identity.v1.PhoneChallenge\x12L\n" +
+	"\x0fVerifyPhoneAuth\x12#.identity.v1.VerifyPhoneAuthRequest\x1a\x14.identity.v1.Session2\xa5\x02\n" +
 	"\rAvatarService\x12?\n" +
 	"\tSetAvatar\x12\x1d.identity.v1.SetAvatarRequest\x1a\x13.identity.v1.Avatar\x12F\n" +
 	"\tGetAvatar\x12\x1d.identity.v1.GetAvatarRequest\x1a\x1a.identity.v1.AvatarContent\x12D\n" +
@@ -1053,52 +1320,59 @@ func file_api_identity_v1_identity_proto_rawDescGZIP() []byte {
 	return file_api_identity_v1_identity_proto_rawDescData
 }
 
-var file_api_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_api_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_api_identity_v1_identity_proto_goTypes = []any{
 	(*Empty)(nil),                  // 0: identity.v1.Empty
 	(*User)(nil),                   // 1: identity.v1.User
-	(*RegisterRequest)(nil),        // 2: identity.v1.RegisterRequest
-	(*AuthenticateRequest)(nil),    // 3: identity.v1.AuthenticateRequest
-	(*Session)(nil),                // 4: identity.v1.Session
-	(*ValidateSessionRequest)(nil), // 5: identity.v1.ValidateSessionRequest
-	(*RevokeSessionRequest)(nil),   // 6: identity.v1.RevokeSessionRequest
-	(*GetUserRequest)(nil),         // 7: identity.v1.GetUserRequest
-	(*BatchGetUsersRequest)(nil),   // 8: identity.v1.BatchGetUsersRequest
-	(*BatchGetUsersResponse)(nil),  // 9: identity.v1.BatchGetUsersResponse
-	(*Avatar)(nil),                 // 10: identity.v1.Avatar
-	(*SetAvatarRequest)(nil),       // 11: identity.v1.SetAvatarRequest
-	(*GetAvatarRequest)(nil),       // 12: identity.v1.GetAvatarRequest
-	(*AvatarContent)(nil),          // 13: identity.v1.AvatarContent
-	(*DeleteAvatarRequest)(nil),    // 14: identity.v1.DeleteAvatarRequest
-	(*ImportAvatarRequest)(nil),    // 15: identity.v1.ImportAvatarRequest
+	(*StartPhoneAuthRequest)(nil),  // 2: identity.v1.StartPhoneAuthRequest
+	(*PhoneChallenge)(nil),         // 3: identity.v1.PhoneChallenge
+	(*VerifyPhoneAuthRequest)(nil), // 4: identity.v1.VerifyPhoneAuthRequest
+	(*RegisterRequest)(nil),        // 5: identity.v1.RegisterRequest
+	(*AuthenticateRequest)(nil),    // 6: identity.v1.AuthenticateRequest
+	(*Session)(nil),                // 7: identity.v1.Session
+	(*ValidateSessionRequest)(nil), // 8: identity.v1.ValidateSessionRequest
+	(*RevokeSessionRequest)(nil),   // 9: identity.v1.RevokeSessionRequest
+	(*GetUserRequest)(nil),         // 10: identity.v1.GetUserRequest
+	(*BatchGetUsersRequest)(nil),   // 11: identity.v1.BatchGetUsersRequest
+	(*BatchGetUsersResponse)(nil),  // 12: identity.v1.BatchGetUsersResponse
+	(*Avatar)(nil),                 // 13: identity.v1.Avatar
+	(*SetAvatarRequest)(nil),       // 14: identity.v1.SetAvatarRequest
+	(*GetAvatarRequest)(nil),       // 15: identity.v1.GetAvatarRequest
+	(*AvatarContent)(nil),          // 16: identity.v1.AvatarContent
+	(*DeleteAvatarRequest)(nil),    // 17: identity.v1.DeleteAvatarRequest
+	(*ImportAvatarRequest)(nil),    // 18: identity.v1.ImportAvatarRequest
 }
 var file_api_identity_v1_identity_proto_depIdxs = []int32{
-	10, // 0: identity.v1.User.avatar:type_name -> identity.v1.Avatar
+	13, // 0: identity.v1.User.avatar:type_name -> identity.v1.Avatar
 	1,  // 1: identity.v1.Session.user:type_name -> identity.v1.User
 	1,  // 2: identity.v1.BatchGetUsersResponse.users:type_name -> identity.v1.User
-	10, // 3: identity.v1.AvatarContent.avatar:type_name -> identity.v1.Avatar
-	2,  // 4: identity.v1.IdentityService.Register:input_type -> identity.v1.RegisterRequest
-	3,  // 5: identity.v1.IdentityService.Authenticate:input_type -> identity.v1.AuthenticateRequest
-	5,  // 6: identity.v1.IdentityService.ValidateSession:input_type -> identity.v1.ValidateSessionRequest
-	6,  // 7: identity.v1.IdentityService.RevokeSession:input_type -> identity.v1.RevokeSessionRequest
-	7,  // 8: identity.v1.IdentityService.GetUser:input_type -> identity.v1.GetUserRequest
-	8,  // 9: identity.v1.IdentityService.BatchGetUsers:input_type -> identity.v1.BatchGetUsersRequest
-	11, // 10: identity.v1.AvatarService.SetAvatar:input_type -> identity.v1.SetAvatarRequest
-	12, // 11: identity.v1.AvatarService.GetAvatar:input_type -> identity.v1.GetAvatarRequest
-	14, // 12: identity.v1.AvatarService.DeleteAvatar:input_type -> identity.v1.DeleteAvatarRequest
-	15, // 13: identity.v1.AvatarService.ImportAvatar:input_type -> identity.v1.ImportAvatarRequest
-	4,  // 14: identity.v1.IdentityService.Register:output_type -> identity.v1.Session
-	4,  // 15: identity.v1.IdentityService.Authenticate:output_type -> identity.v1.Session
-	1,  // 16: identity.v1.IdentityService.ValidateSession:output_type -> identity.v1.User
-	0,  // 17: identity.v1.IdentityService.RevokeSession:output_type -> identity.v1.Empty
-	1,  // 18: identity.v1.IdentityService.GetUser:output_type -> identity.v1.User
-	9,  // 19: identity.v1.IdentityService.BatchGetUsers:output_type -> identity.v1.BatchGetUsersResponse
-	10, // 20: identity.v1.AvatarService.SetAvatar:output_type -> identity.v1.Avatar
-	13, // 21: identity.v1.AvatarService.GetAvatar:output_type -> identity.v1.AvatarContent
-	0,  // 22: identity.v1.AvatarService.DeleteAvatar:output_type -> identity.v1.Empty
-	10, // 23: identity.v1.AvatarService.ImportAvatar:output_type -> identity.v1.Avatar
-	14, // [14:24] is the sub-list for method output_type
-	4,  // [4:14] is the sub-list for method input_type
+	13, // 3: identity.v1.AvatarContent.avatar:type_name -> identity.v1.Avatar
+	5,  // 4: identity.v1.IdentityService.Register:input_type -> identity.v1.RegisterRequest
+	6,  // 5: identity.v1.IdentityService.Authenticate:input_type -> identity.v1.AuthenticateRequest
+	8,  // 6: identity.v1.IdentityService.ValidateSession:input_type -> identity.v1.ValidateSessionRequest
+	9,  // 7: identity.v1.IdentityService.RevokeSession:input_type -> identity.v1.RevokeSessionRequest
+	10, // 8: identity.v1.IdentityService.GetUser:input_type -> identity.v1.GetUserRequest
+	11, // 9: identity.v1.IdentityService.BatchGetUsers:input_type -> identity.v1.BatchGetUsersRequest
+	2,  // 10: identity.v1.IdentityService.StartPhoneAuth:input_type -> identity.v1.StartPhoneAuthRequest
+	4,  // 11: identity.v1.IdentityService.VerifyPhoneAuth:input_type -> identity.v1.VerifyPhoneAuthRequest
+	14, // 12: identity.v1.AvatarService.SetAvatar:input_type -> identity.v1.SetAvatarRequest
+	15, // 13: identity.v1.AvatarService.GetAvatar:input_type -> identity.v1.GetAvatarRequest
+	17, // 14: identity.v1.AvatarService.DeleteAvatar:input_type -> identity.v1.DeleteAvatarRequest
+	18, // 15: identity.v1.AvatarService.ImportAvatar:input_type -> identity.v1.ImportAvatarRequest
+	7,  // 16: identity.v1.IdentityService.Register:output_type -> identity.v1.Session
+	7,  // 17: identity.v1.IdentityService.Authenticate:output_type -> identity.v1.Session
+	1,  // 18: identity.v1.IdentityService.ValidateSession:output_type -> identity.v1.User
+	0,  // 19: identity.v1.IdentityService.RevokeSession:output_type -> identity.v1.Empty
+	1,  // 20: identity.v1.IdentityService.GetUser:output_type -> identity.v1.User
+	12, // 21: identity.v1.IdentityService.BatchGetUsers:output_type -> identity.v1.BatchGetUsersResponse
+	3,  // 22: identity.v1.IdentityService.StartPhoneAuth:output_type -> identity.v1.PhoneChallenge
+	7,  // 23: identity.v1.IdentityService.VerifyPhoneAuth:output_type -> identity.v1.Session
+	13, // 24: identity.v1.AvatarService.SetAvatar:output_type -> identity.v1.Avatar
+	16, // 25: identity.v1.AvatarService.GetAvatar:output_type -> identity.v1.AvatarContent
+	0,  // 26: identity.v1.AvatarService.DeleteAvatar:output_type -> identity.v1.Empty
+	13, // 27: identity.v1.AvatarService.ImportAvatar:output_type -> identity.v1.Avatar
+	16, // [16:28] is the sub-list for method output_type
+	4,  // [4:16] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -1115,7 +1389,7 @@ func file_api_identity_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_identity_v1_identity_proto_rawDesc), len(file_api_identity_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

@@ -513,10 +513,17 @@ function useApplication(initialMe: Me | null) {
     setOnboarding(register);
     await boot();
   }
+  async function completePhoneSignIn(registered: boolean) {
+    setOnboarding(registered);
+    await boot();
+  }
   async function signOut() {
     try {
       await queue.current;
-      await request("/auth/logout", { method: "POST" });
+      const outcome = await request<{ remoteRevoked?: boolean }>(
+        "/auth/logout",
+        { method: "POST" },
+      );
       setAccountDirty(false);
       setProfileDirty(false);
       setLogoutOpen(false);
@@ -531,6 +538,11 @@ function useApplication(initialMe: Me | null) {
       setSpecialties([]);
       setSpecialtyEditor(null);
       setSpecialtyDraft(null);
+      if (outcome.remoteRevoked === false)
+        toast(
+          "از این مرورگر خارج شدید؛ قطع نشست در سرویس مرکزی تأیید نشد.",
+          "info",
+        );
     } catch (error) {
       report(error);
     }
@@ -609,6 +621,7 @@ function useApplication(initialMe: Me | null) {
     toast,
     report,
     signIn,
+    completePhoneSignIn,
     signOut,
     calendarOpen,
     setCalendarOpen,

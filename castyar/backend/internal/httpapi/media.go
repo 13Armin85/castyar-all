@@ -56,7 +56,7 @@ func mediaType(data []byte, video bool) (string, error) {
 
 func (a *Application) uploadMedia(w http.ResponseWriter, r *http.Request) {
 	kind := r.URL.Query().Get("kind")
-	if kind == "avatar" {
+	if kind == "avatar" && a.central == nil {
 		if !r.URL.Query().Has("expected") {
 			query := r.URL.Query()
 			user := r.Context().Value(identityKey{}).(*pb.User)
@@ -68,7 +68,7 @@ func (a *Application) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		a.uploadAvatar(w, r)
 		return
 	}
-	if kind != "gallery" && kind != "awards" && kind != "images" && kind != "videos" && kind != "catalog" {
+	if kind != "gallery" && kind != "awards" && kind != "images" && kind != "videos" && kind != "catalog" && !(kind == "avatar" && a.central != nil) {
 		apiError(w, 422, "نوع فایل نامعتبر است")
 		return
 	}
@@ -140,6 +140,22 @@ func (a *Application) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 403, "فضای فایل\u200cهای حساب پر شده است")
 		return
 	}
+	if kind == "avatar" {
+		var current int64
+		err := tx.QueryRow(r.Context(), "SELECT media_id FROM central_profile_avatars WHERE profile_id=$1", owner).Scan(&current)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			a.failure(w, err)
+			return
+		}
+		expected := ""
+		if current > 0 {
+			expected = localAvatarID(current)
+		}
+		if r.URL.Query().Get("expected") != expected {
+			apiError(w, 409, "آواتار تغییر کرده است؛ صفحه را تازه کنید")
+			return
+		}
+	}
 	_, err = a.storage.S3().PutObject(r.Context(), &s3.PutObjectInput{Bucket: aws.String(a.storage.Bucket()), Key: aws.String(key), Body: bytes.NewReader(data), ContentType: aws.String(contentType)})
 	if err != nil {
 		a.failure(w, err)
@@ -162,11 +178,21 @@ func (a *Application) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, err)
 		return
 	}
+	if kind == "avatar" {
+		if _, err = tx.Exec(r.Context(), "INSERT INTO central_profile_avatars(profile_id,media_id) VALUES($1,$2) ON CONFLICT(profile_id) DO UPDATE SET media_id=excluded.media_id", owner, id); err != nil {
+			a.failure(w, err)
+			return
+		}
+	}
 	if err := tx.Commit(r.Context()); err != nil {
 		a.failure(w, err)
 		return
 	}
 	committed = true
+	if kind == "avatar" {
+		writeJSON(w, 201, Media{ID: id, Name: name, URL: "/api/v1/avatar/" + localAvatarID(id), Done: true})
+		return
+	}
 	writeJSON(w, 201, Media{ID: id, Name: name, URL: fmt.Sprintf("/api/v1/media/%d", id), Done: true})
 }
 
@@ -322,6 +348,16 @@ func (a *Application) deleteMedia(w http.ResponseWriter, r *http.Request) {
 	if referenced {
 		apiError(w, 409, "فایل هنوز به پروفایل یا تخصص متصل است")
 		return
+	}
+	if a.central != nil {
+		if err = tx.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM central_profile_avatars WHERE profile_id=$1 AND media_id=$2)", owner, id).Scan(&referenced); err != nil {
+			a.failure(w, err)
+			return
+		}
+		if referenced {
+			apiError(w, 409, "آواتار فعلی را از بخش آواتار حذف کنید")
+			return
+		}
 	}
 	_, err = a.storage.S3().DeleteObject(r.Context(), &s3.DeleteObjectInput{Bucket: aws.String(a.storage.Bucket()), Key: aws.String(key)})
 	if err != nil {

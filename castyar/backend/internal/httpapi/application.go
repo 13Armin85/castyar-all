@@ -32,7 +32,16 @@ type Application struct {
 	identity    *identity.Client
 	proxyToken  string
 	uploadSlots chan struct{}
+	phoneAuth   bool
+	phoneUI     bool
+	central     *centralAuth
 }
+
+func (a *Application) EnablePhoneAuth() { a.phoneAuth = true }
+
+// EnablePhoneUI shows phone entry while retaining working password access until
+// a real SMS provider has been configured and verified.
+func (a *Application) EnablePhoneUI() { a.phoneUI = true }
 
 func NewApplication(db *pgxpool.Pool, cache *redis.Client, objects *storage.Client, secure bool, logger *slog.Logger, users *identity.Client, proxyToken ...string) *Application {
 	a := &Application{db: db, cache: cache, storage: objects, secure: secure, logger: logger, identity: users, uploadSlots: make(chan struct{}, 2)}
@@ -45,14 +54,24 @@ func NewApplication(db *pgxpool.Pool, cache *redis.Client, objects *storage.Clie
 func (a *Application) Routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(browserRequests)
+	r.Use(a.centralCSRF)
 	r.Get("/catalog/profile-types", serveCatalog(catalog.ProfileTypesJSON))
 	r.Get("/catalog/specialty-groups", serveCatalog(catalog.SpecialtyGroupsJSON))
+	r.Get("/auth/config", a.authConfig)
+	r.Post("/auth/phone/start", a.startPhoneAuth)
+	r.Post("/auth/phone/verify", a.verifyPhoneAuth)
 	r.Post("/auth/register", a.register)
 	r.Post("/auth/login", a.login)
+	r.Post("/auth/logout", a.logout)
+	r.Get("/auth/session", a.centralSession)
+	r.Post("/auth/refresh", a.centralRefresh)
 	r.Group(func(r chi.Router) {
 		r.Use(a.authenticate)
 		r.Use(a.limitUploads)
-		r.Post("/auth/logout", a.logout)
+		r.Post("/auth/sessions/list", a.centralSessions)
+		r.Post("/auth/sessions/revoke", a.centralRevoke)
+		r.Post("/auth/sessions/revoke-many", a.centralRevokeOthers)
+		r.Post("/auth/phone/link/start", a.startPhoneAuth)
 		r.Get("/me", a.me)
 		r.Put("/me", a.updateMe)
 		r.Put("/me/account", a.updateAccount)
@@ -134,6 +153,10 @@ func userID(r *http.Request) int64 { return r.Context().Value(userKey{}).(int64)
 
 func (a *Application) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a.central != nil {
+			a.centralAuthenticate(next).ServeHTTP(w, r)
+			return
+		}
 		cookie, err := r.Cookie("castyar_session")
 		if err != nil || len(cookie.Value) != 64 {
 			apiError(w, 401, "ابتدا وارد حساب شوید")
@@ -189,7 +212,7 @@ func (a *Application) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	profile.Avatar = avatarURL(user.Avatar)
-	writeJSON(w, 200, map[string]any{"account": account, "profile": profile, "plan": plan, "version": version, "loginEmail": user.Email, "userId": user.Id, "nidOk": false, "preferences": preferences})
+	writeJSON(w, 200, map[string]any{"account": account, "profile": profile, "plan": plan, "version": version, "loginEmail": user.Email, "loginPhone": user.Phone, "userId": user.Id, "nidOk": false, "preferences": preferences})
 }
 
 func (a *Application) updateMe(w http.ResponseWriter, r *http.Request) {

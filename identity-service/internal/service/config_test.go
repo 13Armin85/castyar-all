@@ -72,3 +72,13 @@ func TestInterceptorRequiresServiceCredential(t *testing.T) {
 		t.Fatal("authorized call did not reach handler")
 	}
 }
+
+func TestPhoneOnlyRequiresProviderSecrets(t *testing.T) {
+	setTestConfig(t)
+	t.Setenv("SMSIR_API_KEY_FILE", "")
+	t.Setenv("IDENTITY_OTP_SECRET_FILE", "")
+	t.Setenv("IDENTITY_PHONE_ONLY", "true")
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("phone-only startup accepted an unconfigured provider")
+	}
+}

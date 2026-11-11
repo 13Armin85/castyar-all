@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -35,6 +37,13 @@ func (a *Application) avatarError(w http.ResponseWriter, err error) {
 }
 
 func (a *Application) uploadAvatar(w http.ResponseWriter, r *http.Request) {
+	if a.central != nil {
+		q := r.URL.Query()
+		q.Set("kind", "avatar")
+		r.URL.RawQuery = q.Encode()
+		a.uploadMedia(w, r)
+		return
+	}
 	const limit = 2 * 1024 * 1024
 	r.Body = http.MaxBytesReader(w, r.Body, limit+1024*1024)
 	reader, err := r.MultipartReader()
@@ -72,6 +81,10 @@ func (a *Application) uploadAvatar(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Application) getAvatar(w http.ResponseWriter, r *http.Request) {
+	if a.central != nil {
+		a.centralAvatar(w, r, false)
+		return
+	}
 	u := r.Context().Value(identityKey{}).(*pb.User)
 	if u.Avatar == nil || u.Avatar.Id != chi.URLParam(r, "id") {
 		apiError(w, 404, "آواتار یافت نشد")
@@ -90,6 +103,10 @@ func (a *Application) getAvatar(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Application) deleteAvatar(w http.ResponseWriter, r *http.Request) {
+	if a.central != nil {
+		a.centralAvatar(w, r, true)
+		return
+	}
 	u := r.Context().Value(identityKey{}).(*pb.User)
 	if u.Avatar == nil || u.Avatar.Id != chi.URLParam(r, "id") {
 		apiError(w, 404, "آواتار یافت نشد")
@@ -101,4 +118,31 @@ func (a *Application) deleteAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func localAvatarID(id int64) string { return "local-" + strconv.FormatInt(id, 10) }
+func (a *Application) centralAvatar(w http.ResponseWriter, r *http.Request, remove bool) {
+	u := r.Context().Value(identityKey{}).(*pb.User)
+	id := chi.URLParam(r, "id")
+	if u.Avatar == nil || u.Avatar.Id != id || !strings.HasPrefix(id, "local-") {
+		apiError(w, 404, "آواتار یافت نشد")
+		return
+	}
+	mediaID, err := strconv.ParseInt(strings.TrimPrefix(id, "local-"), 10, 64)
+	if err != nil || mediaID < 1 {
+		apiError(w, 404, "آواتار یافت نشد")
+		return
+	}
+	if remove {
+		if _, err = a.db.Exec(r.Context(), "DELETE FROM central_profile_avatars WHERE profile_id=$1 AND media_id=$2", userID(r), mediaID); err != nil {
+			a.failure(w, err)
+			return
+		}
+	}
+	chi.RouteContext(r.Context()).URLParams.Add("id", strconv.FormatInt(mediaID, 10))
+	if remove {
+		a.deleteMedia(w, r)
+	} else {
+		a.getMedia(w, r)
+	}
 }

@@ -38,6 +38,7 @@ type Service struct {
 	logger      *slog.Logger
 	authSlots   chan struct{}
 	avatarSlots chan struct{}
+	sms         smsSender
 }
 
 func Open(ctx context.Context, cfg Config, logger *slog.Logger) (*Service, error) {
@@ -52,6 +53,7 @@ func Open(ctx context.Context, cfg Config, logger *slog.Logger) (*Service, error
 	}
 	r := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr, Password: cfg.RedisPassword, DialTimeout: 5 * time.Second, ReadTimeout: 3 * time.Second, WriteTimeout: 3 * time.Second})
 	s := &Service{DB: db, Redis: r, cfg: cfg, logger: logger, authSlots: make(chan struct{}, 2), avatarSlots: make(chan struct{}, 2)}
+	s.sms = newSMSIR(cfg)
 	if err := s.Ready(ctx); err != nil {
 		s.Close()
 		return nil, err
@@ -163,6 +165,9 @@ func (s *Service) session(ctx context.Context, q executor, user *pb.User) (*pb.S
 }
 
 func (s *Service) Register(ctx context.Context, request *pb.RegisterRequest) (*pb.Session, error) {
+	if s.cfg.PhoneOnly {
+		return nil, status.Error(codes.PermissionDenied, "password authentication is disabled; use phone verification")
+	}
 	if len(request.Email) > 254 || len(request.ClientIp) > 200 {
 		return nil, status.Error(codes.InvalidArgument, "invalid authentication input")
 	}
@@ -214,14 +219,17 @@ func (s *Service) Register(ctx context.Context, request *pb.RegisterRequest) (*p
 func scanUser(row pgx.Row) (*pb.User, error) {
 	var user pb.User
 	var created time.Time
-	err := row.Scan(&user.Id, &user.Email, &user.FirstName, &user.LastName, &created)
+	err := row.Scan(&user.Id, &user.Email, &user.FirstName, &user.LastName, &created, &user.Phone)
 	user.CreatedAtUnix = created.Unix()
 	return &user, err
 }
 
 func (s *Service) Authenticate(ctx context.Context, request *pb.AuthenticateRequest) (*pb.Session, error) {
+	if s.cfg.PhoneOnly {
+		return nil, status.Error(codes.PermissionDenied, "password authentication is disabled; use phone verification")
+	}
 	email := strings.ToLower(strings.TrimSpace(request.Email))
-	if len(email) > 254 || len(request.Password) > 72 || len(request.ClientIp)>200 {
+	if len(email) > 254 || len(request.Password) > 72 || len(request.ClientIp) > 200 {
 		return nil, status.Error(codes.Unauthenticated, "invalid email or password")
 	}
 	if err := s.limit(ctx, email, request.ClientIp); err != nil {
@@ -273,7 +281,7 @@ func (s *Service) ValidateSession(ctx context.Context, request *pb.ValidateSessi
 	if err != nil {
 		return nil, err
 	}
-	user, err := scanUser(s.DB.QueryRow(ctx, `SELECT u.id::text,u.email,u.first_name,u.last_name,u.created_at FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.client_id=$2 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.active`, hash, clientID(ctx)))
+	user, err := scanUser(s.DB.QueryRow(ctx, `SELECT u.id::text,COALESCE(u.email,''),u.first_name,u.last_name,u.created_at,COALESCE(u.phone,'') FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.client_id=$2 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.active`, hash, clientID(ctx)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, status.Error(codes.Unauthenticated, "session expired or revoked")
 	}
@@ -301,7 +309,7 @@ func (s *Service) GetUser(ctx context.Context, request *pb.GetUserRequest) (*pb.
 	if _, err := uuid.Parse(request.Id); err != nil {
 		return nil, status.Error(codes.InvalidArgument, "invalid user UUID")
 	}
-	user, err := scanUser(s.DB.QueryRow(ctx, "SELECT id::text,email,first_name,last_name,created_at FROM users WHERE id=$1 AND active", request.Id))
+	user, err := scanUser(s.DB.QueryRow(ctx, "SELECT id::text,COALESCE(email,''),first_name,last_name,created_at,COALESCE(phone,'') FROM users WHERE id=$1 AND active", request.Id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, status.Error(codes.NotFound, "user not found")
 	}
@@ -323,7 +331,7 @@ func (s *Service) BatchGetUsers(ctx context.Context, request *pb.BatchGetUsersRe
 			return nil, status.Error(codes.InvalidArgument, "invalid user UUID")
 		}
 	}
-	rows, err := s.DB.Query(ctx, "SELECT id::text,email,first_name,last_name,created_at FROM users WHERE id=ANY($1::uuid[]) AND active ORDER BY id", request.Ids)
+	rows, err := s.DB.Query(ctx, "SELECT id::text,COALESCE(email,''),first_name,last_name,created_at,COALESCE(phone,'') FROM users WHERE id=ANY($1::uuid[]) AND active ORDER BY id", request.Ids)
 	if err != nil {
 		return nil, s.internal(err)
 	}

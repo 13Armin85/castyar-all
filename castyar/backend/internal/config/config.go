@@ -41,12 +41,22 @@ const (
 
 // Config is the complete validated configuration.
 type Config struct {
-	App      App
-	Database Database
-	Redis    Redis
-	Storage  Storage
-	HTTP     HTTP
-	Identity Identity
+	App        App
+	Database   Database
+	Redis      Redis
+	Storage    Storage
+	HTTP       HTTP
+	Identity   Identity
+	PhoneAuth  bool
+	PhoneUI    bool
+	SharedAuth SharedAuth
+}
+
+type SharedAuth struct {
+	BaseURL  string
+	AppID    string
+	AppKey   Secret
+	VaultKey Secret
 }
 
 // HTTP contains the server's listening address.
@@ -85,6 +95,15 @@ func Load(lookup Lookup) (Config, error) {
 		Identity: parseIdentity(p, app.Env),
 	}
 	cfg.HTTP.CookieSecure = p.boolean("COOKIE_SECURE", app.IsProduction())
+	cfg.PhoneAuth = p.boolean("AUTH_PHONE_ONLY", false)
+	cfg.PhoneUI = p.boolean("AUTH_PHONE_UI", false) || cfg.PhoneAuth
+	cfg.SharedAuth = SharedAuth{BaseURL: p.str("IDENTITY_BASE_URL", ""), AppID: p.str("IDENTITY_APP_ID", ""), AppKey: Secret(p.str("IDENTITY_APP_KEY", "")), VaultKey: Secret(p.str("IDENTITY_TOKEN_VAULT_KEY", ""))}
+	if cfg.SharedAuth.BaseURL != "" {
+		if !cfg.SharedAuth.AppKey.IsSet() || !cfg.SharedAuth.VaultKey.IsSet() || cfg.SharedAuth.AppID == "" {
+			p.fail("IDENTITY_BASE_URL", "requires dedicated app credentials and token vault key")
+		}
+		cfg.PhoneAuth, cfg.PhoneUI = true, true
+	}
 	if app.IsProduction() && !cfg.HTTP.CookieSecure {
 		p.fail("COOKIE_SECURE", "must be true in production")
 	}

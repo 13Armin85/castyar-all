@@ -1,5 +1,9 @@
 # Independent identity service
 
+Phone/SMS login, secure OTPs, legacy account linking and SMS.ir activation:
+[PHONE_AUTH.md](PHONE_AUTH.md). Phone-only mode disables the password RPCs;
+existing user UUIDs, sessions, avatars and application data are preserved.
+
 Standalone Go module and Docker Compose project. This directory can be copied to
 its own repository and deployed without Castyar source code, application tables,
 Redis, MinIO or frontend. Applications consume its versioned Protobuf/gRPC API.

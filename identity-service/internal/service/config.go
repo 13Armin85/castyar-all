@@ -16,6 +16,10 @@ type Config struct {
 	ClientTokens                                       map[string]string
 	SessionTTL                                         time.Duration
 	AvatarImportClients                                map[string]bool
+	PhoneOnly                                          bool
+	SMSKey, OTPSecret                                  privateSecret
+	SMSTemplate                                        int
+	SMSParameter                                       string
 }
 
 func env(key, fallback string) string {
@@ -81,6 +85,32 @@ func LoadConfig() (Config, error) {
 	}
 	if _, _, err := net.SplitHostPort(c.HTTPAddr); err != nil {
 		return c, errors.New("invalid IDENTITY_HTTP_ADDR")
+	}
+	c.PhoneOnly, err = strconv.ParseBool(env("IDENTITY_PHONE_ONLY", "false"))
+	if err != nil {
+		return c, errors.New("invalid IDENTITY_PHONE_ONLY")
+	}
+	c.SMSTemplate, err = strconv.Atoi(env("SMSIR_TEMPLATE_ID", "284160"))
+	if err != nil || c.SMSTemplate < 1 {
+		return c, errors.New("invalid SMSIR_TEMPLATE_ID")
+	}
+	c.SMSParameter = env("SMSIR_PARAMETER", "CODE")
+	if c.SMSParameter != "CODE" {
+		return c, errors.New("SMSIR_PARAMETER must be CODE")
+	}
+	c.SMSKey, err = readPrivateSecret(os.Getenv("SMSIR_API_KEY_FILE"))
+	if err != nil {
+		return c, err
+	}
+	c.OTPSecret, err = readPrivateSecret(os.Getenv("IDENTITY_OTP_SECRET_FILE"))
+	if err != nil {
+		return c, err
+	}
+	if c.SMSKey != "" && c.OTPSecret == "" {
+		return c, errors.New("IDENTITY_OTP_SECRET_FILE is required for SMS")
+	}
+	if c.PhoneOnly && (c.SMSKey == "" || c.OTPSecret == "") {
+		return c, errors.New("phone-only activation requires configured SMS and OTP secrets")
 	}
 	return c, nil
 }
