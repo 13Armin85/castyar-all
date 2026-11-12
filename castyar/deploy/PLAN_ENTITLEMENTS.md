@@ -6,6 +6,7 @@ and gold have identical permissions; their badge colors and labels differ.
 | Access | Free | Silver | Gold |
 | --- | --- | --- | --- |
 | Specialties | 1 | No plan count limit | No plan count limit |
+| Job titles within a specialty | 1 | Multiple API titles | Multiple API titles |
 | Images per specialty | 5 | 20 | 20 |
 | Videos per specialty | 1 | No plan count limit | No plan count limit |
 | Public gallery | 5 | 20 | 20 |
@@ -13,6 +14,12 @@ and gold have identical permissions; their badge colors and labels differ.
 | Apply to calls | By organizer invitation | Yes | Yes |
 | My Jobs | Invited calls | Invitations and submitted requests | Invitations and submitted requests |
 | Projects/groups navigation | Hidden; direct route shows dashboard | Visible | Visible |
+
+For the current API-driven specialty form, field formats and file capacities
+follow the supplied API definitions (`options.max`) for every plan. The old
+specialty image/video rows above describe the legacy media fields only. See
+[the specialty API contract](SPECIALTY_API.md). Public gallery/awards limits
+and call permissions are unchanged.
 
 Source: `app.js` (`applyPlan`, `limitOf`, `route`), `specialties.js`
 (`free`, `mediaLimit`, `bind`, `mediaSection`), and `jobs.js`

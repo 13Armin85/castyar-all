@@ -361,4 +361,50 @@ func TestOpportunityDiscoveryAndSpecialtyTitles(t *testing.T) {
 	}
 	call("PUT", uninvitedPath+"/draft", map[string]any{}, 403)
 	call("POST", "/specialties", httpapi.Specialty{Group: "directing", Step: 1}, 403)
+	// The complete JSON catalog is transported unchanged, never a shortened list.
+	if !bytes.Equal(call("GET", "/catalog/profile-types", nil, 200), catalog.ProfileTypesJSON) || !bytes.Equal(call("GET", "/catalog/specialty-groups", nil, 200), catalog.SpecialtyGroupsJSON) {
+		t.Fatal("catalog API changed the supplied JSON")
+	}
+	apiJar, _ := cookiejar.New(nil)
+	client = &http.Client{Jar: apiJar, Timeout: 20 * time.Second}
+	call("POST", "/auth/register", map[string]string{"email": "specialty-api@example.test", "password": "specialty-api-password"}, 201)
+	_ = json.Unmarshal(call("GET", "/me", nil, 200), &me)
+	var apiOwner int64
+	if err := infra.DB.QueryRow(ctx, "SELECT id FROM profiles WHERE identity_user_id=$1", me.UserID).Scan(&apiOwner); err != nil {
+		t.Fatal(err)
+	}
+	apiSpecialty := httpapi.Specialty{Group: "acting", Roles: catalog.FindGroup("acting").Jobs[:1], Step: 2, Catalog: &catalog.Profile{TypeID: 2, SubtypeIDs: []int64{8}, Fields: map[string]json.RawMessage{}}}
+	var apiSaved httpapi.Specialty
+	_ = json.Unmarshal(call("POST", "/specialties", apiSpecialty, 200), &apiSaved)
+	apiSpecialty.ID = apiSaved.ID
+	apiPath := fmt.Sprintf("/specialties/%d?submit=true", apiSaved.ID)
+	call("PUT", apiPath, apiSpecialty, 422)
+	apiSpecialty.Catalog.Fields["first_name"] = json.RawMessage(`"API"`)
+	apiSpecialty.Catalog.Fields["last_name"] = json.RawMessage(`"Artist"`)
+	apiSpecialty.Catalog.Fields["height"] = json.RawMessage(`"172"`)
+	var apiMedia []catalog.Media
+	for i := 0; i < 6; i++ {
+		var mediaID int64
+		if err := infra.DB.QueryRow(ctx, "INSERT INTO media(profile_id,kind,object_key,name,content_type,size) VALUES($1,'catalog',$2,'photo.png','image/png',100) RETURNING id", apiOwner, fmt.Sprintf("test/api/%d", i)).Scan(&mediaID); err != nil {
+			t.Fatal(err)
+		}
+		apiMedia = append(apiMedia, catalog.Media{ID: mediaID, URL: fmt.Sprintf("/api/v1/media/%d", mediaID), Name: "photo.png", Done: true})
+	}
+	apiSpecialty.Catalog.Fields["photo_gallery"], _ = json.Marshal(apiMedia)
+	// API field max=50 remains intact, including on free. Only title/count are restricted.
+	call("PUT", apiPath, apiSpecialty, 200)
+	_ = json.Unmarshal(call("GET", "/specialties", nil, 200), &records)
+	if len(records) != 1 || records[0].Catalog == nil || string(records[0].Catalog.Fields["height"]) != `"172"` || records[0].Catalog.SubtypeIDs[0] != 8 {
+		t.Fatal("API answers did not survive persistence")
+	}
+	call("DELETE", fmt.Sprintf("/media/%d", apiMedia[0].ID), nil, 409)
+	apiSpecialty.Roles = catalog.FindGroup("acting").Jobs[:2]
+	call("PUT", apiPath, apiSpecialty, 422)
+	apiSpecialty.Roles = apiSpecialty.Roles[:1]
+	call("POST", "/specialties", apiSpecialty, 403)
+	if _, err := infra.DB.Exec(ctx, "UPDATE profiles SET plan='silver' WHERE id=$1", apiOwner); err != nil {
+		t.Fatal(err)
+	}
+	apiSpecialty.Roles = catalog.FindGroup("acting").Jobs[:2]
+	call("POST", "/specialties", apiSpecialty, 200)
 }

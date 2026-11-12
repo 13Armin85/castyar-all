@@ -71,6 +71,7 @@ const groups = require('../backend/internal/catalog/data/specialty-groups.json')
     await page.locator('#addSpecialty').click();
     await page.locator('[data-job-group=acting]').click();
     assert.ok(await page.locator('[data-role-tag]').count()>0);
+    await page.locator('[data-role-tag]').first().click();
     await page.locator('#skillNext').click();
     await page.locator('#skillSheet .skill-sheet[data-step="2"]').waitFor();
     assert.ok(await page.locator('#skillSheet .appearance-grid').count()>0);

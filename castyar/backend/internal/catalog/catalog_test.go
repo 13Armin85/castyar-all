@@ -60,6 +60,33 @@ func TestAccepted(t *testing.T) {
 	}
 }
 
+func TestCatalogDoesNotInventOptionsOrFileLimits(t *testing.T) {
+	var critic *ProfileType
+	for i := range Types {
+		if Types[i].Slug == "film_critic" {
+			critic = &Types[i]
+		}
+	}
+	if critic == nil {
+		t.Fatal("critic API type missing")
+	}
+	p := Profile{TypeID: critic.ID, Fields: map[string]json.RawMessage{"accepts_paid_reviews": raw("yes")}}
+	if ValidateProfile(p) == nil {
+		t.Fatal("an invented yes/no option was accepted")
+	}
+	if MediaLimit(Field{Type: "file"}) != 0 {
+		t.Fatal("an unspecified file cap was invented")
+	}
+	p = Profile{TypeID: 2, Fields: map[string]json.RawMessage{"photo_gallery": raw(make([]Media, 50))}}
+	if err := ValidateProfile(p); err != nil {
+		t.Fatal(err)
+	}
+	p.Fields["photo_gallery"] = raw(make([]Media, 51))
+	if ValidateProfile(p) == nil {
+		t.Fatal("API max=50 was ignored")
+	}
+}
+
 func TestProfileClassificationDoesNotRequireSpecialtyAnswers(t *testing.T) {
 	p := Profile{TypeID: 2, SubtypeIDs: []int64{8, 10}}
 	if err := ValidateProfile(p); err != nil {

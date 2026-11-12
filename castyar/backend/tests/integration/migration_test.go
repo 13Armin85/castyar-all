@@ -100,7 +100,26 @@ func TestLegacyMigrationPreservesAccountsAndDocuments(t *testing.T) {
 	if _, err := pool.Exec(ctx, "INSERT INTO notifications(user_id,title) VALUES($1,'اعلان قبلی')", owner); err != nil {
 		t.Fatal(err)
 	}
-	current, err := database.NewMigrator(pool, filepath.Join("..", "..", "migrations"))
+	// Avatar transfer precedes central-auth migration 9, which intentionally
+	// replaces the legacy avatar constraint. Exercise the real upgrade order.
+	preCentralDir := t.TempDir()
+	entries, err := os.ReadDir(filepath.Join("..", "..", "migrations"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.Name() >= "00009_" {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join("..", "..", "migrations", entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(preCentralDir, entry.Name()), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	current, err := database.NewMigrator(pool, preCentralDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,6 +203,16 @@ func TestLegacyMigrationPreservesAccountsAndDocuments(t *testing.T) {
 	if _, err := objects.S3().HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(objects.Bucket()), Key: aws.String("legacy/avatar")}); err == nil {
 		t.Fatal("legacy avatar object retained")
 	}
+	latest, err := database.NewMigrator(pool, filepath.Join("..", "..", "migrations"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := latest.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := latest.Close(); err != nil {
+		t.Fatal(err)
+	}
 	app := httpapi.NewApplication(pool, nil, nil, false, logging.Discard(), identity.client)
 	server := httptest.NewServer(httpapi.NewHandler("test", "test", nil, time.Second, logging.Discard(), app))
 	defer server.Close()
@@ -251,7 +280,7 @@ func TestLegacyMigrationPreservesAccountsAndDocuments(t *testing.T) {
 		t.Fatal(err)
 	}
 	var jsonColumns int
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb') AND NOT (table_name='profile_catalog' AND column_name IN ('fields','filters') OR table_name='specialties' AND column_name='filters' OR table_name='job_calls' AND column_name='application_schema' OR table_name IN ('job_application_drafts','job_applications') AND column_name='payload')").Scan(&jsonColumns); err != nil || jsonColumns != 0 {
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb') AND NOT (table_name='profile_catalog' AND column_name IN ('fields','filters') OR table_name='specialties' AND column_name IN ('filters','catalog') OR table_name='job_calls' AND column_name='application_schema' OR table_name IN ('job_application_drafts','job_applications') AND column_name='payload')").Scan(&jsonColumns); err != nil || jsonColumns != 0 {
 		t.Fatalf("document state survived normalization: %d, %v", jsonColumns, err)
 	}
 }

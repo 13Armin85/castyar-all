@@ -141,7 +141,7 @@ func personalJobFilters(ctx context.Context, q queryer, owner int64, now time.Ti
 		add(g)
 		if e == "experienced" {
 			p.Experience = "experienced"
-		} else if p.Experience == "" {
+		} else if e == "interested" && p.Experience == "" {
 			p.Experience = "beginner"
 		}
 	}

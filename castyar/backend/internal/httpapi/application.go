@@ -378,9 +378,6 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &s) {
 		return
 	}
-	if s.Catalog != nil {
-		s.Catalog.GroupID, s.Catalog.Jobs, s.Catalog.Filters = s.Group, s.Roles, s.Filters
-	}
 	submit := r.URL.Query().Get("submit") == "true"
 	var id int64
 	if raw := chi.URLParam(r, "id"); raw != "" {
@@ -404,7 +401,8 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 	}
 	var oldStatus string
 	if id != 0 {
-		err = tx.QueryRow(r.Context(), "SELECT status FROM specialties WHERE id=$1 AND profile_id=$2", id, userID(r)).Scan(&oldStatus)
+		var storedCatalog []byte
+		err = tx.QueryRow(r.Context(), "SELECT status,catalog FROM specialties WHERE id=$1 AND profile_id=$2", id, userID(r)).Scan(&oldStatus, &storedCatalog)
 		if errors.Is(err, pgx.ErrNoRows) {
 			apiError(w, 404, "تخصص یافت نشد")
 			return
@@ -413,10 +411,20 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 			a.failure(w, err)
 			return
 		}
+		// Older clients cannot silently remove API answers or bypass their validation.
+		if s.Catalog == nil && len(storedCatalog) > 0 {
+			if err := json.Unmarshal(storedCatalog, &s.Catalog); err != nil {
+				a.failure(w, err)
+				return
+			}
+		}
 		if !submit && oldStatus == "submitted" {
 			apiError(w, 409, "برای ویرایش تخصص ثبت\u200cشده، همه مراحل را تکمیل و ارسال کنید")
 			return
 		}
+	}
+	if s.Catalog != nil {
+		s.Catalog.GroupID, s.Catalog.Jobs, s.Catalog.Filters = s.Group, s.Roles, s.Filters
 	}
 	if err := validateSpecialty(s, submit, plan); err != nil {
 		apiError(w, 422, err.Error())

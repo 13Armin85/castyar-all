@@ -3,6 +3,7 @@ export interface Entitlements {
   id: PlanID;
   name: string;
   specialties: number | null;
+  specialtyRoles: number | null;
   specialtyImages: number;
   specialtyVideos: number | null;
   publicGallery: number;
@@ -18,6 +19,7 @@ export const FREE_ENTITLEMENTS: Entitlements = {
   id: "free",
   name: "پلن رایگان",
   specialties: 1,
+  specialtyRoles: 1,
   specialtyImages: 5,
   specialtyVideos: 1,
   publicGallery: 5,

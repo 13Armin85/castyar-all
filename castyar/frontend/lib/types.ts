@@ -53,7 +53,6 @@ export interface Profile {
   catalog?: CatalogProfile;
 }
 export interface Specialty {
-
   /** Per-specialty answers from the catalog APIs, independent of public profile. */
   catalog?: CatalogProfile;
   reviewStatus?: "review" | "active" | "revision";
@@ -140,6 +139,9 @@ export function normaliseProfile(input: Partial<Profile> = {}): Profile {
 export function normaliseSpecialty(input: Specialty): Specialty {
   return {
     ...input,
+    ...(input.catalog
+      ? { catalog: normaliseCatalogProfile(input.catalog) }
+      : {}),
     actor: normaliseProfile(input.actor),
     roles: input.roles || [],
     filters: input.filters || {},

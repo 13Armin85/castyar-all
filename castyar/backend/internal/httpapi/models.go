@@ -157,7 +157,7 @@ func validateProfile(p Profile, plan string) error {
 
 func validateSpecialty(s Specialty, submit bool, plan string) error {
 	limits := membership.For(plan)
-	if limits.ID == "free" && len(s.Roles) > 1 {
+	if membership.Exceeded(limits.SpecialtyRoles, len(s.Roles)) {
 		return errors.New("در پلن رایگان فقط یک عنوان شغلی قابل انتخاب است")
 	}
 	if len(s.Images) > limits.SpecialtyImages || membership.Exceeded(limits.SpecialtyVideos, len(s.Videos)) {

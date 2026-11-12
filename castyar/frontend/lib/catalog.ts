@@ -113,21 +113,16 @@ export function fieldsOf(type: ProfileType | undefined, subtypeIds: number[]) {
   return [...type.fields, ...extra].sort((a, b) => a.sort_order - b.sort_order);
 }
 
-/** Items of a select; the API leaves some yes/no selects without items. */
+/** Options exactly as supplied by the API, including an explicitly empty list. */
 export function selectItems(field: CatalogField): CatalogOption[] {
-  return field.options?.items?.length
-    ? field.options.items
-    : [
-        { value: "yes", label: "بله" },
-        { value: "no", label: "خیر" },
-      ];
+  return field.options?.items || [];
 }
 
 export const isMediaField = (f: CatalogField) =>
   f.type === "gallery" || f.type === "video_gallery" || f.type === "file";
 
 export function mediaLimit(f: CatalogField) {
-  return f.options?.max || (f.type === "file" ? 10 : 20);
+  return f.options?.max ?? Infinity;
 }
 
 export function accepted(f: CatalogField): string[] {

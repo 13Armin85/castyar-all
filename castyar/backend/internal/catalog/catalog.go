@@ -146,15 +146,12 @@ func IsMedia(f Field) bool {
 	return f.Type == "gallery" || f.Type == "video_gallery" || f.Type == "file"
 }
 
-// MediaLimit is the number of files a media field may hold.
+// MediaLimit is the API's explicit maximum. Zero means no field-specific cap.
 func MediaLimit(f Field) int {
 	if f.Options != nil && f.Options.Max > 0 {
 		return f.Options.Max
 	}
-	if f.Type == "file" {
-		return 10
-	}
-	return 20
+	return 0
 }
 
 // Accepted lists MIME patterns (e.g. "image/*") a media field allows.
@@ -187,11 +184,10 @@ func Allows(f Field, contentType string) bool {
 }
 
 func selectItems(f Field) []Option {
-	if f.Options != nil && len(f.Options.Items) > 0 {
+	if f.Options != nil {
 		return f.Options.Items
 	}
-	// The API defines some yes/no selects without items.
-	return []Option{{Value: "yes", Label: "بله"}, {Value: "no", Label: "خیر"}}
+	return nil
 }
 
 func hasOption(items []Option, value string) bool {
@@ -318,7 +314,7 @@ func validateField(f Field, raw json.RawMessage) error {
 		if json.Unmarshal(raw, &items) != nil {
 			return bad
 		}
-		if len(items) > MediaLimit(f) {
+		if limit := MediaLimit(f); limit > 0 && len(items) > limit {
 			return fmt.Errorf("حداکثر %d فایل برای «%s» مجاز است", MediaLimit(f), f.Label)
 		}
 	default:

@@ -12,6 +12,7 @@ type Plan struct {
 	ID                string `json:"id"`
 	Name              string `json:"name"`
 	Specialties       *int   `json:"specialties"`
+	SpecialtyRoles    *int   `json:"specialtyRoles"`
 	SpecialtyImages   int    `json:"specialtyImages"`
 	SpecialtyVideos   *int   `json:"specialtyVideos"`
 	PublicGallery     int    `json:"publicGallery"`

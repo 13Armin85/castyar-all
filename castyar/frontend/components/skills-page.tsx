@@ -47,23 +47,44 @@ export function SkillsPage() {
             profileSaved: { ...app.profile.profileSaved },
           }),
           abilities: [],
-          experience: "interested",
+          experience: "",
           experiences: [],
           resume: "",
           resumeSaved: false,
-          travel: "no",
+          travel: "",
           images: [],
           videos: [],
           status: "draft" as const,
         };
-    const definition = app.catalog?.types.find(t => t.slug === groups.find(g => g.id === draft.group)?.profile_type_slug);
+    const definition = app.catalog?.types.find(
+      (t) =>
+        t.slug === groups.find((g) => g.id === draft.group)?.profile_type_slug,
+    );
     if (definition && !draft.catalog) {
       const previous = app.profile.catalog;
-      draft.catalog = previous?.typeId === definition.id
-        ? { ...structuredClone(previous), groupId: draft.group, jobs: draft.roles, filters: draft.filters }
-        : { ...emptyCatalogProfile(), typeId: definition.id, groupId: draft.group };
-      for (const [key, value] of [["first_name", app.account.first], ["last_name", app.account.last]])
-        if (value && definition.fields.some(f => f.key === key) && !draft.catalog.fields[key]) draft.catalog.fields[key] = value;
+      draft.catalog =
+        previous?.typeId === definition.id
+          ? {
+              ...structuredClone(previous),
+              groupId: draft.group,
+              jobs: draft.roles,
+              filters: draft.filters,
+            }
+          : {
+              ...emptyCatalogProfile(),
+              typeId: definition.id,
+              groupId: draft.group,
+            };
+      for (const [key, value] of [
+        ["first_name", app.account.first],
+        ["last_name", app.account.last],
+      ])
+        if (
+          value &&
+          definition.fields.some((f) => f.key === key) &&
+          !draft.catalog.fields[key]
+        )
+          draft.catalog.fields[key] = value;
     }
     app.setSpecialtyEditor(draft);
     setWizardOpen(true);
@@ -134,7 +155,13 @@ export function SkillsPage() {
                 >
                   <div className="specialty-cover">
                     <img
-                      src={catalogMedia(entry.catalog).find(m => /\.(png|jpe?g)$/i.test(m.name))?.url || entry.images[0]?.url || DEFAULT_AVATAR}
+                      src={
+                        catalogMedia(entry.catalog).find((m) =>
+                          /\.(png|jpe?g)$/i.test(m.name),
+                        )?.url ||
+                        entry.images[0]?.url ||
+                        DEFAULT_AVATAR
+                      }
                       alt={"کاور " + (g?.label || "")}
                     />
                     <span className="specialty-review">
@@ -153,9 +180,11 @@ export function SkillsPage() {
                           "کاربر کست‌یار"}
                       </span>
                       <span className="specialty-kind">
-                        {entry.catalog ? entry.roles.join("، ") : entry.experience === "experienced"
-                          ? "دارای سابقه"
-                          : "علاقمند"}
+                        {entry.catalog
+                          ? entry.roles.join("، ")
+                          : entry.experience === "experienced"
+                            ? "دارای سابقه"
+                            : "علاقمند"}
                       </span>
                     </div>
                     <h2>{g?.label}</h2>
@@ -170,7 +199,12 @@ export function SkillsPage() {
                         ویرایش
                       </button>
                       <span className="specialty-image-count">
-                        {fa(entry.catalog ? catalogMedia(entry.catalog).length : entry.images.length)} {entry.catalog ? "فایل" : "تصویر"}
+                        {fa(
+                          entry.catalog
+                            ? catalogMedia(entry.catalog).length
+                            : entry.images.length,
+                        )}{" "}
+                        {entry.catalog ? "فایل" : "تصویر"}
                       </span>
                     </div>
                   </div>

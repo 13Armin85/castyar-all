@@ -67,24 +67,37 @@ function Chips({
   items,
   selected,
   onToggle,
+  wizard = false,
 }: {
   label: string;
   items: { value: string; label: string }[];
   selected: string[];
   onToggle: (value: string) => void;
+  wizard?: boolean;
 }) {
   return (
-    <div className="lang-chips" role="group" aria-label={label}>
+    <div
+      className={wizard ? "skill-tags" : "lang-chips"}
+      role="group"
+      aria-label={label}
+    >
       {items.map((item) => (
         <button
           key={item.value}
           type="button"
-          className="lang-chip"
+          className={
+            wizard
+              ? `skill-tag ${selected.includes(item.value) ? "selected" : ""}`
+              : "lang-chip"
+          }
           role="checkbox"
           aria-checked={selected.includes(item.value)}
           onClick={() => onToggle(item.value)}
         >
           {item.label}
+          {wizard && (
+            <Icon name={selected.includes(item.value) ? "check" : "plus"} />
+          )}
         </button>
       ))}
     </div>
@@ -98,12 +111,14 @@ export function TypePicker({
   onChange,
   idPrefix,
   hideType = false,
+  wizard = false,
 }: {
   catalog: Catalog;
   value: CatalogProfile;
   onChange: Patch;
   idPrefix: string;
   hideType?: boolean;
+  wizard?: boolean;
 }) {
   const type = catalog.types.find((t) => t.id === value.typeId);
   return (
@@ -136,6 +151,7 @@ export function TypePicker({
         <div className="field full">
           <label>زیرمجموعه‌های {type.name}</label>
           <Chips
+            wizard={wizard}
             label={"زیرمجموعه‌های " + type.name}
             items={type.subtypes.map((s) => ({
               value: String(s.id),
@@ -306,7 +322,8 @@ function MediaField({
           انتخاب فایل
         </span>
         <small>
-          {formatsOf(field)} · {fa(count)} از {fa(limit)}
+          {formatsOf(field)} · {fa(count)}
+          {Number.isFinite(limit) ? ` از ${fa(limit)}` : " فایل"}
         </small>
         <input
           id={id}
@@ -455,12 +472,14 @@ function FieldInput({
   value,
   onChange,
   onBusy,
+  wizard = false,
 }: {
   field: CatalogField;
   id: string;
   value: Value;
   onChange: SetValue;
   onBusy: (delta: number) => void;
+  wizard?: boolean;
 }) {
   const text = typeof value === "string" ? value : "",
     list = Array.isArray(value) ? (value as string[]) : [];
@@ -512,12 +531,14 @@ function FieldInput({
           id={id}
           value={text}
           options={selectItems(f)}
+          disabled={!selectItems(f).length}
           onChange={onChange}
         />
       );
     case "multiselect":
       return (
         <Chips
+          wizard={wizard}
           label={f.label}
           items={selectItems(f)}
           selected={list}
@@ -602,6 +623,7 @@ export function TypeFields({
   idPrefix,
   empty,
   media,
+  wizard = false,
 }: {
   catalog: Catalog;
   value: CatalogProfile;
@@ -611,9 +633,12 @@ export function TypeFields({
   empty?: ReactNode;
   /** Split the unchanged API fields across wizard steps. */
   media?: boolean;
+  wizard?: boolean;
 }) {
   const type = catalog.types.find((t) => t.id === value.typeId),
-    fields = fieldsOf(type, value.subtypeIds).filter(f => media === undefined || isMediaField(f) === media);
+    fields = fieldsOf(type, value.subtypeIds).filter(
+      (f) => media === undefined || isMediaField(f) === media,
+    );
   if (!fields.length) return <>{empty}</>;
   return (
     <>
@@ -639,6 +664,7 @@ export function TypeFields({
             </span>
           </label>
           <FieldInput
+            wizard={wizard}
             field={f}
             id={idPrefix + "-" + f.key}
             value={value.fields[f.key]}
