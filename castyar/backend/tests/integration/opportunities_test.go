@@ -221,7 +221,8 @@ func TestOpportunityDiscoveryAndSpecialtyTitles(t *testing.T) {
 		}
 	}
 	page := decode("/jobs?limit=3&offset=2")
-	if len(page.Items) != 3 || page.Total != 35 || !page.HasMore || page.Items[0].ID != all.Items[2].ID {
+	// Submitted calls remain in My Jobs and are excluded from discovery.
+	if len(page.Items) != 3 || page.Total != all.Total-1 || !page.HasMore || page.Items[0].ID != all.Items[3].ID {
 		t.Fatal("pagination failed")
 	}
 	for _, path := range []string{"/jobs?group=invalid", "/jobs?gender=unknown", "/jobs?mode=evil", "/jobs?limit=0", "/jobs?city=%27%20OR%20true%20--&gender=invalid"} {

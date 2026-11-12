@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "./app-provider";
+import { ExpiredBanner } from "./expired-banner";
 import { Dialog } from "./dialog";
 import { Icon } from "./icon";
 import { SpecialtyWizard } from "./specialty-wizard";
@@ -14,23 +15,28 @@ export function SkillsPage() {
     [upgrade, setUpgrade] = useState(false),
     [statusFilter, setStatusFilter] = useState("all"),
     groups = app.catalog?.groups || [],
-    entries = app.specialties,
+    entries = [...app.specialties].sort((a, b) => a.id - b.id),
     empty = !entries.length,
     free = app.entitlements.id === "free";
   const visible = entries.filter(
     (e) =>
       statusFilter === "all" || (e.reviewStatus || "review") === statusFilter,
   );
+  const locked = (entry: Specialty) =>
+    free && entries.length > 1 && entry.id !== entries[0].id;
   function open(record?: Specialty) {
+    if (record && locked(record)) return;
     if (!record && free && entries.length) {
       setUpgrade(true);
       return;
     }
     const draft = record
       ? { ...structuredClone(record), step: 1 }
-      : (app.specialtyEditor?.status === "draft"
-          ? app.specialtyEditor
-          : app.specialtyDraft) || {
+      : structuredClone(
+          app.specialtyEditor?.status === "draft"
+            ? app.specialtyEditor
+            : app.specialtyDraft,
+        ) || {
           id: 0,
           group: "",
           roles: [],
@@ -102,6 +108,7 @@ export function SkillsPage() {
               : PLANS[app.me?.plan || "free"]}
           </span>
         </div>
+        <ExpiredBanner />
         {empty && (
           <p className="skills-intro">
             برای نمایش پروفایل در لیست هنرمندان یا علاقمندان، لازم است تا در
@@ -150,7 +157,7 @@ export function SkillsPage() {
               return (
                 <article
                   key={entry.id}
-                  className="specialty-card card"
+                  className={`specialty-card card${locked(entry) ? " is-plan-locked" : ""}`}
                   data-specialty={entry.id}
                 >
                   <div className="specialty-cover">
@@ -173,6 +180,12 @@ export function SkillsPage() {
                           : "در حال بررسی کارشناسان"}
                     </span>
                   </div>
+                  {locked(entry) && (
+                    <div className="plan-lock-overlay">
+                      <Icon name="lock" />
+                      <b>اتمام اعتبار پلن</b>
+                    </div>
+                  )}
                   <div className="specialty-info">
                     <div className="specialty-person">
                       <span className="specialty-name">
@@ -193,6 +206,7 @@ export function SkillsPage() {
                         type="button"
                         className="btn specialty-edit"
                         data-edit-specialty={entry.id}
+                        disabled={locked(entry)}
                         onClick={() => open(entry)}
                       >
                         <Icon name="pencil" />
@@ -252,10 +266,15 @@ export function SkillsPage() {
           <span className="upgrade-icon">
             <Icon name="crown" />
           </span>
-          <h2 id="upgradeTitle">تخصص‌های بیشتر با ارتقای پلن</h2>
+          <h2 id="upgradeTitle">
+            {app.me?.plan === "expired"
+              ? "تمدید پلن برای تخصص‌های بیشتر"
+              : "تخصص‌های بیشتر با ارتقای پلن"}
+          </h2>
           <p>
-            شما از پروفایل رایگان با محدودیت ۱ تخصص استفاده می‌کنید. برای افزودن
-            تخصص‌های بیشتر، پلن خود را ارتقا دهید.
+            {app.me?.plan === "expired"
+              ? "اعتبار پلن شما به پایان رسیده و پروفایل در حالت رایگان با محدودیت ۱ تخصص قرار دارد. برای فعال‌سازی دوباره تخصص‌ها، پلن خود را تمدید کنید."
+              : "شما از پروفایل رایگان با محدودیت ۱ تخصص استفاده می‌کنید. برای افزودن تخصص‌های بیشتر، پلن خود را ارتقا دهید."}
           </p>
         </div>
         <div className="modal-foot">
@@ -265,7 +284,7 @@ export function SkillsPage() {
             id="skillUpgradeLink"
             onClick={() => setUpgrade(false)}
           >
-            ارتقای پلن
+            {app.me?.plan === "expired" ? "تمدید پلن" : "ارتقای پلن"}
             <Icon name="arrow-up-left" />
           </Link>
           <button

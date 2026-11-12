@@ -106,13 +106,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     [dropdown, setDropdown] = useState<"user" | "notif" | null>(null),
     top = useRef<HTMLDivElement>(null);
   const plan = app.me?.plan || "free",
+    expired = plan === "expired",
+    expiredGold = expired && app.me?.previousPlan === "gold",
     submitted = app.specialties.length > 0,
     name =
       (app.account.first + " " + app.account.last).trim() || "کاربر کست‌یار";
   const requested = pathname === "/" ? "dashboard" : pathname.split("/")[1],
     key =
-      ((requested === "projects" && !app.entitlements.canManageProjects) ||
-        (requested === "groups" && !app.entitlements.canManageGroups))
+      (requested === "projects" &&
+        !app.entitlements.canManageProjects &&
+        !expiredGold) ||
+      (requested === "groups" && !app.entitlements.canManageGroups && !expired)
         ? "dashboard"
         : requested,
     current = ROUTES[key] || ROUTES.dashboard,
@@ -217,13 +221,27 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <hr
                   key={"sep" + index}
                   className="nav-sep"
-                  hidden={index === 9 && !app.entitlements.canManageProjects && !app.entitlements.canManageGroups}
+                  hidden={
+                    index === 9 &&
+                    !app.entitlements.canManageProjects &&
+                    !expired &&
+                    !app.entitlements.canManageGroups &&
+                    !expired
+                  }
                 />
               ) : (
                 <Link
                   key={item}
                   href={item === "dashboard" ? "/" : "/" + item}
-                  className={key === item ? "active" : ""}
+                  className={[
+                    key === item ? "active" : "",
+                    expired && ["projects", "groups"].includes(item)
+                      ? "nav-locked"
+                      : "",
+                    expired && item === "plans" ? "nav-alert" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                   data-nav={item}
                   title={
                     item === "skills" && submitted
@@ -231,8 +249,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                       : ROUTES[item].title
                   }
                   hidden={
-                    (item === "projects" && !app.entitlements.canManageProjects) ||
-                    (item === "groups" && !app.entitlements.canManageGroups)
+                    (item === "projects" &&
+                      !app.entitlements.canManageProjects &&
+                      !expiredGold) ||
+                    (item === "groups" &&
+                      !app.entitlements.canManageGroups &&
+                      !expired)
                   }
                   onClick={navigate}
                 >
@@ -242,6 +264,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                       ? "تخصص‌های من"
                       : ROUTES[item].title}
                   </span>
+                  {item === "plans" && expired && (
+                    <i
+                      className="skills-nav-dot plans-nav-dot"
+                      aria-hidden="true"
+                    />
+                  )}
                   {item === "skills" && !submitted && (
                     <>
                       <i className="skills-nav-dot" aria-hidden="true" />
@@ -303,6 +331,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <option value="free">پروفایل رایگان</option>
                     <option value="silver">پروفایل نقره‌ای</option>
                     <option value="gold">پروفایل طلایی</option>
+                    <option value="expired">پلن منقضی شده</option>
                   </select>
                   <Icon name="chevron-down" />
                 </span>

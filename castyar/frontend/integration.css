@@ -16,3 +16,10 @@
 @media(max-width:600px) { .profile-save-bar { bottom: 8px; padding: 12px; gap: 8px; flex-wrap: wrap; } .profile-save-bar .btn { margin-inline-start: auto; } }
 
 .profile-form-actions[hidden], #otherSave[hidden] { display: none !important; }
+
+/* Keep all topbar controls reachable on a 320px phone. */
+@media(max-width:360px) {
+  .topbar { padding-inline: 10px; gap: 5px; }
+  .va-select select { max-width: 112px; padding-inline-start: 8px; }
+  .top-actions { gap: 4px; }
+}

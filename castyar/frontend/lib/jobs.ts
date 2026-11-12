@@ -11,6 +11,7 @@ export interface JobFilters {
   experience: string;
 }
 export interface JobCall {
+  attendance?: boolean;
   id: number;
   title: string;
   group: string;

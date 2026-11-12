@@ -1,4 +1,5 @@
 "use client";
+import { ExpiredBanner } from "./expired-banner";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "./app-provider";
@@ -303,6 +304,7 @@ export function JobsPage({ my = false }: { my?: boolean }) {
     result?.options[options].find((o) => o.value === value)?.label || value;
   return (
     <div id="jobsPage" className={"page" + (my ? " my-jobs-page" : "")}>
+      <ExpiredBanner extra="شرکت در فراخوان‌های جدید غیرفعال شده است؛ دعوت‌های مستقیم برگزارکنندگان همچنان برای شما باز است." />
       <div className="page-head jobs-page-head">
         <div>
           <h1>{my ? "فرصت‌های من" : "فرصت‌های شغلی"}</h1>
@@ -515,17 +517,19 @@ export function JobsPage({ my = false }: { my?: boolean }) {
                     />
                     <span
                       className={
-                        "job-call-category" +
-                        (my && j.invited ? " is-invited" : "")
+                        "job-call-category" + (j.invited ? " is-invited" : "")
                       }
+                      data-testid={j.invited ? "invited-call-tag" : undefined}
                     >
-                      {my && j.invited
-                        ? "دعوت شده‌اید"
+                      {j.type === "invitation" && j.attendance
+                        ? "تماشا"
                         : label("types", j.type)}
-                      {j.recommended && (
+                      {(j.invited || j.recommended) && (
                         <>
                           {" "}
-                          <span className="job-call-fit">مناسب شما</span>
+                          <span className="job-call-fit">
+                            {j.invited ? "دعوت شده" : "مناسب شما"}
+                          </span>
                         </>
                       )}
                     </span>

@@ -22,7 +22,7 @@
     "publicGallery": 20,
     "awards": 20,
     "canApply": true,
-    "canManageProjects": true,
+    "canManageProjects": false,
     "canManageGroups": true
   },
   {

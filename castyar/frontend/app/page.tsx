@@ -1,4 +1,4 @@
-import { WipPage } from "@/components/wip-page";
+import { DashboardPage } from "@/components/dashboard-page";
 export default function Page() {
-  return <WipPage />;
+  return <DashboardPage />;
 }

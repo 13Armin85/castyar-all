@@ -10,6 +10,7 @@ import (
 	"os"
 	"runtime/debug"
 	"strings"
+	"time"
 
 	"castyar/backend/internal/bootstrap"
 	"castyar/backend/internal/config"
@@ -105,6 +106,10 @@ func run(args []string, stdout, stderr io.Writer) error {
 			return err
 		}
 		return withRuntime(stderr, bootstrap.Requirements{Database: true}, func(ctx context.Context, rt deps) error {
+			if len(args) == 6 {
+				until, _ := time.Parse(time.RFC3339, args[5])
+				return setPlan(ctx, rt, profileID, plan, stdout, &until)
+			}
 			return setPlan(ctx, rt, profileID, plan, stdout)
 		})
 	default:

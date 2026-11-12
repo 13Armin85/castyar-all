@@ -194,6 +194,44 @@ function useApplication(initialMe: Me | null) {
   useEffect(() => {
     void boot(initialSnapshot.current);
   }, [boot]);
+  // Refresh only membership, preserving unsaved form data across expiry and
+  // focus changes. Authorization is independently enforced by Go on each write.
+  useEffect(() => {
+    if (phase !== "ready") return;
+    let active = true;
+    const refresh = () => {
+      void request<Me>("/me")
+        .then((snapshot) => {
+          if (active)
+            setMe((previous) =>
+              previous
+                ? {
+                    ...previous,
+                    plan: snapshot.plan,
+                    previousPlan: snapshot.previousPlan,
+                    planExpiresAt: snapshot.planExpiresAt,
+                    planRemainingDays: snapshot.planRemainingDays,
+                    entitlements: snapshot.entitlements,
+                  }
+                : previous,
+            );
+        })
+        .catch(() => {
+          /* Existing forms stay usable during a transient outage. */
+        });
+    };
+    const delay = me?.planExpiresAt
+      ? Date.parse(me.planExpiresAt) - Date.now()
+      : Infinity;
+    const timer =
+      delay > 0 && delay < 2147483000 ? setTimeout(refresh, delay + 250) : null;
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [phase, me?.planExpiresAt]);
   function serial<T>(work: () => Promise<T>): Promise<T> {
     const task = queue.current.then(work);
     queue.current = task.catch(() => {});

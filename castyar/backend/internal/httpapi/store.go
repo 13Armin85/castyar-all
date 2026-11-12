@@ -53,6 +53,9 @@ func (a *Application) ensureProfile(ctx context.Context, user *pb.User) (int64, 
 				return 0, err
 			}
 		}
+		if _, err := tx.Exec(ctx, "INSERT INTO account_events(profile_id,title,description,icon) VALUES($1,'ایجاد حساب کاربری','حساب کاربری در کست‌یار ساخته شد.','user-plus')", id); err != nil {
+			return 0, err
+		}
 	}
 	return id, tx.Commit(ctx)
 }

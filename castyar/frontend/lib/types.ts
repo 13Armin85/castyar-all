@@ -86,7 +86,10 @@ export interface Me {
   account: Account;
   profile: Profile;
   version: number;
-  plan: PlanID;
+  plan: PlanID | "expired";
+  previousPlan?: PlanID;
+  planExpiresAt?: string | null;
+  planRemainingDays?: number | null;
   entitlements?: Entitlements;
   loginEmail: string;
   loginPhone?: string;

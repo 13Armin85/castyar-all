@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -77,6 +78,10 @@ func (a *Application) Routes() http.Handler {
 		r.Post("/auth/sessions/revoke-many", a.centralRevokeOthers)
 		r.Post("/auth/phone/link/start", a.startPhoneAuth)
 		r.Get("/me", a.me)
+		r.Get("/dashboard", a.dashboard)
+		r.Get("/history", a.accountHistory)
+		r.Get("/groups", a.getArtGroup)
+		r.Put("/groups", a.saveArtGroup)
 		r.Put("/me", a.updateMe)
 		r.Put("/me/account", a.updateAccount)
 		r.Put("/me/profile", a.updatePublicProfile)
@@ -191,7 +196,9 @@ func (a *Application) me(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = tx.Rollback(r.Context()) }()
 	var plan string
 	var version int64
-	if err := tx.QueryRow(r.Context(), "SELECT plan,version FROM profiles WHERE id=$1", userID(r)).Scan(&plan, &version); err != nil {
+	var expiresAt *time.Time
+	var previousPlan string
+	if err := tx.QueryRow(r.Context(), "SELECT castyar_effective_plan(plan,plan_expires_at),version,plan_expires_at,plan FROM profiles WHERE id=$1", userID(r)).Scan(&plan, &version, &expiresAt, &previousPlan); err != nil {
 		a.failure(w, err)
 		return
 	}
@@ -216,7 +223,12 @@ func (a *Application) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	profile.Avatar = avatarURL(user.Avatar)
-	writeJSON(w, 200, map[string]any{"account": account, "profile": profile, "plan": plan, "entitlements": membership.For(plan), "version": version, "loginEmail": user.Email, "loginPhone": user.Phone, "userId": user.Id, "nidOk": false, "preferences": preferences})
+	var remainingDays *int
+	if expiresAt != nil {
+		days := max(0, int(math.Ceil(time.Until(*expiresAt).Hours()/24)))
+		remainingDays = &days
+	}
+	writeJSON(w, 200, map[string]any{"account": account, "profile": profile, "plan": plan, "planExpiresAt": expiresAt, "planRemainingDays": remainingDays, "previousPlan": previousPlan, "entitlements": membership.For(plan), "version": version, "loginEmail": user.Email, "loginPhone": user.Phone, "userId": user.Id, "nidOk": false, "preferences": preferences})
 }
 
 func (a *Application) updateMe(w http.ResponseWriter, r *http.Request) {
@@ -239,7 +251,7 @@ func (a *Application) saveMe(w http.ResponseWriter, r *http.Request, account *Ac
 	}
 	defer func() { _ = tx.Rollback(r.Context()) }()
 	var plan string
-	if err := tx.QueryRow(r.Context(), "SELECT plan FROM profiles WHERE id=$1 FOR UPDATE", userID(r)).Scan(&plan); err != nil {
+	if err := tx.QueryRow(r.Context(), "SELECT castyar_effective_plan(plan,plan_expires_at) FROM profiles WHERE id=$1 FOR UPDATE", userID(r)).Scan(&plan); err != nil {
 		a.failure(w, err)
 		return
 	}
@@ -395,7 +407,7 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = tx.Rollback(r.Context()) }()
 	var plan string
-	if err := tx.QueryRow(r.Context(), "SELECT plan FROM profiles WHERE id=$1 FOR UPDATE", userID(r)).Scan(&plan); err != nil {
+	if err := tx.QueryRow(r.Context(), "SELECT castyar_effective_plan(plan,plan_expires_at) FROM profiles WHERE id=$1 FOR UPDATE", userID(r)).Scan(&plan); err != nil {
 		a.failure(w, err)
 		return
 	}
@@ -420,6 +432,17 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 		}
 		if !submit && oldStatus == "submitted" {
 			apiError(w, 409, "برای ویرایش تخصص ثبت\u200cشده، همه مراحل را تکمیل و ارسال کنید")
+			return
+		}
+	}
+	if id != 0 && !membership.For(plan).CanApply {
+		var first int64
+		if err := tx.QueryRow(r.Context(), "SELECT id FROM specialties WHERE profile_id=$1 ORDER BY (status='submitted') DESC,id LIMIT 1", userID(r)).Scan(&first); err != nil {
+			a.failure(w, err)
+			return
+		}
+		if id != first {
+			apiError(w, 403, "این تخصص تا تمدید پلن قفل است")
 			return
 		}
 	}

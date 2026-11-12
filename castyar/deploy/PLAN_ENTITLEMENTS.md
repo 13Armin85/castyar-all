@@ -1,4 +1,9 @@
-# Membership access from castyar-4.zip
+# Membership access
+
+The active reference is now **castyar-6-end.zip**. See [Reference 6](REFERENCE6.md)
+for the current policy: silver cannot manage projects; gold can; expired paid
+accounts retain their data with free entitlements and locked paid records.
+The older implementation notes below describe reference 4 and are historical.
 
 The reference defines free, silver and gold. There is no bronze tier. Silver
 and gold have identical permissions; their badge colors and labels differ.

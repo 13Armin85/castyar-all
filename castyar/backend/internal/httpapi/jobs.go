@@ -38,6 +38,7 @@ type jobPersonal struct {
 	Incomplete bool     `json:"incomplete"`
 }
 type jobCall struct {
+	Attendance        bool     `json:"attendance"`
 	ID                int64    `json:"id"`
 	Title             string   `json:"title"`
 	Group             string   `json:"group"`
@@ -256,13 +257,17 @@ func (a *Application) listJobs(w http.ResponseWriter, r *http.Request) {
 	args := []any{}
 	where := []string{"j.published", "j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date"}
 	scope := q.Get("scope")
+	if scope == "" {
+		args = append(args, userID(r))
+		where = append(where, "NOT EXISTS(SELECT 1 FROM job_applications a WHERE a.call_id=j.id AND a.profile_id=$1)")
+	}
 	if scope != "" && scope != "all" && scope != "invitations" && scope != "applications" {
 		apiError(w, 422, "حالت فرصت‌های من نامعتبر است")
 		return
 	}
 	if scope != "" {
 		var plan string
-		if err := tx.QueryRow(r.Context(), "SELECT plan FROM profiles WHERE id=$1", userID(r)).Scan(&plan); err != nil {
+		if err := tx.QueryRow(r.Context(), "SELECT castyar_effective_plan(plan,plan_expires_at) FROM profiles WHERE id=$1", userID(r)).Scan(&plan); err != nil {
 			a.failure(w, err)
 			return
 		}
@@ -317,7 +322,7 @@ func (a *Application) listJobs(w http.ResponseWriter, r *http.Request) {
 	args = append(args, limit, offset)
 	statement := fmt.Sprintf(`SELECT j.id,j.title,j.group_key,j.call_type,j.city,j.gender,j.experience,j.image_path,
  j.closes_on::text,(j.closes_on-(now() AT TIME ZONE 'Asia/Tehran')::date)+1,j.is_sample,
- ARRAY(SELECT a.age_group FROM job_call_age_groups a WHERE a.call_id=j.id ORDER BY a.age_group)
+ ARRAY(SELECT a.age_group FROM job_call_age_groups a WHERE a.call_id=j.id ORDER BY a.age_group),COALESCE(j.application_schema->'attendance'='true'::jsonb,false)
  FROM job_calls j WHERE %s ORDER BY j.id LIMIT $%d OFFSET $%d`, condition, len(args)-1, len(args))
 	rows, err := tx.Query(r.Context(), statement, args...)
 	if err != nil {
@@ -327,7 +332,7 @@ func (a *Application) listJobs(w http.ResponseWriter, r *http.Request) {
 	items := []jobCall{}
 	for rows.Next() {
 		var j jobCall
-		if err = rows.Scan(&j.ID, &j.Title, &j.Group, &j.Type, &j.City, &j.Gender, &j.Experience, &j.Image, &j.ClosesOn, &j.RemainingDays, &j.Sample, &j.Ages); err != nil {
+		if err = rows.Scan(&j.ID, &j.Title, &j.Group, &j.Type, &j.City, &j.Gender, &j.Experience, &j.Image, &j.ClosesOn, &j.RemainingDays, &j.Sample, &j.Ages, &j.Attendance); err != nil {
 			rows.Close()
 			a.failure(w, err)
 			return

@@ -85,6 +85,7 @@ func (a *Application) getJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	j.RequiresPlan = !j.Workflow.CanSend
+	j.Attendance = j.Workflow.Schema.Attendance
 	if err = tx.Commit(r.Context()); err != nil {
 		a.failure(w, err)
 		return

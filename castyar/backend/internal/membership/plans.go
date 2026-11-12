@@ -1,4 +1,4 @@
-// Package membership implements only the entitlements in castyar-4.zip.
+// Package membership implements the entitlements in castyar-6-end.zip.
 package membership
 
 import (

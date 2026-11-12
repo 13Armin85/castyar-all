@@ -314,8 +314,8 @@ export function JobDetailsDialog({
           key={field.key}
         >
           <label className="cf-field-title" htmlFor={"cf-" + field.key}>
-            {field.title}
-            <span>الزامی</span>
+            <span className="cf-title-text">{field.title}</span>
+            <span className="cf-req-tag">الزامی</span>
           </label>
           <p>{field.hint}</p>
           <textarea
@@ -612,10 +612,6 @@ export function JobDetailsDialog({
                       />
                       <div className="job-detail-deadline">{deadline}</div>
                     </div>
-                    <figcaption>
-                      <Icon name="shield-check" />
-                      اطلاعات و نیازمندی‌های برگزارکننده
-                    </figcaption>
                   </figure>
                   <div className="cf-copy">
                     <div className="job-detail-heading">
@@ -680,13 +676,6 @@ export function JobDetailsDialog({
                         </b>
                       </div>
                     )}
-                    {current.type === "job" && (
-                      <div className="cf-collaboration-note">
-                        <Icon name="briefcase-business" />
-                        این فراخوان برای همکاری شغلی است؛ شرایط همکاری و دستمزد
-                        با برگزارکننده هماهنگ می‌شود.
-                      </div>
-                    )}
                   </section>
                 </div>
               ) : step === "submit" ? (
@@ -733,8 +722,15 @@ export function JobDetailsDialog({
                                 disabled={locked || busy}
                                 value={payload.values[key] || ""}
                                 maxLength={key === "phone" ? 20 : 200}
-                                onChange={(e) => change(key, e.target.value)}
+                                readOnly
+                                aria-readonly="true"
                               />
+                              <small className="cf-field-hint">
+                                <Icon name="lock" />
+                                {key === "fullName"
+                                  ? "از اطلاعات پروفایل شما"
+                                  : "شماره موبایل ثبت‌شده در پروفایل"}
+                              </small>
                             </div>
                           ))}
                         </div>
@@ -754,22 +750,6 @@ export function JobDetailsDialog({
                             </strong>
                           </div>
                         </div>
-                        <label className="cf-consent">
-                          <input
-                            type="checkbox"
-                            data-testid="call-registration-consent"
-                            disabled={locked || busy}
-                            checked={!!payload.consent}
-                            onChange={(e) => {
-                              setPayload((p) => ({
-                                ...p,
-                                consent: e.target.checked,
-                              }));
-                              setDirty(true);
-                            }}
-                          />
-                          <span>شرایط حضور در فراخوان را می‌پذیرم.</span>
-                        </label>
                       </>
                     ) : (
                       <div className="cf-materials">
@@ -790,6 +770,28 @@ export function JobDetailsDialog({
                         onChange={(e) => change("notes", e.target.value)}
                       />
                     </div>
+                    {attendance && (
+                      <label className="cf-consent">
+                        <input
+                          type="checkbox"
+                          data-testid="call-registration-consent"
+                          disabled={locked || busy}
+                          checked={!!payload.consent}
+                          onChange={(e) => {
+                            setPayload((p) => ({
+                              ...p,
+                              consent: e.target.checked,
+                            }));
+                            setDirty(true);
+                          }}
+                        />
+                        <span>
+                          شرایط حضور
+                          {workflow?.schema.fee ? " و هزینه اعلام‌شده" : ""} را
+                          مطالعه کردم و درخواست ثبت حضور دارم.
+                        </span>
+                      </label>
+                    )}
                     {uploads > 0 && (
                       <div role="status" className="cf-notice">
                         <span className="jobs-spinner" />
@@ -1092,8 +1094,9 @@ export function JobDetailsDialog({
           </span>
           <h2 id="jobRequestGateTitle">ارسال درخواست با ارتقای پلن</h2>
           <p>
-            شما از پروفایل رایگان استفاده می‌کنید. برای ارسال درخواست در این
-            فراخوان، پلن خود را ارتقا دهید.
+            {app.me?.plan === "expired"
+              ? "اعتبار پلن شما به پایان رسیده و پروفایل شما در حالت رایگان است. برای ارسال درخواست در این فراخوان، پلن خود را تمدید کنید."
+              : "شما از پروفایل رایگان استفاده می‌کنید. برای ارسال درخواست در این فراخوان، پلن خود را ارتقا دهید."}
           </p>
           <p className="cf-gate-note">
             اگر برگزارکننده شما را دعوت کند، بدون ارتقای پلن می‌توانید
@@ -1102,7 +1105,7 @@ export function JobDetailsDialog({
         </div>
         <div className="modal-foot">
           <Link href="/plans" className="btn btn-accent" onClick={onClose}>
-            خرید پلن
+            {app.me?.plan === "expired" ? "تمدید پلن" : "ارتقای پلن"}
             <Icon name="arrow-up-left" />
           </Link>
           <button type="button" className="btn" onClick={() => setGate(false)}>

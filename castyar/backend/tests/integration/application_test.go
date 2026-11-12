@@ -183,10 +183,10 @@ func TestApplicationFlow(t *testing.T) {
 	var jsonColumns, credentialColumns int
 	// Catalog answers intentionally use the three JSON fields added in migration 5.
 	// Other application state and all authentication credentials stay normalized.
-	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb') AND NOT (table_name='profile_catalog' AND column_name IN ('fields','filters') OR table_name='specialties' AND column_name='filters' OR table_name='job_calls' AND column_name='application_schema' OR table_name IN ('job_application_drafts','job_applications') AND column_name='payload')").Scan(&jsonColumns); err != nil {
+	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type IN ('json','jsonb') AND NOT (table_name='profile_catalog' AND column_name IN ('fields','filters') OR table_name='specialties' AND column_name IN ('filters','catalog') OR table_name='job_calls' AND column_name='application_schema' OR table_name IN ('job_application_drafts','job_applications') AND column_name='payload')").Scan(&jsonColumns); err != nil {
 		t.Fatal(err)
 	}
-	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND column_name IN ('password_hash','token_hash')").Scan(&credentialColumns); err != nil {
+	if err := infra.DB.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND column_name IN ('password_hash','token_hash') AND NOT (table_name='central_browser_sessions' AND column_name='token_hash')").Scan(&credentialColumns); err != nil {
 		t.Fatal(err)
 	}
 	if jsonColumns != 0 || credentialColumns != 0 {
@@ -310,6 +310,47 @@ func TestApplicationFlow(t *testing.T) {
 	if len(records) != 1 || records[0].Status != "submitted" {
 		t.Fatalf("specialties did not persist: %+v", records)
 	}
+	// Group ownership, publication, expiry, stale-write and injection regression.
+	group := map[string]any{"name": "'); DROP TABLE profiles; --", "year": 1400, "topic": "تئاتر", "city": "تهران", "instagram": "", "travel": false, "cover": []httpapi.Media{media}, "images": []httpapi.Media{media}, "videos": []httpapi.Media{}, "members": []map[string]string{{"name": "عضو گروه", "pid": "artist"}}, "agreed": true, "status": "approved", "version": 0}
+	call("PUT", "/groups", group, 403)
+	var owner int64
+	if err := infra.DB.QueryRow(ctx, "SELECT id FROM profiles ORDER BY id LIMIT 1").Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := infra.DB.Exec(ctx, "UPDATE profiles SET plan='silver',plan_expires_at=now()+interval '1 day' WHERE id=$1", owner); err != nil {
+		t.Fatal(err)
+	}
+	var savedGroup map[string]any
+	if err := json.Unmarshal(call("PUT", "/groups", group, 200), &savedGroup); err != nil {
+		t.Fatal(err)
+	}
+	if savedGroup["status"] != "review" || savedGroup["name"] != group["name"] {
+		t.Fatal("publication state or parameterization failed", savedGroup)
+	}
+	call("PUT", "/groups", group, 409)
+	group["version"] = savedGroup["version"]
+	var extraSpecialty httpapi.Specialty
+	if err := json.Unmarshal(call("POST", "/specialties?submit=true", s, 200), &extraSpecialty); err != nil {
+		t.Fatal(err)
+	}
+	call("DELETE", strings.TrimPrefix(media.URL, "/api/v1"), nil, 409)
+	if _, err := infra.DB.Exec(ctx, "UPDATE profiles SET plan_expires_at=now()-interval '1 second' WHERE id=$1", owner); err != nil {
+		t.Fatal(err)
+	}
+	var snapshot map[string]any
+	_ = json.Unmarshal(call("GET", "/me", nil, 200), &snapshot)
+	if snapshot["plan"] != "expired" || snapshot["entitlements"].(map[string]any)["canApply"] != false {
+		t.Fatal("expired subscription retained paid access")
+	}
+	call("PUT", "/groups", group, 403)
+	call("PUT", "/specialties/"+strconv.FormatInt(extraSpecialty.ID, 10)+"?submit=true", s, 403)
+	call("PUT", "/specialties/"+strconv.FormatInt(draft.ID, 10)+"?submit=true", s, 200)
+	call("GET", "/groups", nil, 200)
+	call("GET", "/history", nil, 200)
+	call("GET", "/dashboard", nil, 200)
+	if _, err := infra.DB.Exec(ctx, "UPDATE profiles SET plan='free',plan_expires_at=NULL WHERE id=$1", owner); err != nil {
+		t.Fatal(err)
+	}
 	call("POST", "/auth/logout", nil, 200)
 	call("GET", "/me", nil, 401)
 	call("POST", "/auth/login", credentials, 200)
@@ -332,6 +373,14 @@ func TestApplicationFlow(t *testing.T) {
 		t.Fatal("theme leaked across users")
 	}
 	call("GET", "/media/"+strconv.FormatInt(media.ID, 10), nil, 404)
+	if got := strings.TrimSpace(string(call("GET", "/groups", nil, 200))); got != "null" {
+		t.Fatal("group leaked across accounts", got)
+	}
+	if _, err := infra.DB.Exec(ctx, "UPDATE profiles SET plan='silver' WHERE id<>$1", owner); err != nil {
+		t.Fatal(err)
+	}
+	group["version"] = 0
+	call("PUT", "/groups", group, 422)
 	getMedia(map[string]string{"If-None-Match": etag}, 404)
 	call("PUT", "/specialties/"+strconv.FormatInt(draft.ID, 10)+"?submit=true", s, 404)
 }

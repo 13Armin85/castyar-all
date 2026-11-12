@@ -172,13 +172,14 @@ export const ROUTES: Record<string, { title: string; icon: string }> = {
   jobs: { title: "فرصت‌های شغلی", icon: "briefcase-business" },
   "my-jobs": { title: "فرصت‌های من", icon: "bookmark-check" },
   projects: { title: "پروژه و فراخوان", icon: "clapperboard" },
-  groups: { title: "گروه‌های هنری", icon: "users-round" },
+  groups: { title: "گروه هنری", icon: "users-round" },
   history: { title: "تاریخچه حساب", icon: "history" },
 };
 export const PLANS = {
   free: "پلن رایگان",
   silver: "پلن نقره‌ای",
   gold: "پلن طلایی",
+  expired: "پلن منقضی شده",
 };
 export const MAX_FILE = 2 * 1024 * 1024;
 export const OK_TYPES = ["image/jpeg", "image/png"];

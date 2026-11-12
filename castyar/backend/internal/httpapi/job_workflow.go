@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	pb "castyar/backend/internal/identitypb"
 	"castyar/backend/internal/membership"
 	"context"
 	"encoding/json"
@@ -61,7 +62,8 @@ func (a *Application) readWorkflow(ctx context.Context, tx pgx.Tx, id, owner int
 	w := callWorkflow{Payload: emptyCallPayload(), SubmittedPayload: emptyCallPayload(), Events: []callEvent{}}
 	var raw []byte
 	var plan string
-	err := tx.QueryRow(ctx, `SELECT j.project_name,j.application_schema,EXISTS(SELECT 1 FROM job_invitations i WHERE i.call_id=j.id AND i.profile_id=$2),p.plan FROM job_calls j CROSS JOIN profiles p WHERE j.id=$1 AND p.id=$2`, id, owner).Scan(&w.Project, &raw, &w.Invited, &plan)
+	var first, last string
+	err := tx.QueryRow(ctx, `SELECT j.project_name,j.application_schema,EXISTS(SELECT 1 FROM job_invitations i WHERE i.call_id=j.id AND i.profile_id=$2),castyar_effective_plan(p.plan,p.plan_expires_at),pa.first_name,pa.last_name FROM job_calls j CROSS JOIN profiles p JOIN profile_accounts pa ON pa.profile_id=p.id WHERE j.id=$1 AND p.id=$2`, id, owner).Scan(&w.Project, &raw, &w.Invited, &plan, &first, &last)
 	if err != nil {
 		return w, err
 	}
@@ -107,6 +109,19 @@ func (a *Application) readWorkflow(ctx context.Context, tx pgx.Tx, id, owner int
 		}
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return w, err
+	}
+	if w.Schema.Attendance && w.Status == "" {
+		if w.Payload.Values == nil {
+			w.Payload.Values = map[string]string{}
+		}
+		w.Payload.Values["fullName"] = strings.TrimSpace(first + " " + last)
+		if user, ok := ctx.Value(identityKey{}).(*pb.User); ok && user.Phone != "" {
+			phone := user.Phone
+			if strings.HasPrefix(phone, "+98") {
+				phone = "0" + phone[3:]
+			}
+			w.Payload.Values["phone"] = phone
+		}
 	}
 	return w, nil
 }
@@ -235,6 +250,16 @@ func (a *Application) saveCallWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	if input.Payload.Files == nil {
 		input.Payload.Files = map[string][]Media{}
+	}
+	if workflow.Schema.Attendance {
+		input.Payload.Values["fullName"] = workflow.Payload.Values["fullName"]
+		if user, ok := r.Context().Value(identityKey{}).(*pb.User); ok && user.Phone != "" {
+			phone := user.Phone
+			if strings.HasPrefix(phone, "+98") {
+				phone = "0" + phone[3:]
+			}
+			input.Payload.Values["phone"] = phone
+		}
 	}
 	if workflow.Status == "revision" {
 		// Submitted files and answers stay immutable except for the requested field.
