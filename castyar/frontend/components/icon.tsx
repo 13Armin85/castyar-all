@@ -1,4 +1,7 @@
 import {
+  Monitor,
+  Smartphone,
+  Tablet,
   Medal,
   ClockAlert,
   RefreshCw,
@@ -99,6 +102,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 const icons: Record<string, LucideIcon> = {
+  monitor: Monitor,
+  smartphone: Smartphone,
+  tablet: Tablet,
   send: Send,
   "messages-square": MessagesSquare,
   "message-circle-more": MessageCircleMore,

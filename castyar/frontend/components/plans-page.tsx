@@ -82,14 +82,15 @@ export function PlansPage() {
         {plans.map((p, i) => {
           const isCurrent = p.key === current,
             lower = i < order,
-            rec = p.key === "silver" && current !== "gold";
+            previous = expired && p.key === app.me?.previousPlan,
+            rec = p.key === "silver" && current !== "gold" && !previous;
           return (
             <section
               key={p.key}
               data-testid={`plan-${p.key}`}
               className={`card plan-card plan-card-${p.key}${rec ? " is-rec" : ""}${isCurrent ? " is-current" : ""}${current === "gold" && i < 2 ? " is-dim" : ""} rise`}
             >
-              {expired && p.key === app.me?.previousPlan && (
+              {previous && (
                 <span className="plan-rec plan-prev">
                   <Icon name="history" />
                   پلن قبلی شما
@@ -138,7 +139,7 @@ export function PlansPage() {
               </ul>
               <div className="plan-cta">
                 <button
-                  className={`btn btn-lg ${rec || (expired && p.key === "gold") ? "btn-accent" : ""}`}
+                  className={`btn btn-lg ${rec || previous ? "btn-accent" : ""}`}
                   disabled={isCurrent || lower}
                   onClick={() =>
                     app.toast(
@@ -160,7 +161,7 @@ export function PlansPage() {
                     ? "پلن فعلی شما"
                     : lower
                       ? "شامل پلن فعلی شما"
-                      : expired && p.key === app.me?.previousPlan
+                      : previous
                         ? `تمدید پلن ${p.name}`
                         : `ارتقا به پلن ${p.name}`}
                 </button>

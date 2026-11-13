@@ -253,7 +253,7 @@ export function AccountPage() {
                   className="input"
                   id="acc-mobile"
                   dir="ltr"
-                  value=""
+                  value={app.me?.loginPhone || ""}
                   placeholder="ثبت نشده"
                   readOnly
                   aria-readonly="true"
@@ -262,7 +262,9 @@ export function AccountPage() {
                 <Icon name="lock" />
               </div>
               <span className="hint">
-                در این مرحله ورود با ایمیل انجام می‌شود.
+                {app.me?.loginPhone
+                  ? "این شماره با پیامک تأیید شده و برای ورود به حساب استفاده می‌شود."
+                  : "شماره موبایل تأییدشده‌ای برای این حساب ثبت نشده است."}
               </span>
             </div>
             <AccountField
