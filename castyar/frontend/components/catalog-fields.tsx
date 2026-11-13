@@ -3,6 +3,7 @@
 // using only the project's existing form classes.
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./icon";
+import { PendingUpload } from "./upload-progress";
 import { toggle } from "./profile-fields";
 import { upload } from "@/lib/api";
 import {
@@ -275,6 +276,7 @@ function MediaField({
         name: file.name,
         url: "",
         done: false,
+        file,
       };
       setPending((prev) => [...prev, placeholder]);
       onBusy(1);
@@ -347,19 +349,14 @@ function MediaField({
         ))}
       </div>
       <div className="thumbs">
-        {[...value, ...pending].map((item) => (
+        {pending.map((item) => <PendingUpload key={item.id} file={item.file!} />)}
+        {value.map((item) => (
           <div
             key={item.id}
             className={`thumb ${item.done ? "" : "loading"}`}
             data-id={item.id}
           >
             {item.done && <Preview field={field} item={item} />}
-            <div className="t-load">
-              <small>در حال بارگذاری…</small>
-              <div className="t-bar">
-                <i />
-              </div>
-            </div>
             {item.done && (
               <button
                 type="button"

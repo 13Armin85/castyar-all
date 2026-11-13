@@ -83,6 +83,7 @@ export interface Notice {
   tone: string;
 }
 export interface Me {
+  handle?: string;
   account: Account;
   profile: Profile;
   version: number;

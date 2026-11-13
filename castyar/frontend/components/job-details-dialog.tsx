@@ -16,6 +16,7 @@ import { CallCaptionEditor } from "./call-caption-editor";
 import { Dialog } from "./dialog";
 import { Icon } from "./icon";
 import { useApp } from "./app-provider";
+import { PendingUpload } from "./upload-progress";
 
 const formatDate = (value: string) =>
   new Intl.DateTimeFormat("fa-IR", {
@@ -55,6 +56,7 @@ export function JobDetailsDialog({
     [saving, setSaving] = useState(false),
     [dirty, setDirty] = useState(false),
     [uploads, setUploads] = useState(0),
+    [pendingUpload, setPendingUpload] = useState<{ key: string; file: File } | null>(null),
     [errors, setErrors] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<{ media: Media; type: string } | null>(
       null,
@@ -188,6 +190,7 @@ export function JobDetailsDialog({
               : /\.(mp3|wav|m4a)$/i;
         if (!valid.test(file.name))
           throw new Error("فرمت فایل با نیازمندی مطابقت ندارد");
+        setPendingUpload({ key: field.key, file });
         added.push(await upload(file, "catalog"));
       }
     } catch (e) {
@@ -205,6 +208,7 @@ export function JobDetailsDialog({
         }));
         if (added.length) setDirty(true);
         setUploads(0);
+        setPendingUpload(null);
       }
       uploadBusy.current = false;
     }
@@ -490,6 +494,7 @@ export function JobDetailsDialog({
               </div>
             );
           })}
+          {pendingUpload?.key === field.key && <PendingUpload file={pendingUpload.file} />}
         </div>
       </section>
     );

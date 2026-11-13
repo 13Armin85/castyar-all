@@ -207,6 +207,7 @@ function useApplication(initialMe: Me | null) {
               previous
                 ? {
                     ...previous,
+                    handle: snapshot.handle,
                     plan: snapshot.plan,
                     previousPlan: snapshot.previousPlan,
                     planExpiresAt: snapshot.planExpiresAt,
@@ -574,6 +575,8 @@ function useApplication(initialMe: Me | null) {
     connectionError,
     boot,
     me,
+    setHandle: (handle: string) =>
+      setMe((previous) => (previous ? { ...previous, handle } : previous)),
     entitlements: me?.entitlements || FREE_ENTITLEMENTS,
     account,
     nid,

@@ -71,6 +71,18 @@
 @media(prefers-reduced-motion:reduce) { .devices-refresh.is-loading svg { animation: none; } }
 
 /* Keep all topbar controls reachable on a 320px phone. */
+/* Reference ZIP upload ring and preview; network events determine progress. */
+.thumb:has([data-upload-active]) img,.avatar-upload-preview:has([data-upload-active]) img{filter:blur(6px) brightness(.45) saturate(.6);transform:scale(1.08)}
+.thumb .t-load[data-upload-active],.avatar-upload-preview .t-load[data-upload-active]{opacity:1;pointer-events:none;z-index:5;position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:8px;color:#fff;background:rgba(8,7,6,.35)}
+.thumb:has([data-upload-active]) .t-badge{opacity:0}
+.t-ring .fg{transition:stroke-dashoffset .2s ease}
+.t-bar i{transition:width .2s ease}
+.avatar-upload-preview{position:relative;border-radius:var(--r);overflow:hidden;flex-shrink:0}
+.avatar-upload-preview .av-big{display:block}
+.upload-file-preview{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;background:#292624;color:#fff}
+.upload-file-preview small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upload-file-preview svg{width:32px;height:32px}
+@media(prefers-reduced-motion:reduce){.t-ring .fg,.t-bar i{transition:none}}
 @media(max-width:360px) {
   .topbar { padding-inline: 10px; gap: 5px; }
   .va-select select { max-width: 112px; padding-inline-start: 8px; }

@@ -5,13 +5,12 @@ import { Dialog } from "./dialog";
 import { Icon } from "./icon";
 import { ExpiredBanner } from "./expired-banner";
 import { DashboardPage } from "./dashboard-page";
+import { GroupMemberForm, type GroupMember } from "./group-member-form";
 import { request, upload } from "@/lib/api";
+import { PendingUpload } from "./upload-progress";
 import { fa, PROVINCES } from "@/lib/content";
 import type { Media } from "@/lib/types";
-interface Member {
-  name: string;
-  pid: string;
-}
+type Member = GroupMember;
 interface Group {
   name: string;
   year: number;
@@ -68,6 +67,7 @@ export function GroupsPage() {
     [maxStep, setMaxStep] = useState(1),
     [busy, setBusy] = useState(false),
     [uploading, setUploading] = useState(false),
+    [pendingUpload, setPendingUpload] = useState<{ key: string; file: File } | null>(null),
     [member, setMember] = useState<Member | null>(null),
     [memberIndex, setMemberIndex] = useState<number | null>(null);
   const fileBusy = useRef(false),
@@ -133,6 +133,7 @@ export function GroupsPage() {
           app.toast(`نوع یا حجم فایل ${file.name} مجاز نیست.`);
           continue;
         }
+        setPendingUpload({ key, file });
         const media = await upload(file, video ? "videos" : "images");
         setDraft((prev) =>
           prev ? { ...prev, [key]: [...prev[key], media] } : prev,
@@ -143,6 +144,7 @@ export function GroupsPage() {
     } finally {
       fileBusy.current = false;
       setUploading(false);
+      setPendingUpload(null);
     }
   }
   function canContinue() {
@@ -150,7 +152,8 @@ export function GroupsPage() {
     if (step === 1)
       return !!(draft.name.trim() && draft.year && draft.topic && draft.city);
     if (step === 2) return draft.cover.length === 1 && draft.images.length > 0;
-    if (step === 3) return member === null;
+    if (step === 3)
+      return member === null && draft.members.every((m) => !!m.profileId);
     return draft.agreed;
   }
   async function next() {
@@ -258,6 +261,7 @@ export function GroupsPage() {
               </button>
             </div>
           ))}
+          {pendingUpload?.key === key && <PendingUpload file={pendingUpload.file} />}
         </div>
       </section>
     );
@@ -571,13 +575,17 @@ export function GroupsPage() {
                   </div>
                   <p className="sheet-lead members-help">
                     <Icon name="info" />
-                    نام عضو الزامی و آی‌دی پروفایل اختیاری است.
+                    هر عضو را با آیدی یکتای کست‌یار پیدا کنید. نام فرد از حساب
+                    او دریافت می‌شود.
                   </p>
                   <div className="members-list">
                     <div className="member-row is-saved is-leader">
                       <span className="member-num">۱</span>
                       <div className="member-info">
                         <b>{leader}</b>
+                        <span className="member-pid" dir="ltr">
+                          {app.me?.handle ? "@" + app.me.handle : ""}
+                        </span>
                       </div>
                       <span className="leader-tag">
                         <Icon name="crown" />
@@ -590,8 +598,13 @@ export function GroupsPage() {
                         <div className="member-info">
                           <b>{m.name}</b>
                           <span className="member-pid" dir="ltr">
-                            {m.pid ? "@" + m.pid : "بدون پروفایل کست‌یار"}
+                            {m.pid ? "@" + m.pid : ""}
                           </span>
+                          {!m.profileId && (
+                            <small className="member-legacy-note">
+                              برای تأیید آیدی، این عضو را ویرایش کنید
+                            </small>
+                          )}
                         </div>
                         <button
                           className="icon-btn"
@@ -620,73 +633,26 @@ export function GroupsPage() {
                     ))}
                   </div>
                   {member ? (
-                    <form
-                      className="member-row member-form"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!member.name.trim()) return;
+                    <GroupMemberForm
+                      key={String(memberIndex) + member.pid}
+                      initial={member}
+                      taken={draft.members.filter(
+                        (_, index) => index !== memberIndex,
+                      )}
+                      leaderHandle={app.me?.handle || ""}
+                      onConfirm={(selected) => {
                         const members = [...draft.members];
-                        if (memberIndex === null)
-                          members.push({ ...member, name: member.name.trim() });
-                        else
-                          members[memberIndex] = {
-                            ...member,
-                            name: member.name.trim(),
-                          };
+                        if (memberIndex === null) members.push(selected);
+                        else members[memberIndex] = selected;
                         edit({ members });
                         setMember(null);
                         setMemberIndex(null);
                       }}
-                    >
-                      <div className="field">
-                        <label htmlFor="member-name">
-                          نام و نام خانوادگی *
-                        </label>
-                        <input
-                          className="input"
-                          id="member-name"
-                          maxLength={60}
-                          required
-                          value={member.name}
-                          onChange={(e) =>
-                            setMember({ ...member, name: e.target.value })
-                          }
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor="member-pid">
-                          آی‌دی پروفایل کست‌یار (اختیاری)
-                        </label>
-                        <input
-                          className="input"
-                          id="member-pid"
-                          dir="ltr"
-                          maxLength={40}
-                          value={member.pid}
-                          onChange={(e) =>
-                            setMember({
-                              ...member,
-                              pid: e.target.value.replace(/^@/, "").trim(),
-                            })
-                          }
-                        />
-                      </div>
-                      <button className="btn btn-accent" type="submit">
-                        <Icon name="check" />
-                        ثبت
-                      </button>
-                      <button
-                        className="icon-btn"
-                        type="button"
-                        aria-label="انصراف"
-                        onClick={() => {
-                          setMember(null);
-                          setMemberIndex(null);
-                        }}
-                      >
-                        <Icon name="x" />
-                      </button>
-                    </form>
+                      onCancel={() => {
+                        setMember(null);
+                        setMemberIndex(null);
+                      }}
+                    />
                   ) : (
                     draft.members.length < 49 && (
                       <button

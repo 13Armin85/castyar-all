@@ -94,7 +94,7 @@ const media=f=>['gallery','video_gallery','file'].includes(f.type);
    assert.equal(records.length,1);assert.equal(records[0].status,'submitted');
    await page.locator('#addSpecialty').click();await page.locator(plan.id==='free'?'#skillUpgrade':'#skillSheet').waitFor();
    await page.keyboard.press('Escape');
-   assert.equal(await page.locator('#viewAs').isDisabled(),true);
+   assert.equal(await page.locator('#viewAs').count(),0);
    for(const section of ['projects','groups'])assert.equal(await page.locator(`.nav [data-nav=${section}]`).isVisible(),plan.id!=='free');
    await page.locator('.nav [data-nav=profile]').click();
    assert.match(await page.locator('[data-up=gallery] .count').innerText(),plan.id==='free'?/از ۵/:/از ۲۰/);

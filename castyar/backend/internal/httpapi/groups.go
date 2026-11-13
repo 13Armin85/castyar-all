@@ -17,8 +17,9 @@ import (
 var groupTopics = []string{"تئاتر", "موسیقی", "نمایش خیابانی", "رقص و حرکات موزون", "فیلم کوتاه", "عروسکی", "نقالی و نمایش سنتی", "کمدی و استندآپ"}
 
 type groupMember struct {
-	Name string `json:"name"`
-	PID  string `json:"pid"`
+	Name      string `json:"name"`
+	PID       string `json:"pid"`
+	ProfileID int64  `json:"profileId"`
 }
 type artGroup struct {
 	Name      string        `json:"name"`
@@ -53,8 +54,8 @@ func validateArtGroup(g artGroup, year int) error {
 		return errors.New("سقف فایل‌ها یا اعضای گروه رعایت نشده است")
 	}
 	for _, m := range g.Members {
-		if strings.TrimSpace(m.Name) == "" || utf8.RuneCountInString(m.Name) > 100 || utf8.RuneCountInString(m.PID) > 100 {
-			return errors.New("نام یا شناسه عضو معتبر نیست")
+		if !handlePattern.MatchString(normalizeHandle(m.PID)) || m.ProfileID < 1 {
+			return errors.New("هر عضو باید با آیدی معتبر کست‌یار انتخاب و تأیید شود")
 		}
 	}
 	return nil
@@ -69,13 +70,13 @@ func readArtGroup(ctx context.Context, q queryer, owner int64) (*artGroup, error
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.Query(ctx, "SELECT name,pid FROM art_group_members WHERE profile_id=$1 ORDER BY position", owner)
+	rows, err := q.Query(ctx, `SELECT COALESCE(NULLIF(btrim(a.first_name || ' ' || a.last_name),''),m.name),COALESCE(p.handle,m.pid),COALESCE(m.member_profile_id,0) FROM art_group_members m LEFT JOIN profiles p ON p.id=m.member_profile_id LEFT JOIN profile_accounts a ON a.profile_id=p.id WHERE m.profile_id=$1 ORDER BY m.position`, owner)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var m groupMember
-		if err = rows.Scan(&m.Name, &m.PID); err != nil {
+		if err = rows.Scan(&m.Name, &m.PID, &m.ProfileID); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -147,7 +148,7 @@ func (a *Application) saveArtGroup(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	owner := userID(r)
 	var plan string
-	if err = tx.QueryRow(r.Context(), "SELECT castyar_effective_plan(plan,plan_expires_at) FROM profiles WHERE id=$1 FOR UPDATE", owner).Scan(&plan); err != nil {
+	if err = tx.QueryRow(r.Context(), "SELECT castyar_effective_plan(plan,plan_expires_at) FROM profiles WHERE id=$1 FOR NO KEY UPDATE", owner).Scan(&plan); err != nil {
 		a.failure(w, err)
 		return
 	}
@@ -163,6 +164,17 @@ func (a *Application) saveArtGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	if g.Version != version {
 		apiError(w, 409, "اطلاعات گروه تغییر کرده است؛ صفحه را تازه کنید")
+		return
+	}
+	// Resolve within this transaction; never trust a name entered by the browser.
+	// Store the stable profile key so later handle changes cannot reassign a member.
+	if err = resolveGroupMembers(r.Context(), tx, owner, g.Members); err != nil {
+		var invalid *invalidGroupMember
+		if errors.As(err, &invalid) {
+			apiError(w, 422, invalid.Error())
+		} else {
+			a.failure(w, err)
+		}
 		return
 	}
 	imageIDs, videoIDs := []int64{}, []int64{}
@@ -209,7 +221,7 @@ func (a *Application) saveArtGroup(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for i, m := range g.Members {
-		if _, err = tx.Exec(r.Context(), "INSERT INTO art_group_members(profile_id,position,name,pid) VALUES($1,$2,$3,$4)", owner, i, strings.TrimSpace(m.Name), m.PID); err != nil {
+		if _, err = tx.Exec(r.Context(), "INSERT INTO art_group_members(profile_id,position,name,pid,member_profile_id) VALUES($1,$2,$3,$4,$5)", owner, i, m.Name, m.PID, m.ProfileID); err != nil {
 			a.failure(w, err)
 			return
 		}

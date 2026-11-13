@@ -2,6 +2,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { useApp } from "./app-provider";
 import { Icon } from "./icon";
+import { UploadProgress } from "./upload-progress";
 import { TypePicker } from "./catalog-fields";
 import { DEFAULT_AVATAR, fa } from "@/lib/content";
 import { emptyCatalogProfile } from "@/lib/catalog";
@@ -132,19 +133,7 @@ function Photos({ kind }: { kind: "gallery" | "awards" }) {
             key={item.id}
           >
             <img src={item.url} alt="" />
-            <div className="t-load">
-              <div className="t-ring">
-                <svg viewBox="0 0 62 62">
-                  <circle className="bg" cx="31" cy="31" r="26" />
-                  <circle className="fg" cx="31" cy="31" r="26" />
-                </svg>
-                <span>۰٪</span>
-              </div>
-              <small>در حال بارگذاری…</small>
-              <div className="t-bar">
-                <i />
-              </div>
-            </div>
+            <UploadProgress file={item.file} />
             <button
               className="t-del"
               data-del=""
@@ -192,12 +181,15 @@ export function ProfilePage() {
             </div>
           </div>
           <div className="av-row">
+            <div className="avatar-upload-preview">
             <img
               id="avBig"
               className="av-big"
               alt="تصویر پروفایل فعلی"
               src={app.avatar}
             />
+            <UploadProgress kind="avatar" />
+            </div>
             <div className="av-info">
               <div className="btns">
                 <button

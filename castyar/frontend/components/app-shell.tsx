@@ -319,23 +319,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               <b>{title}</b>
             </div>
             <div className="top-actions" ref={top}>
-              <label className="view-as">
-                <span>پلن فعلی</span>
-                <span className="va-select">
-                  <select
-                    id="viewAs"
-                    aria-label="پلن فعلی"
-                    disabled
-                    value={plan}
-                  >
-                    <option value="free">پروفایل رایگان</option>
-                    <option value="silver">پروفایل نقره‌ای</option>
-                    <option value="gold">پروفایل طلایی</option>
-                    <option value="expired">پلن منقضی شده</option>
-                  </select>
-                  <Icon name="chevron-down" />
-                </span>
-              </label>
               <button
                 className="theme-toggle"
                 id="themeBtn"

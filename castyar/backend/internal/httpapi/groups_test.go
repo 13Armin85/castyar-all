@@ -17,7 +17,8 @@ func TestGroupPublicationValidation(t *testing.T) {
 		{"missing portfolio", func(g *artGroup) { g.Images = nil }},
 		{"unknown topic", func(g *artGroup) { g.Topic = "unknown" }},
 		{"member overflow including leader", func(g *artGroup) { g.Members = make([]groupMember, 50) }},
-		{"blank member name", func(g *artGroup) { g.Members = []groupMember{{PID: "someone"}} }},
+		{"member not resolved", func(g *artGroup) { g.Members = []groupMember{{PID: "someone"}} }},
+		{"member without handle", func(g *artGroup) { g.Members = []groupMember{{ProfileID: 1}} }},
 		{"too many images", func(g *artGroup) { g.Images = make([]Media, 21) }},
 		{"too many videos", func(g *artGroup) { g.Videos = make([]Media, 11) }},
 	} {

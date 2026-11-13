@@ -8,6 +8,7 @@ import "../base.css";
 import "../panel.css";
 import "../specialties.css";
 import "../integration.css";
+import "../identities.css";
 import "../opportunities.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {

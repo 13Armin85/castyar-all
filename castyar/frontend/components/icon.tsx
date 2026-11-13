@@ -1,4 +1,5 @@
 import {
+  AtSign,
   Monitor,
   Smartphone,
   Tablet,
@@ -203,6 +204,7 @@ const icons: Record<string, LucideIcon> = {
   music: Music,
   palette: Palette,
   "contact-round": ContactRound,
+  "at-sign": AtSign,
 };
 export function Icon({
   name,

@@ -19,6 +19,7 @@ fs.mkdirSync(output, {recursive:true});
    const profile={avatar:'',langs:['فارسی'],otherLang:'',appearance:{height:'',weight:'',hair:'',eyes:''},personalSkills:[],specialAppearanceStatus:'no',specialAppearance:'',biography:'',profileSaved:{specialAppearance:false,biography:false,otherLang:false},awards:[],gallery:[],nid:''};
    const me={account:{first:'آرش',last:'رحیمی',gender:'male',birth:null,province:'تهران',city:'تهران',email:'',instagram:'',imdb:''},profile,version:1,plan,previousPlan:'gold',planExpiresAt:null,planRemainingDays:plan==='gold'||plan==='silver'?325:null,entitlements,loginEmail:'',loginPhone:'09120000000',userId:'00000000-0000-0000-0000-000000000001',nidOk:false,preferences:{theme:'light'}};
    let mediaID=100;
+   me.handle='owner_artist';
    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
    let group=plan==='expired'?{name:'گروه آزمایشی',topic:'تئاتر',city:'تهران',year:1400,instagram:'',travel:false,cover:[{id:1,url:'/images/jobs/call-01.webp',name:'cover',done:true}],images:[],videos:[],members:[],status:'approved',version:1}:null;
    const specialty=id=>({id,group:'acting',roles:['بازیگر'],step:4,saved:true,actor:profile,abilities:[],experience:'interested',experiences:[],resume:'',resumeSaved:false,travel:'no',images:[],videos:[],status:'submitted',filters:{}});
@@ -35,6 +36,13 @@ fs.mkdirSync(output, {recursive:true});
     else if(p==='/dashboard') json={invitations:3,applications:2};
     else if(p==='/history') json=[{id:1,title:'ایجاد حساب کاربری',description:'حساب آزمایشی',icon:'user-plus',createdAt:'2026-11-13T10:00:00Z'}];
     else if(p==='/auth/config') json={mode:'phone',provider:'central',allowPassword:false,csrfToken:'fixture'};
+    else if(p==='/members/member_artist') json={profileId:42,name:'عضو آزمایشی',handle:'member_artist'};
+    else if(p==='/members/owner_artist') json={profileId:1,name:'آرش رحیمی',handle:'owner_artist'};
+    else if(p==='/me/handle') {
+     const body=route.request().postDataJSON();
+     if(body.handle==='taken_artist') {await route.fulfill({status:409,json:{error:'این آیدی قبلاً انتخاب شده است'}});return;}
+     assert.equal(body.expectedHandle,me.handle);me.handle=body.handle;json={handle:me.handle};
+    }
     else if(p==='/groups') { if(route.request().method()==='PUT') {group={...route.request().postDataJSON(),status:'review',version:1}} json=group; }
     else if(p==='/media') {mediaID++;json={id:mediaID,name:'fixture.png',url:'/api/v1/media/'+mediaID,done:true};}
     else if(p.startsWith('/media/')) {await route.fulfill({contentType:'image/png',body:png});return}
@@ -49,7 +57,7 @@ fs.mkdirSync(output, {recursive:true});
    assert.match(await page.locator('.dash-hero h1').innerText(),/آرش/);
    assert.equal(await page.locator('[data-nav=projects]').isVisible(),plan==='gold'||plan==='expired');
    assert.equal(await page.locator('[data-nav=groups]').isVisible(),plan!=='free');
-   assert.equal(await page.locator('#viewAs').inputValue(),plan);
+   assert.equal(await page.locator('#viewAs').count(),0);
    assert.equal(await page.locator('.expired-banner').count(),plan==='expired'?1:0);
    await page.locator('[data-nav=plans]').click();
    await page.locator('[data-testid=plan-free]').waitFor();
@@ -58,6 +66,24 @@ fs.mkdirSync(output, {recursive:true});
    await page.screenshot({path:path.join(output,`plans-${plan}.png`),fullPage:true});
    await page.locator('[data-nav=history]').click();
    await page.locator('.hist-timeline li').waitFor();
+   if(plan==='free') {
+    await page.locator('[data-nav=account]').click();
+    assert.equal(await page.locator('#account-handle').inputValue(),'owner_artist');
+    await page.locator('#account-handle').fill('taken_artist');
+    await page.locator('.handle-form button').click();
+    await page.locator('#handle-error').filter({hasText:'قبلاً'}).waitFor();
+    await page.locator('#account-handle').fill('New_Artist');
+    await page.locator('.handle-form button').click();
+    await page.waitForFunction(()=>document.querySelector('#account-handle').value==='new_artist');
+    assert.equal(me.handle,'new_artist');
+    assert.equal(await page.locator('.handle-form button').isDisabled(),true);
+    for(const width of [1440,390,320]) {
+     await page.setViewportSize({width,height:1000});
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+     await page.screenshot({path:path.join(output,`handle-${width}.png`),fullPage:true});
+    }
+    await page.setViewportSize({width:1440,height:1000});
+   }
    if(plan==='expired') {
     await page.locator('[data-nav=skills]').click();
     await page.locator('#skillsPage').waitFor();
@@ -83,8 +109,35 @@ fs.mkdirSync(output, {recursive:true});
     await page.locator('#groupSheet .skill-media').nth(1).locator('.thumb').waitFor();
     await page.locator('#groupSheet .skill-sheet-footer .btn-accent').click();
     await page.locator('.member-add').click();
-    await page.locator('#member-name').fill('عضو آزمایشی');
-    await page.locator('.member-form button[type=submit]').click();
+    assert.equal(await page.locator('.member-picker-actions .btn-accent').isDisabled(),true);
+    await page.locator('#member-pid').fill('missing_artist');
+    await page.locator('.member-search-form button[type=submit]').click();
+    await page.locator('#member-search-error').filter({hasText:'unhandled'}).waitFor();
+    await page.locator('#member-pid').fill('owner_artist');
+    await page.locator('.member-search-form button[type=submit]').click();
+    await page.locator('#member-search-error').filter({hasText:'سرپرست'}).waitFor();
+    await page.locator('#member-pid').fill('member_artist');
+    await page.locator('.member-search-form button[type=submit]').click();
+    await page.locator('[data-testid=member-match]').waitFor();
+    // Editing a resolved handle invalidates the selected identity immediately.
+    await page.locator('#member-pid').fill('member_artist2');
+    assert.equal(await page.locator('.member-picker-actions .btn-accent').isDisabled(),true);
+    await page.locator('#member-pid').fill('member_artist');
+    await page.locator('.member-search-form button[type=submit]').click();
+    await page.locator('[data-testid=member-match]').waitFor();
+    for(const width of [1440,390,320]) {
+     await page.setViewportSize({width,height:1000});
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+     assert.ok(await page.locator('#groupSheet').evaluate(el=>el.scrollWidth<=el.clientWidth));
+     await page.screenshot({path:path.join(output,`member-picker-${width}.png`),fullPage:true});
+    }
+    await page.setViewportSize({width:1440,height:1000});
+    await page.locator('.member-picker-actions .btn-accent').click();
+    await page.locator('.member-add').click();
+    await page.locator('#member-pid').fill('member_artist');
+    await page.locator('.member-search-form button[type=submit]').click();
+    await page.locator('#member-search-error').filter({hasText:'قبلاً'}).waitFor();
+    await page.locator('.member-picker-actions .btn').last().click();
     await page.locator('#groupSheet .skill-sheet-footer .btn-accent').click();
     await page.locator('.group-pledge input').check();
     await page.locator('#groupSheet .skill-sheet-footer .btn-accent').click();

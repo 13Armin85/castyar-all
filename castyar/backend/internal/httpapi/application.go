@@ -82,6 +82,8 @@ func (a *Application) Routes() http.Handler {
 		r.Get("/history", a.accountHistory)
 		r.Get("/groups", a.getArtGroup)
 		r.Put("/groups", a.saveArtGroup)
+		r.Get("/members/{handle}", a.lookupMember)
+		r.Put("/me/handle", a.updateHandle)
 		r.Put("/me", a.updateMe)
 		r.Put("/me/account", a.updateAccount)
 		r.Put("/me/profile", a.updatePublicProfile)
@@ -198,7 +200,8 @@ func (a *Application) me(w http.ResponseWriter, r *http.Request) {
 	var version int64
 	var expiresAt *time.Time
 	var previousPlan string
-	if err := tx.QueryRow(r.Context(), "SELECT castyar_effective_plan(plan,plan_expires_at),version,plan_expires_at,plan FROM profiles WHERE id=$1", userID(r)).Scan(&plan, &version, &expiresAt, &previousPlan); err != nil {
+	var handle string
+	if err := tx.QueryRow(r.Context(), "SELECT castyar_effective_plan(plan,plan_expires_at),version,plan_expires_at,plan,handle FROM profiles WHERE id=$1", userID(r)).Scan(&plan, &version, &expiresAt, &previousPlan, &handle); err != nil {
 		a.failure(w, err)
 		return
 	}
@@ -228,7 +231,7 @@ func (a *Application) me(w http.ResponseWriter, r *http.Request) {
 		days := max(0, int(math.Ceil(time.Until(*expiresAt).Hours()/24)))
 		remainingDays = &days
 	}
-	writeJSON(w, 200, map[string]any{"account": account, "profile": profile, "plan": plan, "planExpiresAt": expiresAt, "planRemainingDays": remainingDays, "previousPlan": previousPlan, "entitlements": membership.For(plan), "version": version, "loginEmail": user.Email, "loginPhone": user.Phone, "userId": user.Id, "nidOk": false, "preferences": preferences})
+	writeJSON(w, 200, map[string]any{"handle": handle, "account": account, "profile": profile, "plan": plan, "planExpiresAt": expiresAt, "planRemainingDays": remainingDays, "previousPlan": previousPlan, "entitlements": membership.For(plan), "version": version, "loginEmail": user.Email, "loginPhone": user.Phone, "userId": user.Id, "nidOk": false, "preferences": preferences})
 }
 
 func (a *Application) updateMe(w http.ResponseWriter, r *http.Request) {

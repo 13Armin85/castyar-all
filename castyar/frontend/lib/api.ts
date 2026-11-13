@@ -1,4 +1,5 @@
 import type { Media } from "./types";
+import { trackUpload } from "./upload-progress";
 export class APIError extends Error {
   constructor(
     message: string,
@@ -74,7 +75,7 @@ export async function request<T = unknown>(
     );
   return result as T;
 }
-export function upload(
+export async function upload(
   file: File,
   kind: string,
   currentAvatar = "",
@@ -84,10 +85,37 @@ export function upload(
   const revision = currentAvatar.startsWith("/api/v1/avatar/")
     ? currentAvatar.slice("/api/v1/avatar/".length)
     : "";
-  return request<Media>(
-    kind === "avatar"
+  const path = kind === "avatar"
       ? "/avatar?expected=" + encodeURIComponent(revision)
-      : "/media?kind=" + encodeURIComponent(kind),
-    { method: "POST", body },
-  );
+      : "/media?kind=" + encodeURIComponent(kind);
+  const progress = trackUpload(file, kind);
+  try {
+    await ensureCSRF();
+    return await new Promise<Media>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/v1" + path);
+      xhr.timeout = 90000;
+      xhr.withCredentials = true;
+      xhr.setRequestHeader("X-Requested-With", "Castyar");
+      if (csrfToken) xhr.setRequestHeader("X-Castyar-CSRF", csrfToken);
+      xhr.upload.onprogress = (event) => progress.progress(event.loaded, event.lengthComputable ? event.total : 0);
+      xhr.onload = () => {
+        let result;
+        try { result = JSON.parse(xhr.responseText); } catch { result = {}; }
+        if (xhr.status === 403) csrfToken = "";
+        if (xhr.status < 200 || xhr.status >= 300)
+          reject(new APIError(result.error || "بارگذاری فایل انجام نشد؛ دوباره تلاش کنید.", xhr.status));
+        else if (!result.url || (kind !== "avatar" && !result.id))
+          reject(new APIError("پاسخ بارگذاری فایل معتبر نیست.", xhr.status));
+        else resolve(result as Media);
+      };
+      const failed = () => reject(new APIError("بارگذاری فایل انجام نشد؛ اتصال را بررسی و دوباره تلاش کنید.", 0));
+      xhr.onerror = failed;
+      xhr.ontimeout = failed;
+      xhr.onabort = failed;
+      xhr.send(body);
+    });
+  } finally {
+    progress.finish();
+  }
 }

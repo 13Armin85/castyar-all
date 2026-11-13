@@ -38,7 +38,7 @@ const fs = require('node:fs');
     await page.locator('[name=first]').fill('Smoke'); await page.locator('[name=last]').fill('Artist');
     await page.locator('[name=email]').fill(email); await page.locator('[name=password]').fill(password);
     await page.locator('#authForm button').click(); await page.locator('#authScreen').waitFor({ state: 'hidden' });
-    assert.equal(await page.locator('#viewAs').isDisabled(), true);
+    assert.equal(await page.locator('#viewAs').count(), 0);
     console.log('PASS: registration and centralized gRPC session');
     await Promise.all([responseFor('/me/preferences'), page.locator('#themeBtn').click()]);
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
