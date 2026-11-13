@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -158,6 +159,23 @@ func TestApplicationFlow(t *testing.T) {
 	if me.Preferences.Theme != "light" {
 		t.Fatal("new user theme is not light")
 	}
+	// Reject client-assigned privileges before any profile/version mutation.
+	for _, field := range []string{"plan", "planExpiresAt", "identityId", "profileId", "verified"} {
+		call("PUT", "/me", map[string]any{"account": me.Account, "profile": me.Profile, "version": me.Version, field: "gold"}, 400)
+	}
+	// Exercise query inputs through authenticated handlers and the real database.
+	// A city is free text: SQL syntax must remain an ordinary bound value.
+	injection := "' OR 1=1; SELECT pg_sleep(10); --"
+	for _, key := range []string{"group", "type", "age", "gender", "experience", "mode", "scope", "limit", "offset"} {
+		call("GET", "/jobs?"+url.Values{key: {injection}}.Encode(), nil, 422)
+	}
+	var filtered struct {
+		Total int `json:"total"`
+	}
+	if err := json.Unmarshal(call("GET", "/jobs?"+url.Values{"city": {injection}}.Encode(), nil, 200), &filtered); err != nil || filtered.Total != 0 {
+		t.Fatal("SQL query value altered the filter", err)
+	}
+	call("GET", "/jobs/"+url.PathEscape("1 OR 1=1"), nil, 404)
 	call("PUT", "/me/preferences", map[string]string{"theme": "dark"}, 200)
 	call("PUT", "/me/preferences", map[string]string{"theme": "system"}, 422)
 	initialVersion := me.Version
@@ -373,6 +391,8 @@ func TestApplicationFlow(t *testing.T) {
 		t.Fatal("theme leaked across users")
 	}
 	call("GET", "/media/"+strconv.FormatInt(media.ID, 10), nil, 404)
+	call("DELETE", "/media/"+strconv.FormatInt(media.ID, 10), nil, 404)
+	getMedia(map[string]string{"Range": "bytes=0-9", "If-Range": etag}, 404)
 	if got := strings.TrimSpace(string(call("GET", "/groups", nil, 200))); got != "null" {
 		t.Fatal("group leaked across accounts", got)
 	}

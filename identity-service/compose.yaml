@@ -30,6 +30,10 @@ services:
     logging: *logging
     image: castyar-redis:8.8.4-secure
     build: {context: ../castyar, dockerfile: docker/infra/redis.Dockerfile}
+    # Explicitly constrain Redis even when launched through sh for env expansion.
+    user: redis:redis
+    read_only: true
+    cap_drop: [ALL]
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${IDENTITY_REDIS_PASSWORD:?create identity-service/.env}

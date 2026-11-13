@@ -162,6 +162,11 @@ services:
     mem_limit: 96m
     image: castyar-redis:8.8.4-secure
     build: {context: .., dockerfile: docker/infra/redis.Dockerfile}
+    # The shell command bypasses the image's automatic privilege drop.
+    # Existing root-owned volumes must be backed up and chowned before upgrade.
+    user: redis:redis
+    read_only: true
+    cap_drop: [ALL]
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
