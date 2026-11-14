@@ -100,16 +100,24 @@ func TestOpportunityDiscoveryAndSpecialtyTitles(t *testing.T) {
 		}
 		return l
 	}
+	if seeded := decode("/jobs"); seeded.Total != 0 || len(seeded.Items) != 0 {
+		t.Fatal("production samples must not appear in discovery")
+	}
+	// This disposable database uses the historical seed shapes as explicit test
+	// fixtures. Production never reclassifies sample records as real calls.
+	if _, err = infra.DB.Exec(ctx, "UPDATE job_calls SET is_sample=false WHERE is_sample"); err != nil {
+		t.Fatal(err)
+	}
 	all := decode("/jobs")
 	if all.Total != 35 || len(all.Items) != 35 {
-		t.Fatalf("reference samples missing: %+v", all)
+		t.Fatalf("test calls missing: %+v", all)
 	}
 	if mine := decode("/jobs?mode=mine"); mine.Total != 0 || len(mine.Items) != 0 || mine.HasMore {
 		t.Fatal("profile without specialties must not receive unrelated personal recommendations")
 	}
 	for _, j := range all.Items {
-		if !j.Sample || j.Remaining < 1 || j.Recommended {
-			t.Fatal("incorrect sample/recommendation")
+		if j.Sample || j.Remaining < 1 || j.Recommended {
+			t.Fatal("incorrect call/recommendation")
 		}
 	}
 	// Detail copy and the current user's application are read from PostgreSQL.
@@ -188,18 +196,26 @@ func TestOpportunityDiscoveryAndSpecialtyTitles(t *testing.T) {
 		t.Fatal("submission not persisted")
 	}
 	call("POST", applicationPath, map[string]any{"payload": payload, "version": 2}, 409)
-	call("POST", detailPath+"/sample-response", nil, 200)
+	call("POST", detailPath+"/sample-response", nil, 404)
+	// Applicants cannot manufacture organizer decisions. Simulate an external
+	// organizer only inside this isolated fixture database.
+	if _, err = infra.DB.Exec(ctx, "UPDATE job_applications SET status='revision',revision_key='material0',version=version+1 WHERE call_id=$1 AND profile_id=$2", all.Items[0].ID, firstOwner); err != nil {
+		t.Fatal(err)
+	}
 	if workflow()["status"] != "revision" {
-		t.Fatal("sample revision missing")
+		t.Fatal("organizer revision missing")
 	}
 	call("PUT", detailPath+"/draft", map[string]any{"payload": payload, "version": 3}, 200)
 	if workflow()["version"] != float64(4) {
 		t.Fatal("revision draft lost")
 	}
 	call("POST", applicationPath, map[string]any{"payload": payload, "version": 4}, 200)
-	call("POST", detailPath+"/sample-response", nil, 200)
+	call("POST", detailPath+"/sample-response", nil, 404)
+	if _, err = infra.DB.Exec(ctx, "UPDATE job_applications SET status='accepted',revision_key='',version=version+1 WHERE call_id=$1 AND profile_id=$2", all.Items[0].ID, firstOwner); err != nil {
+		t.Fatal(err)
+	}
 	if workflow()["status"] != "accepted" {
-		t.Fatal("revised sample did not reach acceptance")
+		t.Fatal("revised application did not reach acceptance")
 	}
 	firstClient := client
 	otherJar, _ := cookiejar.New(nil)

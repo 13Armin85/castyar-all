@@ -1,4 +1,5 @@
 "use client";
+import { CenteredSelect } from "./centered-select";
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "./app-provider";
@@ -119,7 +120,7 @@ export function SkillsPage() {
           {!empty && (
             <div className="specialty-toolbar">
               <span className="sel-wrap specialty-filter">
-                <select
+                <CenteredSelect
                   className="select"
                   id="specialtyFilter"
                   aria-label="وضعیت تخصص‌ها"
@@ -136,7 +137,7 @@ export function SkillsPage() {
                       {label}
                     </option>
                   ))}
-                </select>
+                </CenteredSelect>
                 <Icon name="chevron-down" />
               </span>
               <button

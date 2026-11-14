@@ -96,7 +96,6 @@ func (a *Application) Routes() http.Handler {
 		r.Get("/jobs/{id}", a.getJob)
 		r.Post("/jobs/{id}/applications", a.saveCallWorkflow)
 		r.Put("/jobs/{id}/draft", a.saveCallWorkflow)
-		r.Post("/jobs/{id}/sample-response", a.demoCallResponse)
 		r.Get("/specialties", a.listSpecialties)
 		r.Post("/specialties", a.saveSpecialty)
 		r.Put("/specialties/{id}", a.saveSpecialty)

@@ -1,4 +1,5 @@
 "use client";
+import { CenteredSelect } from "./centered-select";
 import {
   useEffect,
   useRef,
@@ -65,7 +66,7 @@ function CalendarPicker() {
             <Icon name="chevron-right" />
           </button>
           <span className="va-select">
-            <select
+            <CenteredSelect
               id="calMonth"
               aria-label="ماه"
               value={month}
@@ -76,11 +77,11 @@ function CalendarPicker() {
                   {name}
                 </option>
               ))}
-            </select>
+            </CenteredSelect>
             <Icon name="chevron-down" />
           </span>
           <span className="va-select">
-            <select
+            <CenteredSelect
               id="calYear"
               aria-label="سال"
               value={year}
@@ -95,7 +96,7 @@ function CalendarPicker() {
                   {fa(y)}
                 </option>
               ))}
-            </select>
+            </CenteredSelect>
             <Icon name="chevron-down" />
           </span>
           <button

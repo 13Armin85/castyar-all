@@ -247,24 +247,6 @@ export function JobDetailsDialog({
       }
     }
   }
-  async function demo() {
-    if (busy) return;
-    setSaving(true);
-    setErrors({});
-    try {
-      accept(
-        await request<CallWorkflow>("/jobs/" + job.id + "/sample-response", {
-          method: "POST",
-        }),
-      );
-    } catch (e) {
-      setErrors({
-        form: e instanceof Error ? e.message : "دریافت پاسخ انجام نشد",
-      });
-    } finally {
-      setSaving(false);
-    }
-  }
   const current = detail || job,
     label = (key: keyof JobResults["options"], value: string) =>
       options[key].find((o) => o.value === value)?.label || value;
@@ -907,17 +889,6 @@ export function JobDetailsDialog({
                           پس از اعلام نظر برگزارکننده، نتیجه و موارد تکمیلی در
                           همین بخش نمایش داده می‌شوند.
                         </p>
-                        {current.sample && (
-                          <button
-                            type="button"
-                            className="btn"
-                            disabled={busy}
-                            onClick={() => void demo()}
-                          >
-                            <Icon name="messages-square" />
-                            نمایش پاسخ نمونه برگزارکننده
-                          </button>
-                        )}
                       </div>
                     )}
                     {status === "payment" && (
@@ -927,16 +898,6 @@ export function JobDetailsDialog({
                           <b>{amount(workflow?.schema.fee || 0)}</b>
                         </div>
                         <p>پرداخت واقعی هنوز متصل نیست.</p>
-                        {current.sample && (
-                          <button
-                            type="button"
-                            className="btn cf-primary"
-                            disabled={busy}
-                            onClick={() => void demo()}
-                          >
-                            پرداخت نمایشی؛ بدون دریافت وجه
-                          </button>
-                        )}
                       </div>
                     )}
                     {["accepted", "paid"].includes(status) && (
@@ -946,9 +907,7 @@ export function JobDetailsDialog({
                           <h3>اطلاعات تماس و هماهنگی</h3>
                         </div>
                         <p>
-                          {current.sample
-                            ? "پذیرش نمونه است؛ اطلاعات تماس واقعی ثبت نشده است."
-                            : "زمان و اطلاعات هماهنگی پس از اعلام برگزارکننده نمایش داده می‌شود."}
+                          زمان و اطلاعات هماهنگی پس از اعلام برگزارکننده نمایش داده می‌شود.
                         </p>
                         <dl>
                           <div>

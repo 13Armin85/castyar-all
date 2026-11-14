@@ -210,7 +210,7 @@ func (a *Application) saveCallWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var available bool
-	err = tx.QueryRow(r.Context(), "SELECT published AND closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date FROM job_calls WHERE id=$1 FOR SHARE", id).Scan(&available)
+	err = tx.QueryRow(r.Context(), "SELECT published AND NOT is_sample AND closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date FROM job_calls WHERE id=$1 FOR SHARE", id).Scan(&available)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && !available {
 		apiError(w, 404, "این فراخوان در دسترس نیست یا مهلت آن تمام شده است")
 		return
@@ -328,72 +328,6 @@ func (a *Application) saveCallWorkflow(w http.ResponseWriter, r *http.Request) {
 			a.failure(w, err)
 			return
 		}
-	}
-	result, err := a.readWorkflow(r.Context(), tx, id, owner)
-	if err != nil {
-		a.failure(w, err)
-		return
-	}
-	if err = tx.Commit(r.Context()); err != nil {
-		a.failure(w, err)
-		return
-	}
-	writeJSON(w, 200, result)
-}
-
-// Illustrative organizer responses are available only on explicitly sample calls.
-// Real responses and payment confirmation cannot be created by an applicant.
-func (a *Application) demoCallResponse(w http.ResponseWriter, r *http.Request) {
-	id, ok := jobID(w, r)
-	if !ok {
-		return
-	}
-	tx, err := a.db.Begin(r.Context())
-	if err != nil {
-		a.failure(w, err)
-		return
-	}
-	defer tx.Rollback(r.Context())
-	var owner int64
-	if err = tx.QueryRow(r.Context(), "SELECT id FROM profiles WHERE id=$1 FOR UPDATE", userID(r)).Scan(&owner); err != nil {
-		a.failure(w, err)
-		return
-	}
-	var sample bool
-	if err = tx.QueryRow(r.Context(), "SELECT is_sample FROM job_calls WHERE id=$1", id).Scan(&sample); err != nil || !sample {
-		apiError(w, 403, "پاسخ نمونه فقط برای فراخوان نمایشی است")
-		return
-	}
-	workflow, err := a.readWorkflow(r.Context(), tx, id, owner)
-	if err != nil {
-		a.failure(w, err)
-		return
-	}
-	if workflow.Status != "pending" && workflow.Status != "payment" {
-		apiError(w, 409, "درخواست در انتظار پاسخ نیست")
-		return
-	}
-	status, key, message := "accepted", "", "تأیید نمونه برگزارکننده برای ادامه همکاری"
-	if workflow.Schema.Fee > 0 && workflow.Status != "payment" {
-		status = "payment"
-		message = "درخواست نمونه پذیرفته شد؛ اطلاعات پرداخت نمایشی آماده است"
-	} else if len(workflow.Schema.Fields) > 0 && !workflow.Revised {
-		status = "revision"
-		key = workflow.Schema.Fields[0].Key
-		message = "لطفاً «" + workflow.Schema.Fields[0].Title + "» را با کیفیت و جزئیات بیشتر تکمیل کنید"
-	}
-	if workflow.Status == "payment" {
-		status = "paid"
-		message = "پرداخت نمایشی تکمیل شد؛ هیچ مبلغی دریافت نشد"
-	}
-	var application int64
-	err = tx.QueryRow(r.Context(), "UPDATE job_applications SET status=$1,revision_key=$2,version=version+1 WHERE call_id=$3 AND profile_id=$4 RETURNING id", status, key, id, owner).Scan(&application)
-	if err == nil {
-		_, err = tx.Exec(r.Context(), "INSERT INTO job_application_events(application_id,kind,message,actor) VALUES($1,$2,$3,'برگزارکننده (نمونه)')", application, status, message)
-	}
-	if err != nil {
-		a.failure(w, err)
-		return
 	}
 	result, err := a.readWorkflow(r.Context(), tx, id, owner)
 	if err != nil {

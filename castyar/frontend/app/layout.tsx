@@ -10,6 +10,7 @@ import "../specialties.css";
 import "../integration.css";
 import "../identities.css";
 import "../opportunities.css";
+import "../selects.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: { default: "کست‌یار | پنل کاربری", template: "%s | کست‌یار" },

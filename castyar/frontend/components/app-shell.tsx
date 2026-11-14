@@ -12,6 +12,7 @@ import { useApp } from "./app-provider";
 import { Icon } from "./icon";
 import { AuthScreen } from "./auth-screen";
 import { Overlays } from "./overlays";
+import { Dialog } from "./dialog";
 import { PLANS, ROUTES, fa } from "@/lib/content";
 const nav = [
   "dashboard",
@@ -133,6 +134,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [router]);
   useEffect(() => {
     const outside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(".header-menu-wrap")
+      )
+        return;
       if (!top.current?.contains(event.target as Node)) setDropdown(null);
     };
     const escape = (event: KeyboardEvent) => {
@@ -344,7 +350,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   className="icon-btn notif-btn"
                   id="notifBtn"
-                  aria-haspopup="true"
+                  aria-haspopup="dialog"
                   aria-expanded={dropdown === "notif"}
                   aria-label="اعلان‌ها"
                   onClick={() =>
@@ -358,19 +364,31 @@ export function AppShell({ children }: { children: ReactNode }) {
                       : ""}
                   </span>
                 </button>
-                <div
-                  className="dd-panel notif-panel"
-                  role="menu"
-                  aria-label="اعلان‌ها"
+                <Dialog
+                  id="notificationMenu"
+                  open={dropdown === "notif"}
+                  onClose={() => setDropdown(null)}
+                  labelledBy="notificationMenuTitle"
+                  closeAttribute="data-close-notifications"
+                  wrapClass="header-menu-wrap"
+                  className="modal header-menu notif-panel"
                 >
                   <div className="dd-head">
-                    <b>اعلان‌ها</b>
+                    <b id="notificationMenuTitle">اعلان‌ها</b>
                     <button
                       className="link-btn"
                       id="readAll"
                       onClick={() => void app.readNotices(0)}
                     >
                       همه خوانده شد
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label="بستن اعلان‌ها"
+                      onClick={() => setDropdown(null)}
+                    >
+                      <Icon name="x" />
                     </button>
                   </div>
                   <div className="notif-list" id="notifList">
@@ -404,7 +422,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link href="/history" className="dd-foot" onClick={navigate}>
                     مشاهده همه اعلان‌ها
                   </Link>
-                </div>
+                </Dialog>
               </div>
               <div
                 className={`dd${dropdown === "user" ? " open" : ""}`}
@@ -413,7 +431,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   className="user-btn"
                   id="userBtn"
-                  aria-haspopup="true"
+                  aria-haspopup="dialog"
                   aria-expanded={dropdown === "user"}
                   aria-label="منوی کاربر"
                   onClick={() =>
@@ -425,27 +443,39 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </span>
                   <Icon name="chevron-down" />
                 </button>
-                <div className="dd-panel user-panel" role="menu">
+                <Dialog
+                  id="userMenu"
+                  open={dropdown === "user"}
+                  onClose={() => setDropdown(null)}
+                  labelledBy="userMenuTitle"
+                  closeAttribute="data-close-user-menu"
+                  wrapClass="header-menu-wrap"
+                  className="modal header-menu user-panel"
+                >
                   <div className="up-head">
                     <img data-avatar="" src={app.avatar} alt="" />
                     <div>
-                      <b data-user-name="">{name}</b>
+                      <b id="userMenuTitle" data-user-name="">
+                        {name}
+                      </b>
                       <small dir="ltr" data-login-email="">
                         {app.me?.loginEmail || ""}
                       </small>
                     </div>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label="بستن منوی کاربر"
+                      onClick={() => setDropdown(null)}
+                    >
+                      <Icon name="x" />
+                    </button>
                   </div>
-                  <Link
-                    href="/account"
-                    role="menuitem"
-                    className="dd-item"
-                    onClick={navigate}
-                  >
+                  <Link href="/account" className="dd-item" onClick={navigate}>
                     <Icon name="user-round-cog" />
                     <span>حساب کاربری</span>
                   </Link>
                   <button
-                    role="menuitem"
                     className="dd-item danger"
                     data-logout=""
                     onClick={() => {
@@ -456,7 +486,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Icon name="log-out" />
                     <span>خروج</span>
                   </button>
-                </div>
+                </Dialog>
               </div>
             </div>
           </header>

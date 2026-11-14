@@ -1,4 +1,5 @@
 "use client";
+import { CenteredSelect } from "./centered-select";
 import {
   useRef,
   useState,
@@ -192,7 +193,7 @@ export function AccountPage() {
               <div className="field">
                 <label htmlFor="acc-province">استان</label>
                 <span className="sel-wrap">
-                  <select
+                  <CenteredSelect
                     className="select"
                     id="acc-province"
                     value={a.province}
@@ -209,14 +210,14 @@ export function AccountPage() {
                     {Object.keys(PROVINCES).map((province) => (
                       <option key={province}>{province}</option>
                     ))}
-                  </select>
+                  </CenteredSelect>
                   <Icon name="chevron-down" />
                 </span>
               </div>
               <div className="field">
                 <label htmlFor="acc-city">شهر</label>
                 <span className="sel-wrap">
-                  <select
+                  <CenteredSelect
                     className="select"
                     id="acc-city"
                     disabled={!a.province}
@@ -231,7 +232,7 @@ export function AccountPage() {
                     {(PROVINCES[a.province] || []).map((city) => (
                       <option key={city}>{city}</option>
                     ))}
-                  </select>
+                  </CenteredSelect>
                   <Icon name="chevron-down" />
                 </span>
               </div>

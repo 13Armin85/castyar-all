@@ -1,4 +1,5 @@
 "use client";
+import { CenteredSelect } from "./centered-select";
 import { ExpiredBanner } from "./expired-banner";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -302,6 +303,7 @@ export function JobsPage({ my = false }: { my?: boolean }) {
     mode === "mine" ? result?.personal || blankJobFilters() : manual;
   const label = (options: keyof JobResults["options"], value: string) =>
     result?.options[options].find((o) => o.value === value)?.label || value;
+  const hasFilters = Object.values(manual).some(Boolean);
   return (
     <div id="jobsPage" className={"page" + (my ? " my-jobs-page" : "")}>
       <ExpiredBanner extra="شرکت در فراخوان‌های جدید غیرفعال شده است؛ دعوت‌های مستقیم برگزارکنندگان همچنان برای شما باز است." />
@@ -394,7 +396,7 @@ export function JobsPage({ my = false }: { my?: boolean }) {
                         "sel-wrap " + (value || multi ? "is-selected" : "")
                       }
                     >
-                      <select
+                      <CenteredSelect
                         className="select"
                         id={"job-filter-" + key}
                         data-job-filter={key}
@@ -417,7 +419,7 @@ export function JobsPage({ my = false }: { my?: boolean }) {
                             {o.label}
                           </option>
                         ))}
-                      </select>
+                      </CenteredSelect>
                       <span
                         className="jobs-filter-chevron"
                         hidden={!!value || multi}
@@ -445,11 +447,6 @@ export function JobsPage({ my = false }: { my?: boolean }) {
               })}
             </div>
           </div>
-        )}
-        {result?.items.some((j) => j.sample) && (
-          <p className="jobs-sample-note">
-            این فراخوان‌ها نمونهٔ نمایشی‌اند؛ فرصت استخدام واقعی نیستند.
-          </p>
         )}
         {mode === "mine" && result?.personal.incomplete && (
           <p className="jobs-profile-note">
@@ -621,17 +618,22 @@ export function JobsPage({ my = false }: { my?: boolean }) {
                     ? "برای پیشنهاد فرصت‌ها، تخصص خود را ثبت کنید"
                     : my
                       ? "هنوز درخواستی ارسال نکرده‌اید"
-                      : "فراخوانی با این مشخصات پیدا نشد"}
+                      : mode === "all" && !hasFilters
+                        ? "هنوز فراخوانی منتشر نشده است"
+                        : "فراخوانی با این مشخصات پیدا نشد"}
                 </h2>
                 <p>
                   {mode === "mine" && !result?.personal.groups.length
                     ? "پس از تکمیل پروفایل یا ثبت تخصص، فراخوان‌های مرتبط را اینجا می‌بینید."
-                    : "برای دیدن فرصت‌های بیشتر، فیلترها را تغییر دهید."}
+                    : mode === "all" && !hasFilters
+                      ? "فرصت‌های شغلی تازه پس از انتشار در این بخش نمایش داده می‌شوند."
+                      : "برای دیدن فرصت‌های بیشتر، فیلترها را تغییر دهید."}
                 </p>
                 <button
                   type="button"
                   className="btn"
                   data-reset-jobs=""
+                  hidden={mode === "all" && !hasFilters}
                   onClick={reset}
                 >
                   نمایش همه فراخوان‌ها

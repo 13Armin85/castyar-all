@@ -1,4 +1,5 @@
 "use client";
+import { CenteredSelect } from "./centered-select";
 // Renders the catalog API (profile types, their fields, and specialty groups)
 // using only the project's existing form classes.
 import { Fragment, useRef, useState, type ReactNode } from "react";
@@ -44,7 +45,7 @@ export function Select({
 }) {
   return (
     <span className="sel-wrap">
-      <select
+      <CenteredSelect
         className="select"
         id={id}
         value={value}
@@ -57,7 +58,7 @@ export function Select({
             {option.label}
           </option>
         ))}
-      </select>
+      </CenteredSelect>
       <Icon name="chevron-down" />
     </span>
   );

@@ -282,7 +282,7 @@ func (a *Application) dashboard(w http.ResponseWriter, r *http.Request) {
 		Applications int `json:"applications"`
 	}
 	var result stats
-	key := fmt.Sprintf("castyar:dashboard:v1:%d", userID(r))
+	key := fmt.Sprintf("castyar:dashboard:v2:%d", userID(r))
 	// Only display counters are cached. Membership and ownership checks always
 	// use PostgreSQL. Redis failure falls back to the authoritative query.
 	if a.cache != nil {
@@ -294,7 +294,7 @@ func (a *Application) dashboard(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	err := a.db.QueryRow(r.Context(), `SELECT (SELECT count(*) FROM job_invitations WHERE profile_id=$1),(SELECT count(*) FROM job_applications WHERE profile_id=$1)`, userID(r)).Scan(&result.Invitations, &result.Applications)
+	err := a.db.QueryRow(r.Context(), `SELECT (SELECT count(*) FROM job_invitations i JOIN job_calls j ON j.id=i.call_id WHERE i.profile_id=$1 AND NOT j.is_sample),(SELECT count(*) FROM job_applications a JOIN job_calls j ON j.id=a.call_id WHERE a.profile_id=$1 AND NOT j.is_sample)`, userID(r)).Scan(&result.Invitations, &result.Applications)
 	if err != nil {
 		a.failure(w, err)
 		return

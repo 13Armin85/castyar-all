@@ -1,4 +1,5 @@
 "use client";
+import { CenteredSelect } from "./centered-select";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "./app-provider";
 import { Dialog } from "./dialog";
@@ -499,7 +500,7 @@ export function GroupsPage() {
                           {label} <em>*</em>
                         </label>
                         <span className="sel-wrap">
-                          <select
+                          <CenteredSelect
                             className="select"
                             id={`g-${key}`}
                             value={draft[key] || ""}
@@ -518,7 +519,7 @@ export function GroupsPage() {
                                 {fa(v)}
                               </option>
                             ))}
-                          </select>
+                          </CenteredSelect>
                           <Icon name="chevron-down" />
                         </span>
                       </div>

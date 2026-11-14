@@ -50,7 +50,7 @@ func (a *Application) getJob(w http.ResponseWriter, r *http.Request) {
  j.closes_on::text,(j.closes_on-(now() AT TIME ZONE 'Asia/Tehran')::date)+1,j.is_sample,
  ARRAY(SELECT age_group FROM job_call_age_groups WHERE call_id=j.id ORDER BY age_group),
  j.organizer,j.description,j.requirements
- FROM job_calls j WHERE j.id=$1 AND j.published AND j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date`, id).
+ FROM job_calls j WHERE j.id=$1 AND j.published AND NOT j.is_sample AND j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date`, id).
 		Scan(&j.ID, &j.Title, &j.Group, &j.Type, &j.City, &j.Gender, &j.Experience, &j.Image,
 			&j.ClosesOn, &j.RemainingDays, &j.Sample, &j.Ages, &j.Organizer, &j.Description, &j.Requirements)
 	if errors.Is(err, pgx.ErrNoRows) {

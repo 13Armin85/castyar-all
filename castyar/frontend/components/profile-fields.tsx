@@ -1,4 +1,5 @@
 "use client";
+import { CenteredSelect } from "./centered-select";
 import { useState, type CSSProperties } from "react";
 import { Icon } from "./icon";
 import { LANGS } from "@/lib/content";
@@ -77,7 +78,7 @@ export function ActorFields({
               <div className="field" key={key}>
                 <label htmlFor={"appearance-" + key}>{option.label}</label>
                 <span className="sel-wrap">
-                  <select
+                  <CenteredSelect
                     className="select"
                     id={"appearance-" + key}
                     data-appearance={key}
@@ -96,7 +97,7 @@ export function ActorFields({
                     {option.values.map((value) => (
                       <option key={value}>{value}</option>
                     ))}
-                  </select>
+                  </CenteredSelect>
                   <Icon name="chevron-down" />
                 </span>
               </div>
@@ -106,7 +107,7 @@ export function ActorFields({
                 مشخصات ظاهری خاص دارید؟
               </label>
               <span className="sel-wrap">
-                <select
+                <CenteredSelect
                   className="select"
                   id="specialAppearanceStatus"
                   data-testid="select-special-appearance-status"
@@ -119,7 +120,7 @@ export function ActorFields({
                   <option value="">انتخاب کنید</option>
                   <option value="no">خیر</option>
                   <option value="yes">بله</option>
-                </select>
+                </CenteredSelect>
                 <Icon name="chevron-down" />
               </span>
             </div>

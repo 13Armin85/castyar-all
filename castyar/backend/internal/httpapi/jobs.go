@@ -255,7 +255,7 @@ func (a *Application) listJobs(w http.ResponseWriter, r *http.Request) {
 		groups = personal.Groups
 	}
 	args := []any{}
-	where := []string{"j.published", "j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date"}
+	where := []string{"j.published", "NOT j.is_sample", "j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date"}
 	scope := q.Get("scope")
 	if scope == "" {
 		args = append(args, userID(r))
@@ -386,7 +386,7 @@ func (a *Application) listJobs(w http.ResponseWriter, r *http.Request) {
 	}
 	options["groups"] = groupOptions
 	cities := []jobOption{}
-	rows, err = tx.Query(r.Context(), "SELECT DISTINCT city FROM job_calls WHERE published ORDER BY city")
+	rows, err = tx.Query(r.Context(), "SELECT DISTINCT city FROM job_calls WHERE published AND NOT is_sample AND closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date ORDER BY city")
 	if err != nil {
 		a.failure(w, err)
 		return
