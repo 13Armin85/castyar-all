@@ -76,6 +76,10 @@ export function DashboardPage() {
     (checks.filter((c) => c[1]).length / checks.length) * 100,
   );
   const days = app.me?.planRemainingDays ?? null;
+  const remainingPercent = Math.max(
+    0,
+    Math.min(100, ((days ?? 0) / 365) * 100),
+  );
   const stat = (
     icon: string,
     label: string,
@@ -139,9 +143,17 @@ export function DashboardPage() {
                   ? "اشتراک فعال"
                   : `${fa(days)} روز از اعتبار باقی‌مانده`}
           </p>
-          {days !== null && !expired && (
-            <div className="dash-bar">
-              <i style={{ width: `${Math.min(100, (days / 365) * 100)}%` }} />
+          {days !== null && (silver || gold || expired) && (
+            <div
+              className="dash-bar"
+              role="progressbar"
+              aria-label="اعتبار باقی‌مانده اشتراک"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={remainingPercent}
+              aria-valuetext={`${fa(days)} روز باقی‌مانده`}
+            >
+              <i style={{ width: `${remainingPercent}%` }} />
             </div>
           )}
           <Link href="/plans" className="btn btn-accent btn-sm">

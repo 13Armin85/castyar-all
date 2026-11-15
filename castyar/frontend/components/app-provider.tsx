@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { APIError, request, upload } from "@/lib/api";
-import { FREE_ENTITLEMENTS } from "@/lib/membership";
+import { FREE_ENTITLEMENTS, membershipAt, PLAN_DAY_MS } from "@/lib/membership";
 import { DEFAULT_AVATAR, fa, toEn, MAX_FILE, OK_TYPES } from "@/lib/content";
 import {
   catalogMedia,
@@ -157,7 +157,7 @@ function useApplication(initialMe: Me | null) {
         loadCatalog(),
       ]);
       setCatalog(definitions);
-      setMe(user);
+      setMe(membershipAt(user));
       setSpecialtyEditor(null);
       setAccount(user.account);
       setNid(user.profile.nid || "");
@@ -199,13 +199,22 @@ function useApplication(initialMe: Me | null) {
   useEffect(() => {
     if (phase !== "ready") return;
     let active = true;
+    let refreshing = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const expiry = Date.parse(me?.planExpiresAt || "");
+    const updateClock = () => {
+      setMe((previous) => (previous ? membershipAt(previous) : previous));
+    };
     const refresh = () => {
+      updateClock();
+      if (refreshing) return;
+      refreshing = true;
       void request<Me>("/me")
         .then((snapshot) => {
           if (active)
             setMe((previous) =>
               previous
-                ? {
+                ? membershipAt({
                     ...previous,
                     handle: snapshot.handle,
                     plan: snapshot.plan,
@@ -213,24 +222,44 @@ function useApplication(initialMe: Me | null) {
                     planExpiresAt: snapshot.planExpiresAt,
                     planRemainingDays: snapshot.planRemainingDays,
                     entitlements: snapshot.entitlements,
-                  }
+                  })
                 : previous,
             );
         })
         .catch(() => {
           /* Existing forms stay usable during a transient outage. */
+        })
+        .finally(() => {
+          refreshing = false;
         });
     };
-    const delay = me?.planExpiresAt
-      ? Date.parse(me.planExpiresAt) - Date.now()
-      : Infinity;
-    const timer =
-      delay > 0 && delay < 2147483000 ? setTimeout(refresh, delay + 250) : null;
-    window.addEventListener("focus", refresh);
+    const tick = () => {
+      refresh();
+      clearTimeout(timer);
+      const remaining = expiry - Date.now();
+      if (remaining > 0) {
+        // Wake at the next change in remaining days, including the final expiry.
+        // Daily scheduling also avoids the browser's ~24.8 day timeout limit.
+        const days = Math.ceil(remaining / PLAN_DAY_MS);
+        timer = setTimeout(
+          tick,
+          Math.max(1, remaining - (days - 1) * PLAN_DAY_MS),
+        );
+      }
+    };
+    const visible = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    timer = setTimeout(tick, 0);
+    window.addEventListener("focus", tick);
+    window.addEventListener("online", tick);
+    document.addEventListener("visibilitychange", visible);
     return () => {
       active = false;
-      if (timer) clearTimeout(timer);
-      window.removeEventListener("focus", refresh);
+      clearTimeout(timer);
+      window.removeEventListener("focus", tick);
+      window.removeEventListener("online", tick);
+      document.removeEventListener("visibilitychange", visible);
     };
   }, [phase, me?.planExpiresAt]);
   function serial<T>(work: () => Promise<T>): Promise<T> {

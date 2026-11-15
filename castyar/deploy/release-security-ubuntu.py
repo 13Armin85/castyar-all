@@ -12,7 +12,7 @@ manifest=json.loads((b/'release.json').read_text())
 for name,digest in manifest['files'].items():
  p=(b/name).resolve();assert p.parent==b and h['sha'](p)==digest,'Release checksum differs'
 statefile=b/'release-state.json';assert not statefile.exists(),'Release already attempted; inspect its journal before resuming'
-state={};before.mkdir(mode=0o700);statefile.write_text('{}');statefile.chmod(0o600)
+state={};before.mkdir(mofvhd de=0o700);statefile.write_text('{}');statefile.chmod(0o600)
 def save():statefile.write_text(json.dumps(state,indent=2)+'\n')
 def compose(project,*args,base=target):return run(['docker','compose','--project-directory',str(base/project),*args])
 def ready(url):
