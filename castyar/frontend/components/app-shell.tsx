@@ -20,13 +20,13 @@ const nav = [
   null,
   "profile",
   "skills",
+  "groups",
   null,
   "jobs",
   "my-jobs",
   null,
   "projects",
   "calls",
-  "groups",
   null,
   "history",
 ];
@@ -229,11 +229,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                   key={"sep" + index}
                   className="nav-sep"
                   hidden={
-                    index === 9 &&
+                    index === 10 &&
                     !app.entitlements.canManageProjects &&
-                    !expired &&
-                    !app.entitlements.canManageGroups &&
-                    !expired
+                    !expiredGold
                   }
                 />
               ) : (

@@ -3,15 +3,16 @@ import hashlib,json,subprocess,tarfile
 from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 out=root/'.cache/reference7-release'
+baseline='a2252cd'
 sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
 def git(*args):return subprocess.check_output(['git',*args],cwd=root)
-changed=set(git('diff','--name-only','--','castyar').decode().splitlines())
+changed=set(git('diff',baseline,'--name-only','--','castyar').decode().splitlines())
 changed.update(git('ls-files','--others','--exclude-standard','--','castyar').decode().splitlines())
 changed.update(p.relative_to(root).as_posix() for p in (root/'castyar/backend/migrations').glob('*.sql'))
 sources=sorted(n for n in changed if (root/n).is_file() and not any(x in Path(n).parts for x in ['.cache','node_modules','.next','artifacts']) and not Path(n).name.startswith('.env') and n not in ['castyar/frontend/next-env.d.ts','castyar/frontend/AGENTS.md'])
 expected={};new=[]
 for name in sources:
- p=subprocess.run(['git','show','HEAD:'+name],cwd=root,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+ p=subprocess.run(['git','cat-file','blob',baseline+':'+name],cwd=root,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
  if p.returncode==0:expected[name]=hashlib.sha256(p.stdout.replace(b'\r\n',b'\n')).hexdigest()
  else:new.append(name)
 with tarfile.open(out/'source.tar.gz','w:gz') as archive:

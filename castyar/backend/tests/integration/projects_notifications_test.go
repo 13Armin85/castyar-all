@@ -254,6 +254,14 @@ func TestProjectsNotificationsEndToEnd(t *testing.T) {
 	call(stranger, "GET", fmt.Sprint("/jobs/", published.ID), nil, 404)
 	// Previously submitted applications stay available for follow-up after expiry.
 	call(artist, "GET", fmt.Sprint("/jobs/", published.ID), nil, 200)
+	exec("UPDATE profiles SET plan_expires_at=now()-interval '1 day' WHERE id=$1", artistID)
+	var history struct {
+		Total int `json:"total"`
+	}
+	json.Unmarshal(call(artist, "GET", "/jobs?scope=applications", nil, 200), &history)
+	if history.Total != 1 {
+		t.Fatalf("expired applicant lost submitted history: %d", history.Total)
+	}
 	var before, after int
 	infra.DB.QueryRow(ctx, "SELECT count(*) FROM notifications WHERE profile_id=$1", ownerID).Scan(&before)
 	call(owner, "GET", "/notifications/inbox", nil, 200)

@@ -19,9 +19,13 @@ assert passed['app']==sha(bundle/'app'),'Application binary differs from tested 
 assert passed['backendSourceHash']==manifest['backendSourceHash'],'Backend source differs from tested release'
 for name,digest in manifest['dependencies'].items():
  assert sha(root/name)==digest,'Dependency drift: '+name
-assert not (bundle/'release-state.json').exists(),'Inspect prior activation before retrying'
-source=bundle/'source';runtime=bundle/'runtime'
-source.mkdir();runtime.mkdir()
+attempt=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
+if (bundle/'release-state.json').exists():
+ previous=json.loads((bundle/'release-state.json').read_text())
+ assert previous.get('rolledBack') and not previous.get('writersStopped'),'Prior activation needs operator inspection'
+ (bundle/'release-state.json').rename(bundle/('release-state.failed-'+attempt+'.json'))
+source=bundle/('source-'+manifest['artifacts']['source.tar.gz'][:12]);runtime=bundle/('runtime-'+manifest['artifacts']['runtime.tar.gz'][:12])
+source.mkdir(exist_ok=True);runtime.mkdir(exist_ok=True)
 for archive,dest in [('source.tar.gz',source),('runtime.tar.gz',runtime)]:
  with tarfile.open(bundle/archive) as tar:tar.extractall(dest,filter='data')
 for name,digest in manifest['sourceFiles'].items():
@@ -45,7 +49,7 @@ def counts():
  return {name:int(sql('SELECT count(*) FROM "'+name+'"')) for name in tables if name!='goose_db_version'}
 assert get('/readyz')['status']=='ready'
 auth=get('/api/v1/auth/config');assert auth['mode']=='phone' and auth['allowPassword'] is False
-before=bundle/'before';before.mkdir(mode=0o700)
+before=bundle/('before-'+attempt);before.mkdir(mode=0o700)
 state={'images':{},'sourceFiles':{},'complete':False,'dataPolicy':manifest['dataPolicy']}
 def save():(bundle/'release-state.json').write_text(json.dumps(state,indent=2)+'\n')
 def readiness():
@@ -66,11 +70,11 @@ try:
   run(['docker','tag',old,image+':before-reference7-20261116'])
  save()
  # Build candidate images from the installed runtime without registry access.
- backend=bundle/'backend-runtime';backend.mkdir()
+ backend=bundle/('backend-runtime-'+attempt);backend.mkdir()
  shutil.copy2(bundle/'app',backend/'app');os.chmod(backend/'app',0o755)
  shutil.copytree(source/'castyar/backend/migrations',backend/'migrations')
- (backend/'Dockerfile').write_text('FROM '+state['images']['castyar-backend']+'\nUSER root\nCOPY --chmod=0755 app /usr/local/bin/app\nCOPY migrations /app/migrations\nUSER 10001:10001\n')
- (runtime/'Dockerfile').write_text('FROM '+state['images']['castyar-frontend']+'\nUSER root\nRUN rm -rf /app/.next\nCOPY --chown=10001:10001 .next /app/.next\nUSER 10001:10001\n')
+ (backend/'Dockerfile').write_text('FROM castyar-backend:before-reference7-20261116\nUSER root\nCOPY --chmod=0755 app /usr/local/bin/app\nCOPY migrations /app/migrations\nUSER 10001:10001\n')
+ (runtime/'Dockerfile').write_text('FROM castyar-frontend:before-reference7-20261116\nUSER root\nRUN rm -rf /app/.next\nCOPY --chown=10001:10001 .next /app/.next\nUSER 10001:10001\n')
  run(['docker','build','--network','none','-t','castyar-backend:reference7-20261116',str(backend)])
  run(['docker','build','--network','none','-t','castyar-frontend:reference7-20261116',str(runtime)])
  for name in manifest['sourceFiles']:
