@@ -16,12 +16,15 @@ export function DashboardPage() {
   const [stats, setStats] = useState<{
     invitations: number;
     applications: number;
+    received: number;
   } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (app.phase !== "ready") return;
     let active = true;
-    request<{ invitations: number; applications: number }>("/dashboard")
+    request<{ invitations: number; applications: number; received: number }>(
+      "/dashboard",
+    )
       .then((data) => {
         if (active) setStats(data);
       })
@@ -41,9 +44,9 @@ export function DashboardPage() {
         : "پروژه‌ها و فراخوان‌های خود را مدیریت کنید و عوامل مناسب را مستقیم دعوت کنید.";
   const actions = gold
     ? [
-        ["/projects", "plus", "ثبت فراخوان جدید"],
+        ["/calls/new", "megaphone", "فراخوان جدید"],
+        ["/projects", "clapperboard", "پروژه‌های من"],
         ["/jobs", "briefcase-business", "فرصت‌های شغلی"],
-        ["/skills", "sparkles", "ایجاد تخصص"],
       ]
     : silver
       ? [
@@ -196,18 +199,26 @@ export function DashboardPage() {
           "دعوت مستقیم برگزارکنندگان",
           "/my-jobs",
         )}
-        {stat(
-          "send",
-          "درخواست‌های ارسالی",
-          free || expired ? "—" : stats ? fa(stats.applications) : "—",
-          free
-            ? "ویژه پلن نقره‌ای و طلایی"
-            : expired
-              ? "تا تمدید پلن غیرفعال"
-              : "پیگیری در فرصت‌های من",
-          free || expired ? "/plans" : "/my-jobs",
-          free || expired,
-        )}
+        {gold
+          ? stat(
+              "inbox",
+              "درخواست‌های دریافتی",
+              stats ? fa(stats.received || 0) : "—",
+              "پیگیری درخواست‌های فراخوان‌ها",
+              "/calls",
+            )
+          : stat(
+              "send",
+              "درخواست‌های ارسالی",
+              free || expired ? "—" : stats ? fa(stats.applications) : "—",
+              free
+                ? "ویژه پلن نقره‌ای و طلایی"
+                : expired
+                  ? "تا تمدید پلن غیرفعال"
+                  : "پیگیری در فرصت‌های من",
+              free || expired ? "/plans" : "/my-jobs",
+              free || expired,
+            )}
       </div>
       {failed && <p role="status">دریافت آمار ممکن نشد؛ صفحه را تازه کنید.</p>}
     </div>

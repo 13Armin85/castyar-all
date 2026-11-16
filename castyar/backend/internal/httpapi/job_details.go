@@ -50,7 +50,7 @@ func (a *Application) getJob(w http.ResponseWriter, r *http.Request) {
  j.closes_on::text,(j.closes_on-(now() AT TIME ZONE 'Asia/Tehran')::date)+1,j.is_sample,
  ARRAY(SELECT age_group FROM job_call_age_groups WHERE call_id=j.id ORDER BY age_group),
  j.organizer,j.description,j.requirements
- FROM job_calls j WHERE j.id=$1 AND j.published AND NOT j.is_sample AND j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date`, id).
+ FROM job_calls j WHERE j.id=$1 AND NOT j.is_sample AND (EXISTS(SELECT 1 FROM job_applications own WHERE own.call_id=j.id AND own.profile_id=$2) OR (j.published AND j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date AND (j.visibility<>'invite' OR EXISTS(SELECT 1 FROM job_invitations inv WHERE inv.call_id=j.id AND inv.profile_id=$2)) AND (j.project_id IS NULL OR EXISTS(SELECT 1 FROM projects p JOIN profiles u ON u.id=p.profile_id WHERE p.id=j.project_id AND p.data->>'status'='active' AND castyar_effective_plan(u.plan,u.plan_expires_at)='gold'))))`, id, userID(r)).
 		Scan(&j.ID, &j.Title, &j.Group, &j.Type, &j.City, &j.Gender, &j.Experience, &j.Image,
 			&j.ClosesOn, &j.RemainingDays, &j.Sample, &j.Ages, &j.Organizer, &j.Description, &j.Requirements)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -89,6 +89,14 @@ func (a *Application) getJob(w http.ResponseWriter, r *http.Request) {
 	if err = tx.Commit(r.Context()); err != nil {
 		a.failure(w, err)
 		return
+	}
+	if a.cache != nil {
+		unique, e := a.cache.SetNX(r.Context(), "castyar:view:"+strconv.FormatInt(id, 10)+":"+strconv.FormatInt(userID(r), 10), "1", 24*time.Hour).Result()
+		if e == nil && unique {
+			if _, e = a.db.Exec(r.Context(), "UPDATE job_calls j SET views=views+1 WHERE id=$1 AND project_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM projects p WHERE p.id=j.project_id AND p.profile_id=$2)", id, userID(r)); e != nil {
+				a.logger.Warn("record call view", "error", e)
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, j)
 }

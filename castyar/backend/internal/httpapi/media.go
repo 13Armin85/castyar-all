@@ -204,7 +204,9 @@ func (a *Application) getMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	var key, contentType, name string
 	var size int64
-	err = a.db.QueryRow(r.Context(), "SELECT object_key,content_type,name,size FROM media WHERE id=$1 AND profile_id=$2", id, userID(r)).Scan(&key, &contentType, &name, &size)
+	err = a.db.QueryRow(r.Context(), `SELECT m.object_key,m.content_type,m.name,m.size FROM media m WHERE m.id=$1 AND (
+ m.profile_id=$2 OR EXISTS(SELECT 1 FROM projects p JOIN profiles u ON u.id=p.profile_id WHERE (p.data->>'coverId')::bigint=m.id AND p.data->>'status'='active' AND castyar_effective_plan(u.plan,u.plan_expires_at)='gold') OR
+ EXISTS(SELECT 1 FROM job_applications x JOIN job_calls j ON j.id=x.call_id JOIN projects p ON p.id=j.project_id JOIN profiles u ON u.id=p.profile_id, LATERAL jsonb_each(x.payload->'files') f,LATERAL jsonb_array_elements(f.value) item WHERE p.profile_id=$2 AND castyar_effective_plan(u.plan,u.plan_expires_at)='gold' AND x.profile_id=m.profile_id AND (item->>'id')::bigint=m.id))`, id, userID(r)).Scan(&key, &contentType, &name, &size)
 	if errors.Is(err, pgx.ErrNoRows) {
 		apiError(w, 404, "فایل یافت نشد")
 		return
@@ -347,6 +349,14 @@ func (a *Application) deleteMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	if referenced {
 		apiError(w, 409, "فایل هنوز به پروفایل یا تخصص متصل است")
+		return
+	}
+	if err = tx.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM projects WHERE profile_id=$1 AND ((data->>'coverId')::bigint=$2 OR (data->>'documentId')::bigint=$2))", owner, id).Scan(&referenced); err != nil {
+		a.failure(w, err)
+		return
+	}
+	if referenced {
+		apiError(w, 409, "فایل هنوز به پروژه متصل است")
 		return
 	}
 	if a.central != nil {

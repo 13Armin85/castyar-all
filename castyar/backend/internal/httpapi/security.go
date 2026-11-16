@@ -1,6 +1,33 @@
 package httpapi
 
-import "net/http"
+import (
+	"fmt"
+	"net/http"
+	"time"
+)
+
+// Redis bounds authenticated writes across tabs and API replicas. A failed
+// limiter never silently grants an unlimited write budget.
+func (a *Application) limitMutations(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet || r.Method == http.MethodHead || a.cache == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		ctx := r.Context()
+		count, err := a.cache.Eval(ctx, `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],60) end;return n`, []string{fmt.Sprintf("castyar:writes:%d:%d", userID(r), time.Now().Unix()/60)}).Int64()
+		if err != nil {
+			a.failure(w, err)
+			return
+		}
+		if count > 120 {
+			w.Header().Set("Retry-After", "60")
+			apiError(w, 429, "تعداد درخواست‌ها زیاد است؛ یک دقیقه بعد دوباره تلاش کنید")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 // Bound buffered upload memory before reading multipart bytes. Waiting requests
 // are rejected rather than accumulating large bodies or blocked goroutines.

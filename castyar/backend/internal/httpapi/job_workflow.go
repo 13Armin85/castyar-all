@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -16,12 +17,14 @@ import (
 )
 
 type callField struct {
-	Key   string `json:"key"`
-	Title string `json:"title"`
-	Type  string `json:"type"`
-	Hint  string `json:"hint"`
-	Min   int    `json:"min"`
-	Max   int    `json:"max"`
+	Key         string `json:"key"`
+	Title       string `json:"title"`
+	Type        string `json:"type"`
+	Hint        string `json:"hint"`
+	Min         int    `json:"min"`
+	Max         int    `json:"max"`
+	MaxWords    int    `json:"maxWords,omitempty"`
+	MaxDuration int    `json:"maxDuration,omitempty"`
 }
 type callSchema struct {
 	Attendance bool        `json:"attendance"`
@@ -110,6 +113,42 @@ func (a *Application) readWorkflow(ctx context.Context, tx pgx.Tx, id, owner int
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return w, err
 	}
+	if application > 0 {
+		requests, e := tx.Query(ctx, "SELECT field_key,request_type,message,completed_at FROM application_requests WHERE application_id=$1 AND request_type<>'invite' ORDER BY id", application)
+		if e != nil {
+			return w, e
+		}
+		for requests.Next() {
+			var key, kind, message string
+			var completed *time.Time
+			if e = requests.Scan(&key, &kind, &message, &completed); e != nil {
+				requests.Close()
+				return w, e
+			}
+			found := false
+			for i := range w.Schema.Fields {
+				if w.Schema.Fields[i].Key == key {
+					found = true
+					if completed == nil {
+						w.Schema.Fields[i].Hint += "\n" + message
+					}
+				}
+			}
+			if !found {
+				typ := map[string]string{"resend_video": "video", "new_audio": "audio", "new_photo": "image", "more_info": "text", "resume": "file"}[kind]
+				minimum := 0
+				if completed == nil {
+					minimum = 1
+				}
+				w.Schema.Fields = append(w.Schema.Fields, callField{Key: key, Title: map[string]string{"video": "اتود تکمیلی", "audio": "فایل صوتی تکمیلی", "image": "عکس تکمیلی", "text": "تکمیل اطلاعات", "file": "رزومه"}[typ], Type: typ, Hint: message, Min: minimum, Max: 1, MaxWords: 500})
+			}
+		}
+		e = requests.Err()
+		requests.Close()
+		if e != nil {
+			return w, e
+		}
+	}
 	if w.Schema.Attendance && w.Status == "" {
 		if w.Payload.Values == nil {
 			w.Payload.Values = map[string]string{}
@@ -150,7 +189,7 @@ func validateCallPayload(ctx context.Context, tx pgx.Tx, owner int64, s callSche
 	seen := map[int64]bool{}
 	for k, items := range p.Files {
 		f, ok := fields[k]
-		if !ok || f.Type == "text" || len(items) > f.Max+5 {
+		if !ok || f.Type == "text" || f.Type == "link" || len(items) > f.Max+5 {
 			return errors.New("تعداد فایل‌ها نامعتبر است")
 		}
 		for i, m := range items {
@@ -161,7 +200,8 @@ func validateCallPayload(ctx context.Context, tx pgx.Tx, owner int64, s callSche
 			var kind, name, contentType string
 			var size int64
 			err := tx.QueryRow(ctx, "SELECT kind,name,content_type,size FROM media WHERE id=$1 AND profile_id=$2 FOR KEY SHARE", m.ID, owner).Scan(&kind, &name, &contentType, &size)
-			if err != nil || kind != "catalog" || !strings.HasPrefix(contentType, f.Type+"/") {
+			matches := strings.HasPrefix(contentType, f.Type+"/") || f.Type == "file" && contentType == "application/pdf"
+			if err != nil || kind != "catalog" || !matches {
 				return errors.New("فایل با نیازمندی یا مالک حساب مطابقت ندارد")
 			}
 			if f.Type == "audio" && size > 20*1024*1024 {
@@ -183,8 +223,19 @@ func validateCallPayload(ctx context.Context, tx pgx.Tx, owner int64, s callSche
 	} else {
 		for _, f := range s.Fields {
 			if f.Type == "text" {
-				if utf8.RuneCountInString(strings.TrimSpace(p.Values[f.Key])) < 20 {
+				if (f.Min > 0 || p.Values[f.Key] != "") && utf8.RuneCountInString(strings.TrimSpace(p.Values[f.Key])) < 20 {
 					return fmt.Errorf("%s را با حداقل ۲۰ نویسه تکمیل کنید", f.Title)
+				}
+				if f.MaxWords > 0 && len(strings.Fields(p.Values[f.Key])) > f.MaxWords {
+					return fmt.Errorf("تعداد کلمات %s بیش از حد مجاز است", f.Title)
+				}
+			} else if f.Type == "link" {
+				value := strings.TrimSpace(p.Values[f.Key])
+				if value != "" || f.Min > 0 {
+					u, e := url.Parse(value)
+					if e != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" || u.User != nil {
+						return errors.New("لینک نمونه‌کار باید یک آدرس HTTP یا HTTPS معتبر باشد")
+					}
 				}
 			} else if len(p.Files[f.Key]) < f.Min {
 				return fmt.Errorf("فایل‌های %s را تکمیل کنید", f.Title)
@@ -210,7 +261,7 @@ func (a *Application) saveCallWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var available bool
-	err = tx.QueryRow(r.Context(), "SELECT published AND NOT is_sample AND closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date FROM job_calls WHERE id=$1 FOR SHARE", id).Scan(&available)
+	err = tx.QueryRow(r.Context(), `SELECT j.published AND NOT j.is_sample AND j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date AND (j.visibility<>'invite' OR EXISTS(SELECT 1 FROM job_invitations i WHERE i.call_id=j.id AND i.profile_id=$2)) AND (j.project_id IS NULL OR EXISTS(SELECT 1 FROM projects p JOIN profiles u ON u.id=p.profile_id WHERE p.id=j.project_id AND p.profile_id<>$2 AND p.data->>'status'='active' AND castyar_effective_plan(u.plan,u.plan_expires_at)='gold')) FROM job_calls j WHERE j.id=$1 FOR SHARE OF j`, id, userID(r)).Scan(&available)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && !available {
 		apiError(w, 404, "این فراخوان در دسترس نیست یا مهلت آن تمام شده است")
 		return
@@ -290,6 +341,26 @@ func (a *Application) saveCallWorkflow(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 422, err.Error())
 		return
 	}
+	for _, field := range workflow.Schema.Fields {
+		limit := field.Max
+		if workflow.Status == "revision" && field.Key == workflow.RevisionKey {
+			limit += 5
+		}
+		if len(input.Payload.Files[field.Key]) > limit {
+			apiError(w, 422, "تعداد فایل‌ها بیش از حد مجاز است")
+			return
+		}
+	}
+	for _, f := range workflow.Schema.Fields {
+		maximum := f.Max
+		if workflow.Status == "revision" && f.Key == workflow.RevisionKey {
+			maximum += 5
+		}
+		if len(input.Payload.Files[f.Key]) > maximum {
+			apiError(w, 422, "تعداد فایل‌های ارسالی بیش از حد مجاز است")
+			return
+		}
+	}
 	if submit && workflow.Status == "revision" {
 		for _, f := range workflow.Schema.Fields {
 			if f.Key == workflow.RevisionKey && f.Type == "image" && len(input.Payload.Files[f.Key]) < len(workflow.SubmittedPayload.Files[f.Key])+min(2, f.Min) {
@@ -319,12 +390,27 @@ func (a *Application) saveCallWorkflow(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if submit {
+		if workflow.Status == "revision" {
+			var overdue bool
+			if err = tx.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM application_requests WHERE application_id=(SELECT id FROM job_applications WHERE call_id=$1 AND profile_id=$2) AND completed_at IS NULL AND deadline<now() AND request_type<>'invite')", id, owner).Scan(&overdue); err != nil {
+				a.failure(w, err)
+				return
+			}
+			if overdue {
+				apiError(w, 422, "مهلت تکمیل درخواست گذشته است")
+				return
+			}
+		}
 		var application int64
 		err = tx.QueryRow(r.Context(), `INSERT INTO job_applications(call_id,profile_id,payload,version) VALUES($1,$2,$3,$4) ON CONFLICT(call_id,profile_id) DO UPDATE SET payload=EXCLUDED.payload,version=EXCLUDED.version,status='pending',revised=true RETURNING id`, id, owner, raw, version).Scan(&application)
 		if err == nil {
 			_, err = tx.Exec(r.Context(), "INSERT INTO job_application_events(application_id,kind,message,actor) VALUES($1,'submitted',$2,'شما')", application, map[bool]string{true: "موارد تکمیلی ارسال شد", false: "درخواست و نیازمندی‌ها دریافت شد"}[workflow.Status == "revision"])
 		}
 		if err != nil {
+			a.failure(w, err)
+			return
+		}
+		if _, err = tx.Exec(r.Context(), "UPDATE application_requests SET completed_at=now() WHERE application_id=$1 AND completed_at IS NULL AND request_type<>'invite'", application); err != nil {
 			a.failure(w, err)
 			return
 		}

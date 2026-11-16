@@ -77,6 +77,48 @@ function useApplication(initialMe: Me | null) {
       key: 0,
       visible: false,
     });
+  const [unreadNotices, setUnreadNotices] = useState(0);
+  const noticeRequest = useRef<Promise<void> | null>(null);
+  const noticeGeneration = useRef(0);
+  const refreshNotices = useCallback(() => {
+    if (noticeRequest.current) return noticeRequest.current;
+    const generation = ++noticeGeneration.current;
+    const task = request<{ items: Notice[]; unread: number }>(
+      "/notifications/inbox",
+    )
+      .then((data) => {
+        if (generation !== noticeGeneration.current) return;
+        setNotices(data.items);
+        setUnreadNotices(data.unread);
+      })
+      .catch(() => {})
+      .finally(() => {
+        noticeRequest.current = null;
+      });
+    noticeRequest.current = task;
+    return task;
+  }, []);
+  useEffect(() => {
+    if (phase !== "ready") {
+      noticeGeneration.current++;
+      return;
+    }
+    const refresh = () => {
+      if (document.visibilityState === "visible") void refreshNotices();
+    };
+    refresh();
+    const timer = setInterval(refresh, 10000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      noticeGeneration.current++;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [phase, refreshNotices]);
   const [calendarOpen, setCalendarOpen] = useState(false),
     [cropFile, setCropFile] = useState<File | null>(null),
     [logoutOpen, setLogoutOpen] = useState(false);
@@ -580,6 +622,7 @@ function useApplication(initialMe: Me | null) {
           id === 0 || notice.id === id ? { ...notice, u: false } : notice,
         ),
       );
+      await refreshNotices();
     } catch (error) {
       report(error);
     }
@@ -640,6 +683,8 @@ function useApplication(initialMe: Me | null) {
     setSpecialtyDraft,
     rememberSpecialty,
     notices,
+    unreadNotices,
+    refreshNotices,
     readNotices,
     toasts,
     saveNotice,

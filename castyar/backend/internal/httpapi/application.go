@@ -72,6 +72,7 @@ func (a *Application) Routes() http.Handler {
 	r.Post("/auth/refresh", a.centralRefresh)
 	r.Group(func(r chi.Router) {
 		r.Use(a.authenticate)
+		r.Use(a.limitMutations)
 		r.Use(a.limitUploads)
 		r.Post("/auth/sessions/list", a.centralSessions)
 		r.Post("/auth/sessions/revoke", a.centralRevoke)
@@ -79,6 +80,18 @@ func (a *Application) Routes() http.Handler {
 		r.Post("/auth/phone/link/start", a.startPhoneAuth)
 		r.Get("/me", a.me)
 		r.Get("/dashboard", a.dashboard)
+		r.Get("/projects/config", a.projectConfiguration)
+		r.Get("/projects", a.listProjects)
+		r.Post("/projects", a.saveProject)
+		r.Put("/projects/{id}", a.saveProject)
+		r.Get("/calls", a.listManagedCalls)
+		r.Post("/calls", a.saveManagedCall)
+		r.Put("/calls/{id}", a.saveManagedCall)
+		r.Patch("/calls/{id}/status", a.changeCallStatus)
+		r.Get("/calls/{id}/applications", a.managedApplications)
+		r.Put("/applications/{id}/review", a.reviewApplication)
+		r.Post("/applications/{id}/requests", a.requestApplication)
+		r.Post("/calls/{id}/invitations", a.inviteApplicant)
 		r.Get("/history", a.accountHistory)
 		r.Get("/groups", a.getArtGroup)
 		r.Put("/groups", a.saveArtGroup)
@@ -106,6 +119,7 @@ func (a *Application) Routes() http.Handler {
 		r.Get("/media/{id}", a.getMedia)
 		r.Delete("/media/{id}", a.deleteMedia)
 		r.Get("/notifications", a.notifications)
+		r.Get("/notifications/inbox", a.notificationInbox)
 		r.Post("/notifications/read", a.readNotifications)
 	})
 	return r
@@ -316,6 +330,10 @@ func (a *Application) saveMe(w http.ResponseWriter, r *http.Request, account *Ac
 			a.failure(w, err)
 			return
 		}
+	}
+	if _, err = tx.Exec(r.Context(), "SELECT castyar_notify($1,$2,$3,'save',$4,$5)", userID(r), "اطلاعات شما ذخیره شد", map[bool]string{true: "اطلاعات حساب کاربری به‌روزرسانی شد.", false: "پروفایل عمومی به‌روزرسانی شد."}[account != nil], map[bool]string{true: "/account", false: "/profile"}[account != nil], fmt.Sprintf("profile:%d", version)); err != nil {
+		a.failure(w, err)
+		return
 	}
 	if err := tx.Commit(r.Context()); err != nil {
 		a.failure(w, err)

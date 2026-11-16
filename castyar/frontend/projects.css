@@ -1,0 +1,100 @@
+.project-workspace .field-label {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.project-workspace .req-head {
+  width: 100%;
+  text-align: start;
+}
+.project-cover-preview {
+  width: min(320px, 100%);
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.project-hero-bottom {
+  display: flex;
+  gap: 24px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.project-hero-bottom > .actions {
+  margin-inline-start: auto;
+}
+.project-review-toolbar {
+  justify-content: flex-end;
+}
+.project-text-preview {
+  max-height: 100px;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.project-app-placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+.project-app-placeholder svg {
+  width: 40px;
+  height: 40px;
+}
+.project-drawer-wrap.open .project-applicant-drawer {
+  transform: translate(-50%, 0);
+}
+.drawer-wrap,
+.modal-wrap {
+  visibility: hidden;
+}
+.drawer-wrap.open,
+.modal-wrap.open {
+  visibility: visible;
+}
+.dd-panel .up-head > .icon-btn,
+.dd-panel .dd-head > .icon-btn {
+  display: none;
+}
+.project-applicant-drawer .drawer-body {
+  overflow-y: auto;
+}
+.project-submissions {
+  display: grid;
+  gap: 14px;
+}
+.project-submissions .text-sub {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.notification-inbox {
+  padding: 18px;
+}
+.notification-inbox .n-item {
+  width: 100%;
+  text-align: start;
+}
+.notification-inbox time {
+  display: block;
+  color: var(--text-3);
+  font-size: 11px;
+  margin-top: 6px;
+}
+.dd-panel .n-item {
+  width: 100%;
+  text-align: start;
+}
+.dd-panel .n-item small {
+  white-space: normal;
+}
+@media (max-width: 600px) {
+  .project-applicant-drawer .drawer-foot {
+    flex-wrap: wrap;
+  }
+  .project-workspace .wz-foot {
+    flex-wrap: wrap;
+  }
+  .project-workspace .pipeline {
+    overflow-x: auto;
+  }
+}

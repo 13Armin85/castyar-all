@@ -59,10 +59,12 @@ export interface JobDetail extends JobCall {
 export interface CallField {
   key: string;
   title: string;
-  type: "image" | "video" | "audio" | "text";
+  type: "image" | "video" | "audio" | "text" | "file" | "link";
   hint: string;
   min: number;
   max: number;
+  maxWords?: number;
+  maxDuration?: number;
 }
 export interface CallPayload {
   values: Record<string, string>;

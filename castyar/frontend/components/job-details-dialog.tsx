@@ -56,7 +56,10 @@ export function JobDetailsDialog({
     [saving, setSaving] = useState(false),
     [dirty, setDirty] = useState(false),
     [uploads, setUploads] = useState(0),
-    [pendingUpload, setPendingUpload] = useState<{ key: string; file: File } | null>(null),
+    [pendingUpload, setPendingUpload] = useState<{
+      key: string;
+      file: File;
+    } | null>(null),
     [errors, setErrors] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<{ media: Media; type: string } | null>(
       null,
@@ -143,6 +146,7 @@ export function JobDetailsDialog({
         },
       );
       if (alive.current) accept(next);
+      if (submit) void app.refreshNotices();
       return true;
     } catch (e) {
       if (e instanceof APIError && e.status === 403) setGate(true);
@@ -179,7 +183,11 @@ export function JobDetailsDialog({
         if (existing.length + added.length >= limit)
           throw new Error("حداکثر " + fa(limit) + " فایل قابل انتخاب است");
         const max =
-          field.type === "image" ? 2 : field.type === "audio" ? 20 : 50;
+          field.type === "image"
+            ? 2
+            : field.type === "audio" || field.type === "file"
+              ? 20
+              : 50;
         if (file.size > max * 1048576)
           throw new Error("حجم فایل باید حداکثر " + fa(max) + " مگابایت باشد");
         const valid =
@@ -187,7 +195,9 @@ export function JobDetailsDialog({
             ? /\.(jpe?g|png)$/i
             : field.type === "video"
               ? /\.(mp4|webm|mov)$/i
-              : /\.(mp3|wav|m4a)$/i;
+              : field.type === "file"
+                ? /\.pdf$/i
+                : /\.(mp3|wav|m4a)$/i;
         if (!valid.test(file.name))
           throw new Error("فرمت فایل با نیازمندی مطابقت ندارد");
         setPendingUpload({ key: field.key, file });
@@ -288,6 +298,66 @@ export function JobDetailsDialog({
         field.max + (revision && field.key === workflow?.revisionKey ? 5 : 0),
       image = field.type === "image",
       video = field.type === "video";
+    if (field.type === "link")
+      return (
+        <div className="cf-field" key={field.key}>
+          <label htmlFor={"cf-" + field.key}>
+            {field.title}
+            {field.min > 0 ? " *" : " (اختیاری)"}
+          </label>
+          <p>{field.hint}</p>
+          <input
+            className="input"
+            id={"cf-" + field.key}
+            type="url"
+            dir="ltr"
+            value={payload.values[field.key] || ""}
+            disabled={restricted || busy}
+            onChange={(e) => change(field.key, e.target.value)}
+            placeholder="https://"
+          />
+        </div>
+      );
+    if (field.type === "file")
+      return (
+        <section className="cf-field cf-media-field" key={field.key}>
+          <h3>
+            {field.title}
+            {field.min > 0 ? " *" : " (اختیاری)"}
+          </h3>
+          <p>{field.hint}</p>
+          {!restricted && (
+            <input
+              type="file"
+              id={"cf-" + field.key}
+              accept="application/pdf"
+              disabled={busy || items.length >= limit}
+              onChange={(e) => {
+                void pick(field, e.target.files);
+                e.target.value = "";
+              }}
+            />
+          )}
+          {items.map((m) => (
+            <div className="perm" key={m.id}>
+              <Icon name="file-badge" />
+              <a href={m.url} target="_blank" rel="noopener noreferrer">
+                {m.name}
+              </a>
+              {!restricted && !original.some((o) => o.id === m.id) && (
+                <button
+                  className="icon-btn"
+                  aria-label="حذف فایل"
+                  onClick={() => remove(field.key, m.id)}
+                >
+                  <Icon name="trash-2" />
+                </button>
+              )}
+            </div>
+          ))}
+          {errors[field.key] && <p role="alert">{errors[field.key]}</p>}
+        </section>
+      );
     if (field.type === "text")
       return (
         <div
@@ -476,7 +546,9 @@ export function JobDetailsDialog({
               </div>
             );
           })}
-          {pendingUpload?.key === field.key && <PendingUpload file={pendingUpload.file} />}
+          {pendingUpload?.key === field.key && (
+            <PendingUpload file={pendingUpload.file} />
+          )}
         </div>
       </section>
     );
@@ -907,7 +979,8 @@ export function JobDetailsDialog({
                           <h3>اطلاعات تماس و هماهنگی</h3>
                         </div>
                         <p>
-                          زمان و اطلاعات هماهنگی پس از اعلام برگزارکننده نمایش داده می‌شود.
+                          زمان و اطلاعات هماهنگی پس از اعلام برگزارکننده نمایش
+                          داده می‌شود.
                         </p>
                         <dl>
                           <div>

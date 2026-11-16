@@ -255,7 +255,11 @@ func (a *Application) listJobs(w http.ResponseWriter, r *http.Request) {
 		groups = personal.Groups
 	}
 	args := []any{}
-	where := []string{"j.published", "NOT j.is_sample", "j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date"}
+	where := []string{"NOT j.is_sample"}
+	currentUser := strconv.FormatInt(userID(r), 10)
+	ownApplication := "EXISTS(SELECT 1 FROM job_applications own WHERE own.call_id=j.id AND own.profile_id=" + currentUser + ")"
+	where = append(where, "("+ownApplication+" OR (j.published AND j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date AND (j.project_id IS NULL OR EXISTS(SELECT 1 FROM projects p JOIN profiles u ON u.id=p.profile_id WHERE p.id=j.project_id AND p.data->>'status'='active' AND castyar_effective_plan(u.plan,u.plan_expires_at)='gold'))))")
+	where = append(where, "(j.visibility='public' OR EXISTS(SELECT 1 FROM job_invitations inv WHERE inv.call_id=j.id AND inv.profile_id="+currentUser+") OR "+ownApplication+")")
 	scope := q.Get("scope")
 	if scope == "" {
 		args = append(args, userID(r))

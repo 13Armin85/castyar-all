@@ -171,7 +171,9 @@ export const ROUTES: Record<string, { title: string; icon: string }> = {
   skills: { title: "تخصص‌ها", icon: "sparkles" },
   jobs: { title: "فرصت‌های شغلی", icon: "briefcase-business" },
   "my-jobs": { title: "فرصت‌های من", icon: "bookmark-check" },
-  projects: { title: "پروژه و فراخوان", icon: "clapperboard" },
+  projects: { title: "پروژه‌ها", icon: "clapperboard" },
+  calls: { title: "فراخوان‌ها", icon: "megaphone" },
+  notifications: { title: "اعلان‌ها", icon: "bell" },
   groups: { title: "گروه هنری", icon: "users-round" },
   history: { title: "تاریخچه حساب", icon: "history" },
 };

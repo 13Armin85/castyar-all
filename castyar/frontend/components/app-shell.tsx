@@ -12,7 +12,6 @@ import { useApp } from "./app-provider";
 import { Icon } from "./icon";
 import { AuthScreen } from "./auth-screen";
 import { Overlays } from "./overlays";
-import { Dialog } from "./dialog";
 import { PLANS, ROUTES, fa } from "@/lib/content";
 const nav = [
   "dashboard",
@@ -26,6 +25,7 @@ const nav = [
   "my-jobs",
   null,
   "projects",
+  "calls",
   "groups",
   null,
   "history",
@@ -114,7 +114,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       (app.account.first + " " + app.account.last).trim() || "کاربر کست‌یار";
   const requested = pathname === "/" ? "dashboard" : pathname.split("/")[1],
     key =
-      (requested === "projects" &&
+      (["projects", "calls"].includes(requested) &&
         !app.entitlements.canManageProjects &&
         !expiredGold) ||
       (requested === "groups" && !app.entitlements.canManageGroups && !expired)
@@ -124,8 +124,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     title = key === "skills" && submitted ? "تخصص‌های من" : current.title;
   useEffect(() => {
     const redirect = () => {
-      const hash = window.location.hash.replace(/^#\/?/, "").split("/")[0];
-      if (hash && ROUTES[hash]) router.replace("/" + hash);
+      const hash = window.location.hash.replace(/^#\/?/, "");
+      if (hash && ROUTES[hash.split("/")[0].split("?")[0]])
+        router.replace("/" + hash);
       else if (window.location.hash === "#/") router.replace("/");
     };
     redirect();
@@ -241,7 +242,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   href={item === "dashboard" ? "/" : "/" + item}
                   className={[
                     key === item ? "active" : "",
-                    expired && ["projects", "groups"].includes(item)
+                    expired && ["projects", "calls", "groups"].includes(item)
                       ? "nav-locked"
                       : "",
                     expired && item === "plans" ? "nav-alert" : "",
@@ -255,7 +256,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       : ROUTES[item].title
                   }
                   hidden={
-                    (item === "projects" &&
+                    (["projects", "calls"].includes(item) &&
                       !app.entitlements.canManageProjects &&
                       !expiredGold) ||
                     (item === "groups" &&
@@ -350,28 +351,23 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   className="icon-btn notif-btn"
                   id="notifBtn"
-                  aria-haspopup="dialog"
+                  aria-haspopup="true"
                   aria-expanded={dropdown === "notif"}
                   aria-label="اعلان‌ها"
-                  onClick={() =>
-                    setDropdown(dropdown === "notif" ? null : "notif")
-                  }
+                  onClick={() => {
+                    void app.refreshNotices();
+                    setDropdown(dropdown === "notif" ? null : "notif");
+                  }}
                 >
                   <Icon name="bell" />
                   <span className="badge" id="notifBadge">
-                    {app.notices.some((n) => n.u)
-                      ? fa(app.notices.filter((n) => n.u).length)
-                      : ""}
+                    {app.unreadNotices > 0 ? fa(app.unreadNotices) : ""}
                   </span>
                 </button>
-                <Dialog
+                <div
                   id="notificationMenu"
-                  open={dropdown === "notif"}
-                  onClose={() => setDropdown(null)}
-                  labelledBy="notificationMenuTitle"
-                  closeAttribute="data-close-notifications"
-                  wrapClass="header-menu-wrap"
-                  className="modal header-menu notif-panel"
+                  className="dd-panel notif-panel"
+                  aria-labelledby="notificationMenuTitle"
                 >
                   <div className="dd-head">
                     <b id="notificationMenuTitle">اعلان‌ها</b>
@@ -404,7 +400,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                               "--tone-soft": `var(--${notice.tone}-soft)`,
                             } as CSSProperties
                           }
-                          onClick={() => void app.readNotices(notice.id)}
+                          onClick={async () => {
+                            await app.readNotices(notice.id);
+                            setDropdown(null);
+                            const href = notice.href;
+                            if (href?.startsWith("/") && !href.startsWith("//"))
+                              router.push(href);
+                          }}
                         >
                           <span className="n-ico">
                             <Icon name={notice.i} />
@@ -419,10 +421,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <p className="auth-loading">اعلانی ندارید.</p>
                     )}
                   </div>
-                  <Link href="/history" className="dd-foot" onClick={navigate}>
+                  <Link
+                    href="/notifications"
+                    className="dd-foot"
+                    onClick={navigate}
+                  >
                     مشاهده همه اعلان‌ها
                   </Link>
-                </Dialog>
+                </div>
               </div>
               <div
                 className={`dd${dropdown === "user" ? " open" : ""}`}
@@ -431,7 +437,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   className="user-btn"
                   id="userBtn"
-                  aria-haspopup="dialog"
+                  aria-haspopup="true"
                   aria-expanded={dropdown === "user"}
                   aria-label="منوی کاربر"
                   onClick={() =>
@@ -443,14 +449,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </span>
                   <Icon name="chevron-down" />
                 </button>
-                <Dialog
+                <div
                   id="userMenu"
-                  open={dropdown === "user"}
-                  onClose={() => setDropdown(null)}
-                  labelledBy="userMenuTitle"
-                  closeAttribute="data-close-user-menu"
-                  wrapClass="header-menu-wrap"
-                  className="modal header-menu user-panel"
+                  className="dd-panel user-panel"
+                  aria-labelledby="userMenuTitle"
                 >
                   <div className="up-head">
                     <img data-avatar="" src={app.avatar} alt="" />
@@ -459,7 +461,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         {name}
                       </b>
                       <small dir="ltr" data-login-email="">
-                        {app.me?.loginEmail || ""}
+                        {app.me?.loginPhone || app.me?.loginEmail || ""}
                       </small>
                     </div>
                     <button
@@ -486,7 +488,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Icon name="log-out" />
                     <span>خروج</span>
                   </button>
-                </Dialog>
+                </div>
               </div>
             </div>
           </header>

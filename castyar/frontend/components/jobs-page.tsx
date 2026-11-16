@@ -2,11 +2,12 @@
 import { CenteredSelect } from "./centered-select";
 import { ExpiredBanner } from "./expired-banner";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "./app-provider";
 import { Icon } from "./icon";
 import { JobDetailsDialog } from "./job-details-dialog";
-import { APIError } from "@/lib/api";
+import { APIError, request } from "@/lib/api";
 import { fa } from "@/lib/content";
 import {
   blankJobFilters,
@@ -100,6 +101,12 @@ function MyOpportunity({
     string,
     { label: string; note: string; icon: string; tone: string }
   > = {
+    rejected: {
+      label: "پذیرفته نشد",
+      note: "نتیجه بررسی برگزارکننده را در بخش پیگیری ببینید.",
+      icon: "circle-x",
+      tone: "waiting",
+    },
     pending: {
       label: "در انتظار بررسی",
       note: "پس از بررسی برگزارکننده، نتیجه اینجا نمایش داده می‌شود.",
@@ -200,6 +207,8 @@ function MyOpportunity({
   );
 }
 export function JobsPage({ my = false }: { my?: boolean }) {
+  const search = useSearchParams(),
+    deepLink = search.get("call");
   const app = useApp(),
     [manual, setManual] = useState(blankJobFilters),
     [mode, setMode] = useState<"all" | "mine">("all"),
@@ -210,6 +219,20 @@ export function JobsPage({ my = false }: { my?: boolean }) {
     [openedJob, setOpenedJob] = useState<JobCall | null>(null),
     [offset, setOffset] = useState(0);
   const [scope, setScope] = useState("all");
+  useEffect(() => {
+    if (app.phase !== "ready" || !deepLink || !/^\d+$/.test(deepLink)) return;
+    let active = true;
+    request<JobCall>("/jobs/" + deepLink)
+      .then((job) => {
+        if (active) setOpenedJob(job);
+      })
+      .catch((e) => {
+        if (active) app.report(e);
+      });
+    return () => {
+      active = false;
+    };
+  }, [app.phase, deepLink, app.report]);
   const ready = app.phase === "ready",
     profileVersion = app.me?.version;
   useEffect(() => {

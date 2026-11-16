@@ -75,6 +75,8 @@ export interface Specialty {
   filters: Record<string, string[]>;
 }
 export interface Notice {
+  createdAt?: string;
+  href?: string;
   id: number;
   t: string;
   u: boolean;

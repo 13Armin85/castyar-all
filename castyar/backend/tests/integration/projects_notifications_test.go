@@ -1,0 +1,265 @@
+//go:build integration
+
+package integration
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"mime/multipart"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"castyar/backend/internal/bootstrap"
+	"castyar/backend/internal/httpapi"
+	"castyar/backend/internal/platform/database"
+	"castyar/backend/internal/platform/logging"
+	"castyar/backend/internal/platform/storage"
+)
+
+// All state is in disposable PostgreSQL/Redis/MinIO/identity containers.
+func TestProjectsNotificationsEndToEnd(t *testing.T) {
+	ctx := context.Background()
+	identity := startIdentity(t, ctx)
+	cfg := loadConfig(t, merge(baseEnv(), startPostgres(t, ctx), startRedis(t, ctx), startMinio(t, ctx)))
+	if _, err := storage.New(cfg.Storage).EnsureBucket(ctx); err != nil {
+		t.Fatal(err)
+	}
+	infra, err := bootstrap.Connect(ctx, cfg, logging.Discard(), bootstrap.Requirements{Database: true, Cache: true, Storage: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer infra.Close(ctx)
+	migrator, err := database.NewMigrator(infra.DB, filepath.Join("..", "..", "migrations"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer migrator.Close()
+	if _, err = migrator.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	app := httpapi.NewApplication(infra.DB, infra.Redis, infra.Storage, false, slog.New(slog.NewTextHandler(os.Stdout, nil)), identity.client)
+	server := httptest.NewServer(httpapi.NewHandler("test", "test", nil, time.Second, logging.Discard(), app))
+	defer server.Close()
+	client := func() *http.Client {
+		jar, _ := cookiejar.New(nil)
+		return &http.Client{Jar: jar, Timeout: 20 * time.Second}
+	}
+	owner, artist, stranger := client(), client(), client()
+	call := func(c *http.Client, method, path string, body any, want int) []byte {
+		t.Helper()
+		var input io.Reader
+		if body != nil {
+			raw, e := json.Marshal(body)
+			if e != nil {
+				t.Fatal(e)
+			}
+			input = bytes.NewReader(raw)
+		}
+		r, e := http.NewRequest(method, server.URL+"/api/v1"+path, input)
+		if e != nil {
+			t.Fatal(e)
+		}
+		r.Header.Set("X-Requested-With", "Castyar")
+		r.Header.Set("Content-Type", "application/json")
+		resp, e := c.Do(r)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer resp.Body.Close()
+		raw, e := io.ReadAll(resp.Body)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if resp.StatusCode != want {
+			t.Fatalf("%s %s: got %d want %d: %s", method, path, resp.StatusCode, want, raw)
+		}
+		return raw
+	}
+	register := func(c *http.Client, email string) int64 {
+		t.Helper()
+		call(c, "POST", "/auth/register", map[string]any{"email": email, "password": "reference-seven-integration-password", "first": "Artist", "last": "Test"}, 201)
+		var identityID string
+		var me map[string]any
+		json.Unmarshal(call(c, "GET", "/me", nil, 200), &me)
+		identityID = me["userId"].(string)
+		var id int64
+		if e := infra.DB.QueryRow(ctx, "SELECT id FROM profiles WHERE identity_user_id=$1", identityID).Scan(&id); e != nil {
+			t.Fatal(e)
+		}
+		return id
+	}
+	ownerID := register(owner, "owner-seven@example.test")
+	artistID := register(artist, "artist-seven@example.test")
+	strangerID := register(stranger, "stranger-seven@example.test")
+	uploadPDF := func(c *http.Client) map[string]any {
+		t.Helper()
+		var data bytes.Buffer
+		writer := multipart.NewWriter(&data)
+		part, e := writer.CreateFormFile("file", "resume.pdf")
+		if e != nil {
+			t.Fatal(e)
+		}
+		part.Write([]byte("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n"))
+		writer.Close()
+		req, e := http.NewRequest("POST", server.URL+"/api/v1/media?kind=catalog", &data)
+		if e != nil {
+			t.Fatal(e)
+		}
+		req.Header.Set("X-Requested-With", "Castyar")
+		req.Header.Set("Content-Type", writer.FormDataContentType())
+		resp, e := c.Do(req)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != 201 {
+			t.Fatalf("upload: %d %s", resp.StatusCode, raw)
+		}
+		var media map[string]any
+		json.Unmarshal(raw, &media)
+		return media
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, e := infra.DB.Exec(ctx, sql, args...); e != nil {
+			t.Fatal(e)
+		}
+	}
+	exec("UPDATE profiles SET plan='gold',plan_expires_at=now()+interval '1 year' WHERE id=$1", ownerID)
+	exec("UPDATE profiles SET plan='silver',plan_expires_at=now()+interval '1 year' WHERE id=$1", artistID)
+	exec("UPDATE profiles SET plan='gold',plan_expires_at=now()+interval '1 year' WHERE id=$1", strangerID)
+	resume := uploadPDF(artist)
+	call(owner, "GET", fmt.Sprintf("/media/%.0f", resume["id"].(float64)), nil, 404)
+	project := map[string]any{"type": "casting", "owner": "personal", "ownerName": "Test producer", "name": "Reference seven project", "summary": "A real server-side casting project", "genre": "فیلم کوتاه", "city": "تهران", "start": "۱۴۰۵/۰۹/۰۱", "status": "active"}
+	var created struct {
+		ID      int64 `json:"id"`
+		Version int64 `json:"version"`
+	}
+	json.Unmarshal(call(owner, "POST", "/projects", map[string]any{"data": project}, 200), &created)
+	if created.ID == 0 {
+		t.Fatal("missing project ID")
+	}
+	call(artist, "POST", "/projects", map[string]any{"data": project}, 403)
+	call(stranger, "PUT", fmt.Sprint("/projects/", created.ID), map[string]any{"data": project, "version": created.Version}, 409)
+	var others []any
+	json.Unmarshal(call(stranger, "GET", "/projects", nil, 200), &others)
+	if len(others) != 0 {
+		t.Fatal("foreign project leaked")
+	}
+	casting := map[string]any{"projectId": created.ID, "role": "writer", "title": "Screenwriter wanted", "desc": "Please send your original short synopsis for our project.", "gender": "فرقی ندارد", "ageMin": 18, "ageMax": 60, "subs": map[string]any{"text": map[string]any{"on": true, "required": true, "words": 300, "brief": "Synopsis"}}, "deadline": time.Now().AddDate(0, 0, 30).Format("2006-01-02"), "capacity": 2, "visibility": "public", "status": "open", "autoMsg": "Thank you, we received your submission."}
+	var published struct {
+		ID      int64 `json:"id"`
+		Version int64 `json:"version"`
+	}
+	json.Unmarshal(call(owner, "POST", "/calls", map[string]any{"data": casting}, 200), &published)
+	if published.ID == 0 {
+		t.Fatal("missing call ID")
+	}
+	call(stranger, "GET", fmt.Sprint("/calls/", published.ID, "/applications"), nil, 404)
+	call(owner, "POST", fmt.Sprint("/jobs/", published.ID, "/applications"), map[string]any{"payload": map[string]any{}}, 404)
+	casting["subs"].(map[string]any)["file"] = map[string]any{"on": true, "required": false}
+	call(owner, "PUT", fmt.Sprint("/calls/", published.ID), map[string]any{"data": casting, "version": published.Version}, 200)
+	answer := map[string]any{"values": map[string]string{"text": strings.Repeat("Original synopsis ", 5)}, "files": map[string]any{"file": []any{resume}}, "consent": true}
+	var workflow struct {
+		Version int64 `json:"version"`
+	}
+	json.Unmarshal(call(artist, "POST", fmt.Sprint("/jobs/", published.ID, "/applications"), map[string]any{"payload": answer, "version": 0}, 200), &workflow)
+	var applications []struct {
+		ID      int64  `json:"id"`
+		Version int64  `json:"version"`
+		Note    string `json:"note"`
+	}
+	json.Unmarshal(call(owner, "GET", fmt.Sprint("/calls/", published.ID, "/applications"), nil, 200), &applications)
+	if len(applications) != 1 {
+		t.Fatalf("applications: %d", len(applications))
+	}
+	a := applications[0]
+	call(owner, "GET", fmt.Sprintf("/media/%.0f", resume["id"].(float64)), nil, 200)
+	call(stranger, "GET", fmt.Sprintf("/media/%.0f", resume["id"].(float64)), nil, 404)
+	path := fmt.Sprint("/applications/", a.ID, "/review")
+	call(stranger, "PUT", path, map[string]any{"status": "accepted", "rating": 5, "note": "foreign", "version": a.Version}, 404)
+	call(owner, "PUT", path, map[string]any{"status": "short", "rating": 4, "note": "Private review note", "version": a.Version}, 200)
+	call(owner, "PUT", path, map[string]any{"status": "accepted", "rating": 4, "note": "stale", "version": a.Version}, 409)
+	response := call(artist, "GET", fmt.Sprint("/jobs/", published.ID), nil, 200)
+	if bytes.Contains(response, []byte("Private review note")) {
+		t.Fatal("internal note leaked to artist")
+	}
+	call(owner, "POST", fmt.Sprint("/applications/", a.ID, "/requests"), map[string]any{"type": "more_info", "message": "Please revise the ending of the synopsis.", "hours": 72, "version": a.Version + 1}, 200)
+	var detail struct {
+		Workflow struct {
+			Version int64  `json:"version"`
+			Status  string `json:"status"`
+		} `json:"workflow"`
+	}
+	json.Unmarshal(call(artist, "GET", fmt.Sprint("/jobs/", published.ID), nil, 200), &detail)
+	if detail.Workflow.Status != "revision" {
+		t.Fatal("revision not visible")
+	}
+	call(artist, "POST", fmt.Sprint("/jobs/", published.ID, "/applications"), map[string]any{"payload": answer, "version": detail.Workflow.Version}, 200)
+	var pending int
+	if err = infra.DB.QueryRow(ctx, "SELECT count(*) FROM application_requests WHERE application_id=$1 AND completed_at IS NULL", a.ID).Scan(&pending); err != nil || pending != 0 {
+		t.Fatalf("request was not completed: %d %v", pending, err)
+	}
+	var inbox struct {
+		Items []struct {
+			ID    int64  `json:"id"`
+			Title string `json:"t"`
+			Href  string `json:"href"`
+		} `json:"items"`
+		Unread int `json:"unread"`
+	}
+	json.Unmarshal(call(artist, "GET", "/notifications/inbox", nil, 200), &inbox)
+	if inbox.Unread < 3 {
+		t.Fatalf("notifications missing: %d", inbox.Unread)
+	}
+	var ownerInbox struct {
+		Items []struct {
+			Title string `json:"t"`
+		} `json:"items"`
+	}
+	json.Unmarshal(call(owner, "GET", "/notifications/inbox", nil, 200), &ownerInbox)
+	found := false
+	for _, n := range ownerInbox.Items {
+		if n.Title == "درخواست جدید برای فراخوان" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("owner missing application notification")
+	}
+	foreignNotice := inbox.Items[0].ID
+	call(stranger, "POST", "/notifications/read", map[string]int64{"id": foreignNotice}, 200)
+	var unread bool
+	if err = infra.DB.QueryRow(ctx, "SELECT unread FROM notifications WHERE id=$1", foreignNotice).Scan(&unread); err != nil || !unread {
+		t.Fatal("cross-user mark read changed notification")
+	}
+	call(artist, "POST", "/notifications/read", map[string]int{"id": 0}, 200)
+	json.Unmarshal(call(artist, "GET", "/notifications/inbox", nil, 200), &inbox)
+	if inbox.Unread != 0 {
+		t.Fatal("read all did not persist")
+	}
+	exec("UPDATE profiles SET plan_expires_at=now()-interval '1 day' WHERE id=$1", ownerID)
+	call(owner, "GET", "/projects", nil, 403)
+	call(stranger, "GET", fmt.Sprint("/jobs/", published.ID), nil, 404)
+	// Previously submitted applications stay available for follow-up after expiry.
+	call(artist, "GET", fmt.Sprint("/jobs/", published.ID), nil, 200)
+	var before, after int
+	infra.DB.QueryRow(ctx, "SELECT count(*) FROM notifications WHERE profile_id=$1", ownerID).Scan(&before)
+	call(owner, "GET", "/notifications/inbox", nil, 200)
+	call(owner, "GET", "/notifications/inbox", nil, 200)
+	infra.DB.QueryRow(ctx, "SELECT count(*) FROM notifications WHERE profile_id=$1", ownerID).Scan(&after)
+	if after != before+1 {
+		t.Fatalf("expiry reminder not idempotent: %d -> %d", before, after)
+	}
+}

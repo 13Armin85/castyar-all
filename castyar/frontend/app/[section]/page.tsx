@@ -7,6 +7,7 @@ import { GroupsPage } from "@/components/groups-page";
 import { WipPage } from "@/components/wip-page";
 import { ROUTES } from "@/lib/content";
 import { JobsPage } from "@/components/jobs-page";
+import { NotificationsPage } from "@/components/notifications-page";
 export default async function Page({
   params,
 }: {
@@ -17,6 +18,7 @@ export default async function Page({
   if (section === "dashboard") return <DashboardPage />;
   if (section === "plans") return <PlansPage />;
   if (section === "history") return <HistoryPage />;
+  if (section === "notifications") return <NotificationsPage />;
   if (section === "groups") return <GroupsPage />;
   return section === "my-jobs" ? (
     <JobsPage my />
