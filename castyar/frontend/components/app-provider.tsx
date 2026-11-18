@@ -315,6 +315,7 @@ function useApplication(initialMe: Me | null) {
   };
   const editNid = (value: string) => {
     setNid(fa(toEn(value).replace(/\D/g, "").slice(0, 10)));
+    setMe((previous) => (previous ? { ...previous, nidOk: false } : previous));
     setAccountDirty(true);
   };
   const editProfile = (patch: Partial<Profile>) => {
@@ -647,6 +648,8 @@ function useApplication(initialMe: Me | null) {
     connectionError,
     boot,
     me,
+    confirmIdentity: () =>
+      setMe((previous) => (previous ? { ...previous, nidOk: true } : previous)),
     setHandle: (handle: string) =>
       setMe((previous) => (previous ? { ...previous, handle } : previous)),
     entitlements: me?.entitlements || FREE_ENTITLEMENTS,

@@ -102,9 +102,7 @@ func (a *Application) Routes() http.Handler {
 		r.Put("/me/profile", a.updatePublicProfile)
 		r.Get("/me/preferences", a.preferences)
 		r.Put("/me/preferences", a.updatePreferences)
-		r.Post("/me/identity", func(w http.ResponseWriter, r *http.Request) {
-			apiError(w, 501, "سرویس استعلام هویت هنوز متصل نیست؛ هویت شما تأیید نشده است")
-		})
+		r.Post("/me/identity", a.verifyNationalIdentity)
 		r.Get("/jobs", a.listJobs)
 		r.Get("/jobs/{id}", a.getJob)
 		r.Post("/jobs/{id}/applications", a.saveCallWorkflow)
@@ -244,7 +242,12 @@ func (a *Application) me(w http.ResponseWriter, r *http.Request) {
 		days := max(0, int(math.Ceil(time.Until(*expiresAt).Hours()/24)))
 		remainingDays = &days
 	}
-	writeJSON(w, 200, map[string]any{"handle": handle, "account": account, "profile": profile, "plan": plan, "planExpiresAt": expiresAt, "planRemainingDays": remainingDays, "previousPlan": previousPlan, "entitlements": membership.For(plan), "version": version, "loginEmail": user.Email, "loginPhone": user.Phone, "userId": user.Id, "nidOk": false, "preferences": preferences})
+	var nidOK bool
+	if err := a.db.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM profile_identity_verifications WHERE profile_id=$1 AND national_id=$2 AND phone=$3)", userID(r), profile.NID, identityPhone(user.Phone)).Scan(&nidOK); err != nil {
+		a.failure(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"handle": handle, "account": account, "profile": profile, "plan": plan, "planExpiresAt": expiresAt, "planRemainingDays": remainingDays, "previousPlan": previousPlan, "entitlements": membership.For(plan), "version": version, "loginEmail": user.Email, "loginPhone": user.Phone, "userId": user.Id, "nidOk": nidOK, "preferences": preferences})
 }
 
 func (a *Application) updateMe(w http.ResponseWriter, r *http.Request) {

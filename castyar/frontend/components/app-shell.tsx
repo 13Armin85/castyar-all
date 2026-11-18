@@ -214,7 +214,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
             <span className="sp-name-row">
               <b className="sp-name">{name}</b>
-              <span className="id-badge" id="idBadge" hidden>
+              <span className="id-badge" id="idBadge" hidden={!app.me?.nidOk}>
                 هویت تایید شده
               </span>
             </span>

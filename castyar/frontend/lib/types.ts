@@ -97,7 +97,7 @@ export interface Me {
   loginEmail: string;
   loginPhone?: string;
   userId: string;
-  nidOk: false;
+  nidOk: boolean;
   preferences: { theme: Theme };
 }
 export const emptyAccount: Account = {

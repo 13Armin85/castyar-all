@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { request } from "@/lib/api";
 import { PhoneLogin } from "./phone-login";
 import { useApp } from "./app-provider";
-import { CentralSessions } from "./central-sessions";
 
 export function AccountPhoneAccess() {
   const app = useApp();
@@ -29,7 +28,6 @@ export function AccountPhoneAccess() {
           <p dir="ltr">{app.me.loginPhone}</p>
           <p>این شماره با پیامک تأیید شده است.</p>
         </section>
-        <CentralSessions />
       </>
     );
   if (!enabled) return null;

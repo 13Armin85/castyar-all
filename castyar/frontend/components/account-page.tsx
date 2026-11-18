@@ -82,7 +82,17 @@ export function AccountPage() {
     }
     setChecking(true);
     try {
-      await request("/me/identity", { method: "POST", body: { nid: value } });
+      const result = await request<{ nidOk: boolean }>("/me/identity", {
+        method: "POST",
+        body: { nid: value },
+      });
+      if (result.nidOk === true) {
+        app.confirmIdentity();
+        app.toast(
+          "کد ملی با شماره موبایل شما مطابقت دارد و تأیید شد.",
+          "shield-check",
+        );
+      }
     } catch (error) {
       app.report(error);
     } finally {
@@ -289,8 +299,8 @@ export function AccountPage() {
               <h2>احراز هویت</h2>
             </div>
             <span className="id-state" id="idState">
-              <Icon name="shield-question" />
-              تایید نشده
+              <Icon name={app.me?.nidOk ? "shield-check" : "shield-question"} />
+              {app.me?.nidOk ? "تأیید شده" : "تأیید نشده"}
             </span>
           </div>
           <div
@@ -329,7 +339,7 @@ export function AccountPage() {
                 type="button"
                 className="btn btn-accent"
                 id="nidBtn"
-                disabled={checking}
+                disabled={checking || app.me?.nidOk}
                 onClick={() => void check()}
               >
                 {checking ? (
@@ -350,7 +360,8 @@ export function AccountPage() {
               <span id="nidErr">{nidError || "کد ملی باید ۱۰ رقم باشد."}</span>
             </span>
             <span className="hint nid-hint">
-              کد ملی ۱۰ رقمی خود را بدون خط تیره وارد کنید.
+              کد ملی با مالک شماره موبایل ورود شما از طریق سرویس شاهکار تطبیق
+              داده می‌شود.
             </span>
           </div>
         </section>

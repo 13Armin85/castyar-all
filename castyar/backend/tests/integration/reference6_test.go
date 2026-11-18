@@ -67,6 +67,9 @@ func TestReference6Database(t *testing.T) {
 	if err = db.QueryRow(ctx, "SELECT count(*) FROM account_events WHERE profile_id=$1", owner).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("membership event missing: %d %v", count, err)
 	}
+	if v, err := migrator.Down(ctx); err != nil || v != 13 {
+		t.Fatalf("identity verification rollback: %d %v", v, err)
+	}
 	if v, err := migrator.Down(ctx); err != nil || v != 12 {
 		t.Fatalf("handle rollback: %d %v", v, err)
 	}
