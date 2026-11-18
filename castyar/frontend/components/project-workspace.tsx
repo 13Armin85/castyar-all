@@ -40,7 +40,7 @@ const date = (v: string) =>
 const stagger = (i: number) => ({ "--i": i }) as CSSProperties;
 const PW = [
   ["نوع پروژه", "دسته اصلی را انتخاب کنید"],
-  ["حالت پروژه", "شخصی، شرکتی یا گروهی"],
+  ["حالت پروژه", "شخصی یا گروه هنری خودتان"],
   ["معرفی پروژه", "نام، خلاصه و جزئیات"],
   ["بازبینی و ثبت", "مرور نهایی"],
 ];
@@ -528,18 +528,15 @@ function CallRow({
   );
 }
 function CallsList({ config, projects, calls }: Shared) {
-  const [filter, setFilter] = useState("all"),
-    [project, setProject] = useState(0);
+  const [filter, setFilter] = useState("all");
   const list = calls.filter(
     (c) =>
-      (!project || c.projectId === project) &&
-      (filter === "all" ||
-        (filter === "draft"
-          ? c.status === "draft"
-          : filter === "open"
-            ? c.status === "open" && c.daysLeft > 0
-            : c.status !== "draft" &&
-              (c.status !== "open" || c.daysLeft === 0))),
+      filter === "all" ||
+      (filter === "draft"
+        ? c.status === "draft"
+        : filter === "open"
+          ? c.status === "open" && c.daysLeft > 0
+          : c.status !== "draft" && (c.status !== "open" || c.daysLeft === 0)),
   );
   return (
     <>
@@ -571,20 +568,6 @@ function CallsList({ config, projects, calls }: Shared) {
             </button>
           ))}
         </div>
-        <select
-          className="select"
-          style={{ width: "auto", marginInlineStart: "auto" }}
-          aria-label="فیلتر پروژه"
-          value={project}
-          onChange={(e) => setProject(Number(e.target.value))}
-        >
-          <option value={0}>همه پروژه‌ها</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
       </div>
       {list.length ? (
         <div className="card">
@@ -662,9 +645,9 @@ function ProjectDetail({
           icon="megaphone"
           title="هنوز فراخوانی ندارد"
           text={
-            p.type === "casting"
+            p.status === "active"
               ? "اولین نقش یا نیاز این پروژه را تعریف کنید تا متقاضیان بتوانند درخواست بفرستند."
-              : "ساخت فراخوان برای این نوع پروژه به‌زودی فعال می‌شود."
+              : "برای ساخت فراخوان، ابتدا پروژه را فعال کنید."
           }
         />
       )}
@@ -679,13 +662,50 @@ function ProjectWizard({
 }: Shared & { existing?: Project }) {
   const app = useApp(),
     router = useRouter(),
-    [p, setP] = useState<ProjectData>(() =>
-      existing ? projectBody(existing) : emptyProject(),
-    ),
+    [p, setP] = useState<ProjectData>(() => ({
+      ...(existing ? projectBody(existing) : emptyProject()),
+      owner: existing?.owner === "group" ? "group" : "personal",
+      ownerName:
+        existing?.owner === "group"
+          ? existing.ownerName
+          : `${app.account.first} ${app.account.last}`.trim(),
+    })),
     [step, setStep] = useState(0),
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState(0),
     [error, setError] = useState("");
+  const [group, setGroup] = useState<{ name: string } | null>(null);
+  const [groupState, setGroupState] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+  const [groupAttempt, setGroupAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    request<{ name: string } | null>("/groups")
+      .then((result) => {
+        if (!active) return;
+        setGroup(result);
+        setGroupState("ready");
+        setP((previous) =>
+          previous.owner === "group"
+            ? { ...previous, ownerName: result?.name || "" }
+            : previous,
+        );
+      })
+      .catch(() => {
+        if (active) setGroupState("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [groupAttempt]);
+  const personalName = `${app.account.first} ${app.account.last}`.trim();
+  const selectedOwnerName =
+    p.owner === "group" ? group?.name || "" : personalName;
+  const ownerReady =
+    p.owner === "personal"
+      ? !!personalName
+      : p.owner === "group" && groupState === "ready" && !!group?.name;
   const patch = (v: Partial<ProjectData>) => setP((old) => ({ ...old, ...v }));
   const input = (
     key: keyof ProjectData,
@@ -724,6 +744,12 @@ function ProjectWizard({
       setStep((s) => s + 1);
       return;
     }
+    if (!ownerReady) {
+      setError(
+        "مالک پروژه را انتخاب کنید؛ برای ثبت به نام گروه، گروه هنری ثبت‌شده لازم است.",
+      );
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -731,7 +757,10 @@ function ProjectWizard({
         existing ? `/projects/${existing.id}` : "/projects",
         {
           method: existing ? "PUT" : "POST",
-          body: { data: projectBody(p), version: existing?.version || 0 },
+          body: {
+            data: projectBody({ ...p, ownerName: selectedOwnerName }),
+            version: existing?.version || 0,
+          },
         },
       );
       await refresh();
@@ -749,12 +778,12 @@ function ProjectWizard({
       <Success
         title={`پروژه «${p.name}» ذخیره شد`}
         text={
-          p.type === "casting"
+          p.status === "active"
             ? "قدم بعدی: برای این پروژه فراخوان بسازید؛ نقش را انتخاب کنید و نیازمندی‌ها را مشخص کنید."
-            : "ساخت فراخوان برای این دسته به‌زودی فعال می‌شود. فعلاً می‌توانید پروژه را تکمیل کنید."
+            : "برای ساخت فراخوان، ابتدا پروژه را فعال کنید."
         }
       >
-        {p.type === "casting" && (
+        {p.type === "casting" && p.status === "active" && (
           <Link className="btn btn-accent" href={`/calls/new?project=${saved}`}>
             ساخت فراخوان
           </Link>
@@ -766,15 +795,15 @@ function ProjectWizard({
     );
   const valid =
     step === 0
-      ? !!p.type
+      ? p.type === "casting"
       : step === 1
-        ? !!p.owner && !!p.ownerName.trim()
+        ? ownerReady
         : step === 2
           ? p.name.trim().length > 1 &&
             p.summary.trim().length > 5 &&
             !!p.city.trim() &&
             !!p.genre
-          : true;
+          : ownerReady;
   return (
     <>
       <Heading
@@ -807,7 +836,8 @@ function ProjectWizard({
                   data-type={t.id}
                   className={`type rise ${p.type === t.id ? "sel" : ""}`}
                   style={stagger(i)}
-                  onClick={() => patch({ type: t.id })}
+                  disabled={t.id !== "casting"}
+                  onClick={() => t.id === "casting" && patch({ type: t.id })}
                 >
                   <img src={"/" + t.img} alt="" />
                   {!t.active && (
@@ -830,80 +860,88 @@ function ProjectWizard({
         )}
         {step === 1 && (
           <>
-            <h2>این پروژه به نام چه کسی است؟</h2>
+            <h2>مالک پروژه</h2>
             <p className="lead">
-              حالت پروژه روی نمایش عمومی و اطلاعات مالک پروژه اثر می‌گذارد.
+              پروژه را به نام خودتان یا گروه هنری ثبت‌شده خود ایجاد کنید.
             </p>
-            <div className="opts">
-              {config.ownership.map((o, i) => (
-                <button
-                  key={o.id}
-                  data-owner={o.id}
-                  className={`opt rise ${p.owner === o.id ? "sel" : ""}`}
-                  style={stagger(i)}
-                  onClick={() =>
-                    patch({
-                      owner: o.id,
-                      ownerName:
-                        o.id === "personal"
-                          ? `${app.account.first} ${app.account.last}`.trim()
-                          : "",
-                    })
+            <div
+              className="opts project-owner-options"
+              role="group"
+              aria-label="حالت پروژه"
+            >
+              <label className={`opt ${p.owner === "personal" ? "sel" : ""}`}>
+                <input
+                  type="radio"
+                  name="project-owner"
+                  value="personal"
+                  data-owner="personal"
+                  checked={p.owner === "personal"}
+                  onChange={() =>
+                    patch({ owner: "personal", ownerName: personalName })
                   }
-                >
-                  <span className="o-ico">
-                    <Icon name={o.icon} />
-                  </span>
-                  <b>{o.title}</b>
-                  <small>{o.desc}</small>
-                </button>
-              ))}
+                  style={{
+                    accentColor: "var(--accent)",
+                    width: 18,
+                    height: 18,
+                  }}
+                />
+                <b>{personalName}</b>
+                <small>ثبت به نام خودم</small>
+              </label>
+              <label
+                className={`opt ${p.owner === "group" ? "sel" : ""}`}
+                style={{
+                  opacity: groupState !== "ready" || !group?.name ? 0.5 : 1,
+                }}
+              >
+                <input
+                  type="radio"
+                  name="project-owner"
+                  value="group"
+                  data-owner="group"
+                  checked={p.owner === "group"}
+                  disabled={groupState !== "ready" || !group?.name}
+                  onChange={() =>
+                    patch({ owner: "group", ownerName: group?.name || "" })
+                  }
+                  style={{
+                    accentColor: "var(--accent)",
+                    width: 18,
+                    height: 18,
+                  }}
+                />
+                <b>{group?.name || "گروه هنری"}</b>
+                <small>
+                  {groupState === "loading"
+                    ? "در حال بررسی گروه هنری…"
+                    : groupState === "error"
+                      ? "دریافت اطلاعات گروه ممکن نشد"
+                      : group?.name
+                        ? "ثبت به نام گروه هنری من"
+                        : "هنوز گروه هنری ثبت نکرده‌اید"}
+                </small>
+              </label>
             </div>
-            {p.owner && (
-              <div className="sub-panel" style={{ marginTop: 18 }}>
-                <h4>
-                  <Icon name="badge-check" />
-                  اطلاعات مالک پروژه
-                </h4>
-                <div className="form">
-                  {input(
-                    "ownerName",
-                    p.owner === "personal"
-                      ? "نام نمایشی *"
-                      : p.owner === "company"
-                        ? "نام شرکت / مؤسسه *"
-                        : "نام گروه *",
-                  )}
-                  {p.owner === "group" ? (
-                    <>
-                      {input("members", "تعداد اعضا")}
-                      {input("leader", "سرپرست گروه", true)}
-                    </>
-                  ) : (
-                    input(
-                      "regNo",
-                      p.owner === "company" ? "شناسه ملی" : "سمت در پروژه",
-                    )
-                  )}
-                  {p.owner === "company" && (
-                    <Field full label="مجوز یا روزنامه رسمی">
-                      <input
-                        type="file"
-                        accept="application/pdf,image/jpeg,image/png"
-                        disabled={busy}
-                        onChange={(e) =>
-                          void attachment(e.target.files?.[0], "documentId")
-                        }
-                      />
-                      <span className="hint">
-                        {p.documentId
-                          ? "مدرک بارگذاری شد؛ بارگذاری به معنی تأیید هویت نیست."
-                          : "PDF یا تصویر؛ برای بررسی مدارک شرکت"}
-                      </span>
-                    </Field>
-                  )}
-                </div>
-              </div>
+            {groupState === "error" && (
+              <p role="status">
+                دریافت اطلاعات گروه ممکن نشد. ثبت شخصی همچنان در دسترس است.{" "}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setGroupState("loading");
+                    setGroupAttempt((n) => n + 1);
+                  }}
+                >
+                  تلاش دوباره
+                </button>
+              </p>
+            )}
+            {groupState === "ready" && !group && (
+              <p className="hint">
+                برای ثبت پروژه به نام گروه، ابتدا{" "}
+                <Link href="/groups">گروه هنری خود را ثبت کنید</Link>.
+              </p>
             )}
           </>
         )}
@@ -1214,8 +1252,7 @@ function CallWizard({
           <>
             <h2>برای کدام پروژه؟</h2>
             <p className="lead">
-              ساخت فراخوان برای پروژه‌های فعال دسته «نیاز شغلی (کستینگ)» فعال
-              است.
+              پروژه کستینگ فعال موردنظر را برای ثبت فراخوان انتخاب کنید.
             </p>
             <div className="opts">
               {projects

@@ -82,6 +82,11 @@
 .upload-file-preview{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;background:#292624;color:#fff}
 .upload-file-preview small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .upload-file-preview svg{width:32px;height:32px}
+.project-owner-options{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:18px}
+.project-owner-options .opt{min-width:0;text-align:start}
+.project-owner-options .opt small{white-space:normal;overflow-wrap:anywhere}
+.project-owner-options .opt:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+@media(max-width:480px){.project-owner-options{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.t-ring .fg,.t-bar i{transition:none}}
 @media(max-width:360px) {
   .topbar { padding-inline: 10px; gap: 5px; }

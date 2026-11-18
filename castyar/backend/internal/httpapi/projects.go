@@ -135,7 +135,7 @@ func (a *Application) listProjects(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 func validProject(p projectData) error {
-	if !oneOf(p.Type, "casting", "education", "entertainment", "contest", "investor", "equipment") || !oneOf(p.Owner, "personal", "company", "group") || !oneOf(p.Status, "active", "draft", "archived") {
+	if p.Type != "casting" || !oneOf(p.Owner, "personal", "group") || !oneOf(p.Status, "active", "draft", "archived") {
 		return errors.New("نوع، مالکیت یا وضعیت پروژه نامعتبر است")
 	}
 	if utf8.RuneCountInString(strings.TrimSpace(p.Name)) < 2 || utf8.RuneCountInString(p.Name) > 160 || utf8.RuneCountInString(strings.TrimSpace(p.Summary)) < 6 || utf8.RuneCountInString(p.Summary) > 200 || strings.TrimSpace(p.OwnerName) == "" || strings.TrimSpace(p.City) == "" || strings.TrimSpace(p.Genre) == "" {
@@ -170,10 +170,6 @@ func (a *Application) saveProject(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	if err := validProject(in.Data); err != nil {
-		apiError(w, 422, err.Error())
-		return
-	}
 	tx, err := a.db.Begin(r.Context())
 	if err != nil {
 		a.failure(w, err)
@@ -188,6 +184,35 @@ func (a *Application) saveProject(w http.ResponseWriter, r *http.Request) {
 	}
 	if !allowed {
 		apiError(w, 403, "پلن طلایی فعال لازم است")
+		return
+	}
+	// Resolve the selected owner from records belonging to the authenticated
+	// creator. Neither a browser-supplied name nor another group's ID is trusted.
+	switch in.Data.Owner {
+	case "personal":
+		account, err := readAccount(r.Context(), tx, userID(r))
+		if err != nil {
+			a.failure(w, err)
+			return
+		}
+		in.Data.OwnerName = strings.TrimSpace(account.First + " " + account.Last)
+	case "group":
+		err := tx.QueryRow(r.Context(), "SELECT name FROM art_groups WHERE profile_id=$1 FOR SHARE", userID(r)).Scan(&in.Data.OwnerName)
+		if errors.Is(err, pgx.ErrNoRows) {
+			apiError(w, 422, "برای ثبت پروژه به نام گروه، ابتدا گروه هنری خود را ثبت کنید.")
+			return
+		}
+		if err != nil {
+			a.failure(w, err)
+			return
+		}
+	default:
+		apiError(w, 422, "پروژه فقط به نام خودتان یا گروه هنری ثبت‌شده شما قابل ثبت است.")
+		return
+	}
+	in.Data.RegNo, in.Data.Members, in.Data.Leader, in.Data.DocumentID = "", "", "", 0
+	if err := validProject(in.Data); err != nil {
+		apiError(w, 422, err.Error())
 		return
 	}
 	if in.Data.DocumentID > 0 {

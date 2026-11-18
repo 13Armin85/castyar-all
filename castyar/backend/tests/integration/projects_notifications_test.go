@@ -150,6 +150,43 @@ func TestProjectsNotificationsEndToEnd(t *testing.T) {
 	if created.ID == 0 {
 		t.Fatal("missing project ID")
 	}
+	var storedOwner, expectedOwner string
+	if err := infra.DB.QueryRow(ctx, "SELECT data->>'ownerName' FROM projects WHERE id=$1", created.ID).Scan(&storedOwner); err != nil {
+		t.Fatal(err)
+	}
+	if err := infra.DB.QueryRow(ctx, "SELECT btrim(first_name || ' ' || last_name) FROM profile_accounts WHERE profile_id=$1", ownerID).Scan(&expectedOwner); err != nil {
+		t.Fatal(err)
+	}
+	if storedOwner != expectedOwner {
+		t.Fatal("personal owner name was taken from the browser")
+	}
+	project["owner"] = "group"
+	project["ownerName"] = "Forged group name"
+	call(owner, "POST", "/projects", map[string]any{"data": project}, 422)
+	exec("INSERT INTO art_groups(profile_id,name,year,topic,city) VALUES($1,'Other group',1400,'theatre','Tehran')", strangerID)
+	call(owner, "POST", "/projects", map[string]any{"data": project}, 422)
+	exec("INSERT INTO art_groups(profile_id,name,year,topic,city) VALUES($1,'Owned group',1400,'theatre','Tehran')", ownerID)
+	var grouped struct {
+		ID      int64 `json:"id"`
+		Version int64 `json:"version"`
+	}
+	json.Unmarshal(call(owner, "POST", "/projects", map[string]any{"data": project}, 200), &grouped)
+	if err := infra.DB.QueryRow(ctx, "SELECT data->>'ownerName' FROM projects WHERE id=$1", grouped.ID).Scan(&storedOwner); err != nil || storedOwner != "Owned group" {
+		t.Fatalf("group name not resolved from owner's record: %s %v", storedOwner, err)
+	}
+	exec("UPDATE art_groups SET name='Renamed group' WHERE profile_id=$1", ownerID)
+	call(owner, "PUT", fmt.Sprint("/projects/", grouped.ID), map[string]any{"data": project, "version": grouped.Version}, 200)
+	if err := infra.DB.QueryRow(ctx, "SELECT data->>'ownerName' FROM projects WHERE id=$1", grouped.ID).Scan(&storedOwner); err != nil || storedOwner != "Renamed group" {
+		t.Fatalf("edited project did not use current group name: %s %v", storedOwner, err)
+	}
+	exec("DELETE FROM projects WHERE id=$1", grouped.ID)
+	exec("DELETE FROM art_groups WHERE profile_id IN($1,$2)", ownerID, strangerID)
+	project["owner"] = "company"
+	call(owner, "POST", "/projects", map[string]any{"data": project}, 422)
+	project["owner"] = "personal"
+	project["type"] = "equipment"
+	call(owner, "POST", "/projects", map[string]any{"data": project}, 422)
+	project["type"] = "casting"
 	call(artist, "POST", "/projects", map[string]any{"data": project}, 403)
 	call(stranger, "PUT", fmt.Sprint("/projects/", created.ID), map[string]any{"data": project, "version": created.Version}, 409)
 	var others []any

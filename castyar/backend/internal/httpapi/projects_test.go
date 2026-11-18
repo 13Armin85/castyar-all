@@ -35,3 +35,29 @@ func TestCastingSchemaRejectsTampering(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectCreationOnlyCastingWithAllowedOwnerModes(t *testing.T) {
+	p := projectData{Type: "casting", Owner: "personal", OwnerName: "Creator", Name: "Project", Summary: "Project summary", City: "Tehran", Genre: "Film", Status: "active"}
+	if err := validProject(p); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"equipment", "education", "entertainment", "contest", "investor"} {
+		copy := p
+		copy.Type = kind
+		if validProject(copy) == nil {
+			t.Fatalf("accepted disabled project type %s", kind)
+		}
+	}
+	group := p
+	group.Owner = "group"
+	if err := validProject(group); err != nil {
+		t.Fatalf("registered group ownership rejected: %v", err)
+	}
+	for _, owner := range []string{"company", "", "other"} {
+		copy := p
+		copy.Owner = owner
+		if validProject(copy) == nil {
+			t.Fatalf("accepted owner mode %s", owner)
+		}
+	}
+}
