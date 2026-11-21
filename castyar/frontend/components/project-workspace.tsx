@@ -905,8 +905,13 @@ function ProjectWizard({
                     height: 18,
                   }}
                 />
-                <b>کاربر کست‌یار</b>
-                <small>{personalName}</small>
+                <small>کاربر کست‌یار</small>
+                <b aria-label="نام و نام خانوادگی">{personalName}</b>
+                {app.me?.handle && (
+                  <small aria-label="یوزرنیم حساب">
+                    <bdi dir="ltr">@{app.me.handle}</bdi>
+                  </small>
+                )}
               </label>
               <label
                 className={`opt ${p.owner === "group" ? "sel" : ""}`}

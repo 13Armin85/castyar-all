@@ -17,7 +17,7 @@ const base = process.env.PROJECT_FORM_URL || 'http://127.0.0.1:3107';
    const existing={id:1,version:3,type:'casting',owner:'personal',ownerName:'آرش رحیمی',name:'پروژه آزمایشی',summary:'خلاصه پروژه آزمایشی',genre:cfg.genres[0],province:'تهران',city:'تهران',start:'1405/09/01',end:'1405/10/01',desc:'',status:'active',regNo:'',members:'',leader:'',coverId:0,documentId:0,callCount:0,applicationCount:0,createdAt:new Date().toISOString()};
    await context.route('**/api/v1/**',async route=>{
     const req=route.request(),p=new URL(req.url()).pathname.replace('/api/v1','');const send=json=>route.fulfill({json});
-    if(p==='/me')return send({account:{first:'آرش',last:'رحیمی',birth:null,gender:'male',province:'تهران',city:'تهران',email:'',instagram:'',imdb:''},profile:{nid:'',langs:[],appearance:{},gallery:[],awards:[],personalSkills:[],profileSaved:{}},plan:'gold',entitlements:plans.find(p=>p.id==='gold'),preferences:{theme:'light'},version:1,loginPhone:'09120000000',nidOk:false});
+    if(p==='/me')return send({handle:'arash_rahimi',account:{first:'آرش',last:'رحیمی',birth:null,gender:'male',province:'تهران',city:'تهران',email:'',instagram:'',imdb:''},profile:{nid:'',langs:[],appearance:{},gallery:[],awards:[],personalSkills:[],profileSaved:{}},plan:'gold',entitlements:plans.find(p=>p.id==='gold'),preferences:{theme:'light'},version:1,loginPhone:'09120000000',nidOk:false});
     if(p==='/auth/config')return send({mode:'phone',allowPassword:false,csrfToken:'fixture'});
     if(p==='/catalog/profile-types')return send(catalog);
     if(p==='/catalog/specialty-groups')return send(specialties);
@@ -34,7 +34,8 @@ const base = process.env.PROJECT_FORM_URL || 'http://127.0.0.1:3107';
    await page.locator('#intro').waitFor({state:'hidden'});
    await page.locator('[data-type=casting]').click();await page.locator('[data-workspace-next]').click();
    const personal=page.locator('label').filter({has:page.locator('[data-owner=personal]')});
-   await expect(personal.locator('b')).toHaveText('کاربر کست‌یار');await expect(personal.locator('small')).toHaveText('آرش رحیمی');
+   await expect(personal.locator('small').first()).toHaveText('کاربر کست‌یار');await expect(personal.getByLabel('نام و نام خانوادگی')).toHaveText('آرش رحیمی');
+   await expect(personal.getByLabel('یوزرنیم حساب')).toHaveText('@arash_rahimi');
    await expect(page.locator('[data-owner=group]')).toBeDisabled();
    await page.locator('[data-workspace-next]').click();
    const province=page.locator('[data-f=province]'),city=page.locator('[data-f=city]');
