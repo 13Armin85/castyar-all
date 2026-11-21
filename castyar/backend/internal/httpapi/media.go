@@ -205,7 +205,7 @@ func (a *Application) getMedia(w http.ResponseWriter, r *http.Request) {
 	var key, contentType, name string
 	var size int64
 	err = a.db.QueryRow(r.Context(), `SELECT m.object_key,m.content_type,m.name,m.size FROM media m WHERE m.id=$1 AND (
- m.profile_id=$2 OR EXISTS(SELECT 1 FROM projects p JOIN profiles u ON u.id=p.profile_id WHERE (p.data->>'coverId')::bigint=m.id AND p.data->>'status'='active' AND castyar_effective_plan(u.plan,u.plan_expires_at)='gold') OR
+ m.profile_id=$2 OR EXISTS(SELECT 1 FROM projects p JOIN profiles u ON u.id=p.profile_id JOIN job_calls j ON j.project_id=p.id WHERE (p.data->>'coverId')::bigint=m.id AND p.data->>'status'='active' AND castyar_effective_plan(u.plan,u.plan_expires_at)='gold' AND NOT j.is_sample AND ((j.published AND j.closes_on >= (now() AT TIME ZONE 'Asia/Tehran')::date AND (j.visibility<>'invite' OR EXISTS(SELECT 1 FROM job_invitations i WHERE i.call_id=j.id AND i.profile_id=$2))) OR EXISTS(SELECT 1 FROM job_applications own WHERE own.call_id=j.id AND own.profile_id=$2))) OR
  EXISTS(SELECT 1 FROM job_applications x JOIN job_calls j ON j.id=x.call_id JOIN projects p ON p.id=j.project_id JOIN profiles u ON u.id=p.profile_id, LATERAL jsonb_each(x.payload->'files') f,LATERAL jsonb_array_elements(f.value) item WHERE p.profile_id=$2 AND castyar_effective_plan(u.plan,u.plan_expires_at)='gold' AND x.profile_id=m.profile_id AND (item->>'id')::bigint=m.id))`, id, userID(r)).Scan(&key, &contentType, &name, &size)
 	if errors.Is(err, pgx.ErrNoRows) {
 		apiError(w, 404, "فایل یافت نشد")

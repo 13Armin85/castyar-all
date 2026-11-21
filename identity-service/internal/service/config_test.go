@@ -41,6 +41,19 @@ func TestProductionRequiresTLSAndStrongIndependentSecrets(t *testing.T) {
 	}
 }
 
+func TestSkipMigrationsConfiguration(t *testing.T) {
+	setTestConfig(t)
+	t.Setenv("IDENTITY_SKIP_MIGRATIONS", "true")
+	cfg, err := LoadConfig()
+	if err != nil || !cfg.SkipMigrations {
+		t.Fatalf("runtime mode not loaded: %v", err)
+	}
+	t.Setenv("IDENTITY_SKIP_MIGRATIONS", "invalid")
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("invalid runtime mode accepted")
+	}
+}
+
 func TestInterceptorRequiresServiceCredential(t *testing.T) {
 	s := &Service{cfg: Config{ClientTokens: map[string]string{"consumer": "a-unique-client-token-long-enough"}}}
 	info := &grpc.UnaryServerInfo{FullMethod: "/identity.v1.IdentityService/GetUser"}

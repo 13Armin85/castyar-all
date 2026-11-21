@@ -23,7 +23,7 @@ func main() {
 
 func run(logger *slog.Logger) error {
 	if len(os.Args) < 2 {
-		return fmt.Errorf("usage: identity serve | import-legacy")
+		return fmt.Errorf("usage: identity serve | migrate | import-legacy")
 	}
 	if os.Args[1] != "phone-start" && os.Args[1] != "phone-verify" && len(os.Args) != 2 {
 		return fmt.Errorf("unexpected identity command arguments")
@@ -35,6 +35,14 @@ func run(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	switch os.Args[1] {
+	case "migrate":
+		cfg.SkipMigrations = false
+		s, err := service.Open(ctx, cfg, logger)
+		if err != nil {
+			return err
+		}
+		s.Close()
+		return nil
 	case "phone-start", "phone-verify":
 		flags := flag.NewFlagSet(os.Args[1], flag.ContinueOnError)
 		app := flags.String("app", "castyar", "registered consumer ID")

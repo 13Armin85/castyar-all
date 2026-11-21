@@ -11,7 +11,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
  CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/silo .
 FROM alpine:3.24
-RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata curl \
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata curl 'libcrypto3>=3.5.9-r1' 'libssl3>=3.5.9-r1' \
  && addgroup -S -g 10001 storage && adduser -S -D -H -u 10001 -G storage storage \
  && mkdir /data && chown storage:storage /data
 COPY --from=build /out/silo /usr/local/bin/silo

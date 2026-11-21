@@ -31,7 +31,7 @@ x-app: &app
   env_file:
     - path: .env
       required: true
-  environment:
+  environment: &app-environment
     DB_HOST: postgres
     DB_PORT: "5432"
     REDIS_ADDR: redis:6379
@@ -271,6 +271,12 @@ services:
 
   api:
     <<: *app
+    # The long-running API never receives the migration/admin DB password.
+    environment:
+      <<: *app-environment
+      DB_USER: ${DB_RUNTIME_USER:-${DB_USER}}
+      DB_PASSWORD: ${DB_RUNTIME_PASSWORD:-${DB_PASSWORD}}
+      PGADMIN_DEFAULT_PASSWORD: ""
     command: ["app", "serve"]
     restart: unless-stopped
     networks: [backend, identity-rpc]

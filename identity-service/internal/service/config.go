@@ -17,6 +17,7 @@ type Config struct {
 	SessionTTL                                         time.Duration
 	AvatarImportClients                                map[string]bool
 	PhoneOnly                                          bool
+	SkipMigrations                                     bool
 	SMSKey, OTPSecret                                  privateSecret
 	SMSTemplate                                        int
 	SMSParameter                                       string
@@ -41,6 +42,10 @@ func LoadConfig() (Config, error) {
 	u.RawQuery = q.Encode()
 	c.DatabaseURL = u.String()
 	var err error
+	c.SkipMigrations, err = strconv.ParseBool(env("IDENTITY_SKIP_MIGRATIONS", "false"))
+	if err != nil {
+		return c, errors.New("invalid IDENTITY_SKIP_MIGRATIONS")
+	}
 	c.SessionTTL, err = time.ParseDuration(env("IDENTITY_SESSION_TTL", "168h"))
 	if err != nil || c.SessionTTL < time.Minute || c.SessionTTL > 30*24*time.Hour {
 		return c, errors.New("invalid IDENTITY_SESSION_TTL")

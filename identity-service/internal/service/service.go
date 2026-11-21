@@ -8,8 +8,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/mail"
+	"strconv"
 	"strings"
 	"time"
 
@@ -58,18 +60,25 @@ func Open(ctx context.Context, cfg Config, logger *slog.Logger) (*Service, error
 		s.Close()
 		return nil, err
 	}
-	adapter := stdlib.OpenDBFromPool(db)
-	provider, err := goose.NewProvider(goose.DialectPostgres, adapter, migrations.Files)
-	if err != nil {
-		_ = adapter.Close()
-		s.Close()
-		return nil, fmt.Errorf("prepare identity schema: %w", err)
-	}
-	_, err = provider.Up(ctx)
-	closeErr := provider.Close()
-	if err != nil || closeErr != nil {
-		s.Close()
-		return nil, errors.Join(err, closeErr)
+	if cfg.SkipMigrations {
+		if err := checkSchema(ctx, db); err != nil {
+			s.Close()
+			return nil, err
+		}
+	} else {
+		adapter := stdlib.OpenDBFromPool(db)
+		provider, err := goose.NewProvider(goose.DialectPostgres, adapter, migrations.Files)
+		if err != nil {
+			_ = adapter.Close()
+			s.Close()
+			return nil, fmt.Errorf("prepare identity schema: %w", err)
+		}
+		_, err = provider.Up(ctx)
+		closeErr := provider.Close()
+		if err != nil || closeErr != nil {
+			s.Close()
+			return nil, errors.Join(err, closeErr)
+		}
 	}
 	for id := range cfg.ClientTokens {
 		if _, err := db.Exec(ctx, "INSERT INTO service_clients(id) VALUES($1) ON CONFLICT DO NOTHING", id); err != nil {
@@ -78,6 +87,27 @@ func Open(ctx context.Context, cfg Config, logger *slog.Logger) (*Service, error
 		}
 	}
 	return s, nil
+}
+
+// Runtime roles only read migration state. Missing/pending schema fails closed;
+// applying it requires the separate administrative `identity migrate` command.
+func checkSchema(ctx context.Context, db *pgxpool.Pool) error {
+	files, err := fs.Glob(migrations.Files, "*.sql")
+	if err != nil {
+		return err
+	}
+	for _, file := range files {
+		prefix, _, _ := strings.Cut(file, "_")
+		version, err := strconv.ParseInt(prefix, 10, 64)
+		if err != nil {
+			return err
+		}
+		var applied bool
+		if err := db.QueryRow(ctx, "SELECT is_applied FROM goose_db_version WHERE version_id=$1 ORDER BY id DESC LIMIT 1", version).Scan(&applied); err != nil || !applied {
+			return errors.New("identity schema is pending; run identity migrate with the administrative database role")
+		}
+	}
+	return nil
 }
 
 func (s *Service) Close() { _ = s.Redis.Close(); s.DB.Close() }

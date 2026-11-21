@@ -7,6 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"image"
+	"image/png"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -47,7 +51,41 @@ func TestProjectsNotificationsEndToEnd(t *testing.T) {
 	if _, err = migrator.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
-	app := httpapi.NewApplication(infra.DB, infra.Redis, infra.Storage, false, slog.New(slog.NewTextHandler(os.Stdout, nil)), identity.client)
+	// Exercise the complete project workflow with the actual restricted runtime
+	// policy; fixture setup deliberately retains a separate administrative pool.
+	if _, err = infra.DB.Exec(ctx, "CREATE ROLE castyar_runtime_test NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"); err != nil {
+		t.Fatal(err)
+	}
+	var dbName, dbOwner string
+	if err = infra.DB.QueryRow(ctx, "SELECT current_database(),current_user").Scan(&dbName, &dbOwner); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"runtime-db-grants.sql", "runtime-profile-grants.sql"} {
+		policy, e := os.ReadFile(filepath.Join("..", "..", "..", "deploy", name))
+		if e != nil {
+			t.Fatal(e)
+		}
+		sql := strings.NewReplacer("__DATABASE__", dbName, "__OWNER__", dbOwner, "__RUNTIME__", "castyar_runtime_test").Replace(string(policy))
+		if _, e = infra.DB.Exec(ctx, sql); e != nil {
+			t.Fatal(e)
+		}
+	}
+	runtimeConfig := infra.DB.Config()
+	runtimeConfig.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		_, err := conn.Exec(ctx, "SET ROLE castyar_runtime_test")
+		return err
+	}
+	runtimeDB, err := pgxpool.NewWithConfig(ctx, runtimeConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runtimeDB.Close()
+	for _, sql := range []string{"CREATE TABLE public.forbidden_table(id integer)", "CREATE TEMP TABLE forbidden_temp(id integer)", "UPDATE profiles SET plan='gold'", "DELETE FROM goose_db_version", "SELECT rolpassword FROM pg_authid", "CREATE ROLE forbidden_role"} {
+		if _, err := runtimeDB.Exec(ctx, sql); err == nil {
+			t.Fatalf("runtime accepted privileged SQL: %s", sql)
+		}
+	}
+	app := httpapi.NewApplication(runtimeDB, infra.Redis, infra.Storage, false, slog.New(slog.NewTextHandler(os.Stdout, nil)), identity.client)
 	server := httptest.NewServer(httpapi.NewHandler("test", "test", nil, time.Second, logging.Discard(), app))
 	defer server.Close()
 	client := func() *http.Client {
@@ -101,6 +139,17 @@ func TestProjectsNotificationsEndToEnd(t *testing.T) {
 	ownerID := register(owner, "owner-seven@example.test")
 	artistID := register(artist, "artist-seven@example.test")
 	strangerID := register(stranger, "stranger-seven@example.test")
+	lookup := fmt.Sprintf("/members/castyar_%d", ownerID)
+	call(artist, "GET", lookup, nil, 200)
+	lookupKey := fmt.Sprintf("castyar:member-lookups:%d", artistID)
+	if err := infra.Redis.Set(ctx, lookupKey, "30", time.Minute).Err(); err != nil {
+		t.Fatal(err)
+	}
+	call(artist, "GET", lookup, nil, 429)
+	call(stranger, "GET", lookup, nil, 200)
+	if err := infra.Redis.Del(ctx, lookupKey).Err(); err != nil {
+		t.Fatal(err)
+	}
 	uploadPDF := func(c *http.Client) map[string]any {
 		t.Helper()
 		var data bytes.Buffer
@@ -130,6 +179,36 @@ func TestProjectsNotificationsEndToEnd(t *testing.T) {
 		json.Unmarshal(raw, &media)
 		return media
 	}
+	uploadCover := func(c *http.Client) map[string]any {
+		t.Helper()
+		var content, body bytes.Buffer
+		if err := png.Encode(&content, image.NewNRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+			t.Fatal(err)
+		}
+		writer := multipart.NewWriter(&body)
+		part, err := writer.CreateFormFile("file", "private-cover.png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		part.Write(content.Bytes())
+		writer.Close()
+		req, _ := http.NewRequest("POST", server.URL+"/api/v1/media?kind=catalog", &body)
+		req.Header.Set("X-Requested-With", "Castyar")
+		req.Header.Set("Content-Type", writer.FormDataContentType())
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != 201 {
+			t.Fatalf("cover upload: %d", resp.StatusCode)
+		}
+		var media map[string]any
+		if err := json.NewDecoder(resp.Body).Decode(&media); err != nil {
+			t.Fatal(err)
+		}
+		return media
+	}
 	exec := func(sql string, args ...any) {
 		t.Helper()
 		if _, e := infra.DB.Exec(ctx, sql, args...); e != nil {
@@ -147,6 +226,9 @@ func TestProjectsNotificationsEndToEnd(t *testing.T) {
 	project["city"], project["end"] = "تهران", "۱۴۰۵/۰۸/۰۱"
 	call(owner, "POST", "/projects", map[string]any{"data": project}, 422)
 	project["end"] = "۱۴۰۵/۱۰/۰۱"
+	cover := uploadCover(owner)
+	coverPath := fmt.Sprintf("/media/%.0f", cover["id"].(float64))
+	project["coverId"] = cover["id"]
 	var created struct {
 		ID      int64 `json:"id"`
 		Version int64 `json:"version"`
@@ -155,6 +237,8 @@ func TestProjectsNotificationsEndToEnd(t *testing.T) {
 	if created.ID == 0 {
 		t.Fatal("missing project ID")
 	}
+	call(owner, "GET", coverPath, nil, 200)
+	call(stranger, "GET", coverPath, nil, 404)
 	var storedProvince, storedEnd string
 	if err := infra.DB.QueryRow(ctx, "SELECT data->>'province', data->>'end' FROM projects WHERE id=$1", created.ID).Scan(&storedProvince, &storedEnd); err != nil || storedProvince != "تهران" || storedEnd != "۱۴۰۵/۱۰/۰۱" {
 		t.Fatalf("project province/end not persisted: %q %q %v", storedProvince, storedEnd, err)
@@ -197,7 +281,9 @@ func TestProjectsNotificationsEndToEnd(t *testing.T) {
 	call(owner, "POST", "/projects", map[string]any{"data": project}, 422)
 	project["type"] = "casting"
 	call(artist, "POST", "/projects", map[string]any{"data": project}, 403)
+	project["coverId"] = 0
 	call(stranger, "PUT", fmt.Sprint("/projects/", created.ID), map[string]any{"data": project, "version": created.Version}, 409)
+	project["coverId"] = cover["id"]
 	var others []any
 	json.Unmarshal(call(stranger, "GET", "/projects", nil, 200), &others)
 	if len(others) != 0 {
@@ -212,6 +298,16 @@ func TestProjectsNotificationsEndToEnd(t *testing.T) {
 	if published.ID == 0 {
 		t.Fatal("missing call ID")
 	}
+	call(stranger, "GET", coverPath, nil, 200)
+	exec("UPDATE job_calls SET visibility='invite' WHERE id=$1", published.ID)
+	call(stranger, "GET", coverPath, nil, 404)
+	call(artist, "GET", coverPath, nil, 404)
+	exec("INSERT INTO job_invitations(call_id,profile_id) VALUES($1,$2) ON CONFLICT DO NOTHING", published.ID, artistID)
+	call(artist, "GET", coverPath, nil, 200)
+	exec("DELETE FROM job_invitations WHERE call_id=$1 AND profile_id=$2", published.ID, artistID)
+	exec("UPDATE job_calls SET visibility='public',published=false WHERE id=$1", published.ID)
+	call(stranger, "GET", coverPath, nil, 404)
+	exec("UPDATE job_calls SET published=true WHERE id=$1", published.ID)
 	call(stranger, "GET", fmt.Sprint("/calls/", published.ID, "/applications"), nil, 404)
 	call(owner, "POST", fmt.Sprint("/jobs/", published.ID, "/applications"), map[string]any{"payload": map[string]any{}}, 404)
 	casting["subs"].(map[string]any)["file"] = map[string]any{"on": true, "required": false}

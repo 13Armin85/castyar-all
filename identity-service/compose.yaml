@@ -48,7 +48,7 @@ services:
       retries: 15
     security_opt: [no-new-privileges:true]
 
-  identity-api:
+  identity-api: &identity-api
     mem_limit: 384m
     pids_limit: 256
     logging: *logging
@@ -56,9 +56,13 @@ services:
     image: castyar-identity:dev
     restart: unless-stopped
     env_file: .env
-    environment:
+    environment: &identity-environment
       IDENTITY_DB_HOST: identity-postgres
       IDENTITY_DB_PORT: "5432"
+      IDENTITY_DB_USER: ${IDENTITY_DB_RUNTIME_USER:-${IDENTITY_DB_USER:-identity}}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_RUNTIME_PASSWORD:-${IDENTITY_DB_PASSWORD}}
+      IDENTITY_SKIP_MIGRATIONS: ${IDENTITY_DB_SKIP_MIGRATIONS:-false}
+      IDENTITY_PGADMIN_PASSWORD: ""
       IDENTITY_REDIS_ADDR: identity-redis:6379
       IDENTITY_GRPC_ADDR: 0.0.0.0:50051
       IDENTITY_HTTP_ADDR: 0.0.0.0:8081
@@ -78,6 +82,20 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     stop_grace_period: 30s
+
+  # Explicit administrative job; no admin DB credential in the serving API.
+  identity-migrate:
+    <<: *identity-api
+    profiles: [ops]
+    command: [migrate]
+    restart: "no"
+    environment:
+      <<: *identity-environment
+      IDENTITY_DB_USER: ${IDENTITY_DB_USER:-identity}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
+      IDENTITY_SKIP_MIGRATIONS: "false"
+    healthcheck:
+      disable: true
 
   identity-pgadmin:
     profiles: [admin]

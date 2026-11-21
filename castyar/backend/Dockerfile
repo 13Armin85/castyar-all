@@ -33,7 +33,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # ---- Runtime stage -----------------------------------------------------------
 FROM alpine:3.24
 
-RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata \
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata 'libcrypto3>=3.5.9-r1' 'libssl3>=3.5.9-r1' \
  && addgroup -S -g 10001 app \
  && adduser -S -D -H -u 10001 -G app -s /sbin/nologin app
 

@@ -95,7 +95,7 @@ func (a *Application) Routes() http.Handler {
 		r.Get("/history", a.accountHistory)
 		r.Get("/groups", a.getArtGroup)
 		r.Put("/groups", a.saveArtGroup)
-		r.Get("/members/{handle}", a.lookupMember)
+		r.With(a.limitMemberLookups).Get("/members/{handle}", a.lookupMember)
 		r.Put("/me/handle", a.updateHandle)
 		r.Put("/me", a.updateMe)
 		r.Put("/me/account", a.updateAccount)
