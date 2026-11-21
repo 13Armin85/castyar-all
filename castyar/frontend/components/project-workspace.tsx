@@ -30,6 +30,8 @@ import { Icon } from "./icon";
 import { Dialog } from "./dialog";
 import { ExpiredBanner } from "./expired-banner";
 import { DashboardPage } from "./dashboard-page";
+import { ProjectDatePicker, parseProjectDate } from "./project-date-picker";
+import locations from "@/public/data/iran/locations.json";
 
 const date = (v: string) =>
   new Date(v).toLocaleString("fa-IR", {
@@ -604,11 +606,19 @@ function ProjectDetail({
         <h1>{p.name}</h1>
         <p>{p.summary}</p>
         <div className="chips">
-          {[p.ownerName, p.genre, p.city, p.start].filter(Boolean).map((s) => (
-            <span className="chip" key={s}>
-              {s}
-            </span>
-          ))}
+          {[
+            p.ownerName,
+            p.genre,
+            [p.province, p.city].filter(Boolean).join("، "),
+            p.start && `شروع: ${fa(p.start)}`,
+            p.end && `پایان: ${fa(p.end)}`,
+          ]
+            .filter(Boolean)
+            .map((s) => (
+              <span className="chip" key={s}>
+                {s}
+              </span>
+            ))}
         </div>
         <div className="actions">
           {p.type === "casting" && p.status === "active" && (
@@ -664,6 +674,10 @@ function ProjectWizard({
     router = useRouter(),
     [p, setP] = useState<ProjectData>(() => ({
       ...(existing ? projectBody(existing) : emptyProject()),
+      province:
+        existing?.province ||
+        locations.find((l) => l.cities.includes(existing?.city || ""))?.name ||
+        "",
       owner: existing?.owner === "group" ? "group" : "personal",
       ownerName:
         existing?.owner === "group"
@@ -707,6 +721,11 @@ function ProjectWizard({
       ? !!personalName
       : p.owner === "group" && groupState === "ready" && !!group?.name;
   const patch = (v: Partial<ProjectData>) => setP((old) => ({ ...old, ...v }));
+  const province = locations.find((l) => l.name === p.province);
+  const datesValid =
+    (!p.start || !!parseProjectDate(p.start)) &&
+    (!p.end || !!parseProjectDate(p.end)) &&
+    (!p.start || !p.end || toEn(p.end) >= toEn(p.start));
   const input = (
     key: keyof ProjectData,
     label: string,
@@ -801,8 +820,9 @@ function ProjectWizard({
         : step === 2
           ? p.name.trim().length > 1 &&
             p.summary.trim().length > 5 &&
-            !!p.city.trim() &&
-            !!p.genre
+            !!province?.cities.includes(p.city) &&
+            !!p.genre &&
+            datesValid
           : ownerReady;
   return (
     <>
@@ -885,8 +905,8 @@ function ProjectWizard({
                     height: 18,
                   }}
                 />
-                <b>{personalName}</b>
-                <small>ثبت به نام خودم</small>
+                <b>کاربر کست‌یار</b>
+                <small>{personalName}</small>
               </label>
               <label
                 className={`opt ${p.owner === "group" ? "sel" : ""}`}
@@ -976,13 +996,65 @@ function ProjectWizard({
                 />
                 <span className="counter">{fa(p.summary.length)} / ۲۰۰</span>
               </Field>
-              {input(
-                "city",
-                "شهر / محل اجرا *",
-                false,
-                "تهران، دورکاری، سراسری…",
+              <Field label="استان *">
+                <select
+                  className="select"
+                  data-f="province"
+                  aria-label="استان"
+                  value={p.province}
+                  onChange={(e) =>
+                    patch({ province: e.target.value, city: "" })
+                  }
+                >
+                  <option value="">استان را انتخاب کنید</option>
+                  {[...locations]
+                    .sort((a, b) => a.name.localeCompare(b.name, "fa"))
+                    .map((l) => (
+                      <option key={l.id}>{l.name}</option>
+                    ))}
+                </select>
+              </Field>
+              <Field label="شهر / محل اجرا *">
+                <select
+                  className="select"
+                  data-f="city"
+                  aria-label="شهر / محل اجرا"
+                  value={p.city}
+                  disabled={!province}
+                  onChange={(e) => patch({ city: e.target.value })}
+                >
+                  <option value="">
+                    {province
+                      ? "شهر را انتخاب کنید"
+                      : "ابتدا استان را انتخاب کنید"}
+                  </option>
+                  {province?.cities.map((city) => (
+                    <option key={city}>{city}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="زمان تقریبی شروع (اختیاری)">
+                <ProjectDatePicker
+                  id="start"
+                  label="زمان تقریبی شروع"
+                  value={p.start}
+                  onChange={(start) => patch({ start })}
+                />
+              </Field>
+              <Field label="زمان تقریبی پایان (اختیاری)">
+                <ProjectDatePicker
+                  id="end"
+                  label="زمان تقریبی پایان"
+                  value={p.end}
+                  onChange={(end) => patch({ end })}
+                />
+              </Field>
+              {!datesValid && (
+                <p role="alert">
+                  تاریخ‌ها را از تقویم انتخاب کنید؛ پایان پروژه نمی‌تواند قبل از
+                  شروع آن باشد.
+                </p>
               )}
-              {input("start", "زمان تقریبی شروع", false, "مثلاً ۱۴۰۵/۰۹/۱۵")}
               <Field full label="توضیحات تکمیلی">
                 <textarea
                   className="textarea"
@@ -1020,17 +1092,6 @@ function ProjectWizard({
                   />
                 )}
               </Field>
-              <Field label="وضعیت پروژه">
-                <select
-                  className="select"
-                  value={p.status}
-                  onChange={(e) => patch({ status: e.target.value })}
-                >
-                  <option value="active">فعال</option>
-                  <option value="draft">پیش‌نویس</option>
-                  <option value="archived">بایگانی</option>
-                </select>
-              </Field>
             </div>
           </>
         )}
@@ -1058,7 +1119,9 @@ function ProjectWizard({
                   ["به نام", p.ownerName],
                   ["قالب", p.genre],
                   ["محل", p.city],
+                  ["استان", p.province],
                   ["شروع", p.start],
+                  ["پایان", p.end],
                 ].map(([k, v]) => (
                   <div key={k}>
                     <span>{k}</span>

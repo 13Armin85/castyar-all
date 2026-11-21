@@ -85,6 +85,9 @@
 .project-owner-options{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:18px}
 .project-owner-options .opt{min-width:0;text-align:start}
 .project-owner-options .opt small{white-space:normal;overflow-wrap:anywhere}
+.project-date-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:start;cursor:pointer;color:var(--text)}
+.project-date-trigger svg{width:18px;height:18px;flex-shrink:0}
+.cal-nav .select{min-width:0;width:auto;flex:1;padding-inline:8px}
 .project-owner-options .opt:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
 @media(max-width:480px){.project-owner-options{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.t-ring .fg,.t-bar i{transition:none}}

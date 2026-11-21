@@ -36,6 +36,7 @@ const start = Date.parse('2026-11-15T08:00:00Z');
           });
         }
         if (path === '/catalog/profile-types') return send(types);
+        if (path === '/notifications/inbox') return send({items:[],unread:0,next:''});
         if (path === '/catalog/specialty-groups') return send(groups);
         if (path === '/auth/config') return send({ mode: 'phone' });
         if (path === '/dashboard') return send({ invitations: 0, applications: 0 });
@@ -58,7 +59,10 @@ const start = Date.parse('2026-11-15T08:00:00Z');
         await expect(card).toContainText('۳۶۵ روز');
         await expect(bar).toHaveAttribute('aria-valuenow', '100');
         // Annual subscriptions must still tick beyond the browser timeout limit.
-        await advance(30 * day);
+        await advance(day);
+        await expect(card).toContainText('۳۶۴ روز');
+        await expect(bar).toHaveAttribute('aria-valuenow', String((364 / 365) * 100));
+        await advance(29 * day);
         await expect(card).toContainText('۳۳۵ روز');
         assert.ok(Number(await bar.getAttribute('aria-valuenow')) < 100);
         await advance(334 * day - 6000);

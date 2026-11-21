@@ -141,7 +141,12 @@ func TestProjectsNotificationsEndToEnd(t *testing.T) {
 	exec("UPDATE profiles SET plan='gold',plan_expires_at=now()+interval '1 year' WHERE id=$1", strangerID)
 	resume := uploadPDF(artist)
 	call(owner, "GET", fmt.Sprintf("/media/%.0f", resume["id"].(float64)), nil, 404)
-	project := map[string]any{"type": "casting", "owner": "personal", "ownerName": "Test producer", "name": "Reference seven project", "summary": "A real server-side casting project", "genre": "فیلم کوتاه", "city": "تهران", "start": "۱۴۰۵/۰۹/۰۱", "status": "active"}
+	project := map[string]any{"type": "casting", "owner": "personal", "ownerName": "Test producer", "name": "Reference seven project", "summary": "A real server-side casting project", "genre": "فیلم کوتاه", "province": "تهران", "city": "تهران", "start": "۱۴۰۵/۰۹/۰۱", "end": "۱۴۰۵/۱۰/۰۱", "status": "active"}
+	project["city"] = "شیراز"
+	call(owner, "POST", "/projects", map[string]any{"data": project}, 422)
+	project["city"], project["end"] = "تهران", "۱۴۰۵/۰۸/۰۱"
+	call(owner, "POST", "/projects", map[string]any{"data": project}, 422)
+	project["end"] = "۱۴۰۵/۱۰/۰۱"
 	var created struct {
 		ID      int64 `json:"id"`
 		Version int64 `json:"version"`
@@ -149,6 +154,10 @@ func TestProjectsNotificationsEndToEnd(t *testing.T) {
 	json.Unmarshal(call(owner, "POST", "/projects", map[string]any{"data": project}, 200), &created)
 	if created.ID == 0 {
 		t.Fatal("missing project ID")
+	}
+	var storedProvince, storedEnd string
+	if err := infra.DB.QueryRow(ctx, "SELECT data->>'province', data->>'end' FROM projects WHERE id=$1", created.ID).Scan(&storedProvince, &storedEnd); err != nil || storedProvince != "تهران" || storedEnd != "۱۴۰۵/۱۰/۰۱" {
+		t.Fatalf("project province/end not persisted: %q %q %v", storedProvince, storedEnd, err)
 	}
 	var storedOwner, expectedOwner string
 	if err := infra.DB.QueryRow(ctx, "SELECT data->>'ownerName' FROM projects WHERE id=$1", created.ID).Scan(&storedOwner); err != nil {

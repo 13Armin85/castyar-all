@@ -61,3 +61,30 @@ func TestProjectCreationOnlyCastingWithAllowedOwnerModes(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectLocationAndOptionalDates(t *testing.T) {
+	p := projectData{Type: "casting", Owner: "personal", OwnerName: "Creator", Name: "Project", Summary: "Project summary", Province: "تهران", City: "تهران", Genre: "Film", Status: "active"}
+	if len(projectLocations) != 31 {
+		t.Fatal("all provinces must be available")
+	}
+	for _, dates := range [][2]string{{"", ""}, {"1405/09/01", ""}, {"", "۱۴۰۵/۱۰/۰۱"}, {"1403/12/30", "1404/01/01"}, {"1405/09/01", "1405/09/01"}} {
+		p.Start, p.End = dates[0], dates[1]
+		if err := validProject(p); err != nil {
+			t.Fatalf("valid dates %v: %v", dates, err)
+		}
+	}
+	for _, dates := range [][2]string{{"1405/09/02", "1405/09/01"}, {"1404/12/30", ""}, {"1405/07/31", ""}, {"1405/01/01extra", ""}, {"", "bad"}} {
+		p.Start, p.End = dates[0], dates[1]
+		if validProject(p) == nil {
+			t.Fatalf("accepted invalid dates %v", dates)
+		}
+	}
+	p.Start, p.End, p.City = "", "", "شیراز"
+	if validProject(p) == nil {
+		t.Fatal("accepted city in wrong province")
+	}
+	p.Province = "استان نامعتبر"
+	if validProject(p) == nil {
+		t.Fatal("accepted unknown province")
+	}
+}

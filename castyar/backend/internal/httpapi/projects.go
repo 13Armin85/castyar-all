@@ -20,6 +20,27 @@ import (
 //go:embed project-catalog.json
 var projectCatalog []byte
 
+//go:embed iran-locations.json
+var iranLocationsJSON []byte
+
+var projectLocations = func() map[string]map[string]bool {
+	var rows []struct {
+		Name   string   `json:"name"`
+		Cities []string `json:"cities"`
+	}
+	if err := json.Unmarshal(iranLocationsJSON, &rows); err != nil {
+		panic(err)
+	}
+	result := make(map[string]map[string]bool)
+	for _, row := range rows {
+		result[row.Name] = make(map[string]bool)
+		for _, city := range row.Cities {
+			result[row.Name][city] = true
+		}
+	}
+	return result
+}()
+
 type projectData struct {
 	Type        string `json:"type"`
 	Owner       string `json:"owner"`
@@ -33,7 +54,9 @@ type projectData struct {
 	Summary     string `json:"summary"`
 	Genre       string `json:"genre"`
 	City        string `json:"city"`
+	Province    string `json:"province"`
 	Start       string `json:"start"`
+	End         string `json:"end"`
 	Description string `json:"desc"`
 	Status      string `json:"status"`
 }
@@ -135,13 +158,48 @@ func (a *Application) listProjects(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 func validProject(p projectData) error {
+	// Older projects did not store a province. Validate a supplied province and
+	// city together without making those existing records unreadable.
+	if p.Province != "" && !projectLocations[p.Province][p.City] {
+		return errors.New("شهر انتخاب‌شده متعلق به استان انتخاب‌شده نیست")
+	}
+	var start, end time.Time
+	for _, item := range []struct {
+		value  string
+		target *time.Time
+	}{{p.Start, &start}, {p.End, &end}} {
+		if item.value == "" {
+			continue
+		}
+		value := strings.Map(func(r rune) rune {
+			if r >= '۰' && r <= '۹' {
+				return '0' + r - '۰'
+			}
+			if r >= '٠' && r <= '٩' {
+				return '0' + r - '٠'
+			}
+			return r
+		}, item.value)
+		var y, m, d int
+		if _, err := fmt.Sscanf(value, "%d/%d/%d", &y, &m, &d); err != nil || value != fmt.Sprintf("%04d/%02d/%02d", y, m, d) {
+			return errors.New("تاریخ پروژه را از تقویم شمسی انتخاب کنید")
+		}
+		parsed, err := castingDeadline(value)
+		if err != nil {
+			return err
+		}
+		*item.target = parsed
+	}
+	if !start.IsZero() && !end.IsZero() && end.Before(start) {
+		return errors.New("پایان پروژه نمی‌تواند قبل از شروع آن باشد")
+	}
 	if p.Type != "casting" || !oneOf(p.Owner, "personal", "group") || !oneOf(p.Status, "active", "draft", "archived") {
 		return errors.New("نوع، مالکیت یا وضعیت پروژه نامعتبر است")
 	}
 	if utf8.RuneCountInString(strings.TrimSpace(p.Name)) < 2 || utf8.RuneCountInString(p.Name) > 160 || utf8.RuneCountInString(strings.TrimSpace(p.Summary)) < 6 || utf8.RuneCountInString(p.Summary) > 200 || strings.TrimSpace(p.OwnerName) == "" || strings.TrimSpace(p.City) == "" || strings.TrimSpace(p.Genre) == "" {
 		return errors.New("نام، مالک، خلاصه (۶ تا ۲۰۰ نویسه)، شهر و گونه پروژه را تکمیل کنید")
 	}
-	for _, v := range []string{p.OwnerName, p.RegNo, p.Members, p.Leader, p.Genre, p.City, p.Start} {
+	for _, v := range []string{p.OwnerName, p.RegNo, p.Members, p.Leader, p.Genre, p.City, p.Province, p.Start, p.End} {
 		if utf8.RuneCountInString(v) > 200 {
 			return errors.New("اطلاعات پروژه بیش از حد طولانی است")
 		}

@@ -11,7 +11,9 @@ export interface ProjectData {
   summary: string;
   genre: string;
   city: string;
+  province: string;
   start: string;
+  end: string;
   desc: string;
   status: string;
   coverId: number;
@@ -129,7 +131,9 @@ export const emptyProject = (): ProjectData => ({
   summary: "",
   genre: "",
   city: "",
+  province: "",
   start: "",
+  end: "",
   desc: "",
   status: "active",
 });
@@ -171,7 +175,9 @@ export const projectBody = (p: ProjectData): ProjectData => {
     summary,
     genre,
     city,
+    province = "",
     start,
+    end = "",
     desc,
     status,
   } = p;
@@ -188,7 +194,9 @@ export const projectBody = (p: ProjectData): ProjectData => {
     summary,
     genre,
     city,
+    province,
     start,
+    end,
     desc,
     status,
   };
