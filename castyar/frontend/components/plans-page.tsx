@@ -28,7 +28,7 @@ const plans = [
     icon: "medal",
     desc: "برای هنرمندانی که دنبال فرصت همکاری هستند",
     price: 1000000,
-    old: 1500000,
+    old: 0,
     feats: [
       ["همه امکانات پلن رایگان", true],
       ["شرکت در فراخوان‌ها", true],
@@ -44,7 +44,7 @@ const plans = [
     icon: "crown",
     desc: "برای تهیه‌کنندگان، کارگردانان و برگزارکنندگان",
     price: 2000000,
-    old: 3000000,
+    old: 0,
     feats: [
       ["همه امکانات پلن نقره‌ای", true],
       ["ثبت پروژه و فراخوان", true],
@@ -138,9 +138,14 @@ export function PlansPage() {
                 ))}
               </ul>
               <div className="plan-cta">
+                {p.price > 0 && !isCurrent && !lower && (
+                  <p className="muted">
+                    خرید و تمدید تا تنظیم درگاه پرداخت غیرفعال است.
+                  </p>
+                )}
                 <button
                   className={`btn btn-lg ${rec || previous ? "btn-accent" : ""}`}
-                  disabled={isCurrent || lower}
+                  disabled={isCurrent || lower || p.key !== "free"}
                   onClick={() =>
                     app.toast(
                       "درگاه پرداخت هنوز متصل نیست؛ خرید یا تمدیدی انجام نشد.",

@@ -1,5 +1,5 @@
 """Run homepage fixtures in a disposable PostgreSQL container, without production access."""
-import gzip,json,os,secrets,shutil,subprocess,tarfile,time
+import gzip,hashlib,json,os,secrets,shutil,subprocess,tarfile,time
 from pathlib import Path
 b=Path('/opt/castyar-transfer/public-site-20261123');os.umask(0o077)
 with gzip.open(b/'httpapi.test.gz','rb') as src,(b/'httpapi.test').open('wb') as dst:shutil.copyfileobj(src,dst)
@@ -23,3 +23,11 @@ try:
  import hashlib
  (b/'public-site-tests-passed.json').write_text(json.dumps({'binary':hashlib.sha256((b/'httpapi.test').read_bytes()).hexdigest(),'passed':True}))
 finally:subprocess.run(['docker','rm','-f',name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+with gzip.open(b/'integration.test.gz','rb') as src,(b/'integration.test').open('wb') as dst:shutil.copyfileobj(src,dst)
+(b/'integration.test').chmod(0o700)
+env=dict(os.environ,TESTCONTAINERS_RYUK_DISABLED='true',IDENTITY_TEST_IMAGE='castyar-identity:dev')
+with (b/'projects-tests.log').open('w') as log:
+ result=subprocess.run([str(b/'integration.test'),'-test.v','-test.run','^TestProjectsNotificationsEndToEnd$','-test.timeout','8m'],cwd=source/'castyar/backend/tests/integration',env=env,stdout=log,stderr=subprocess.STDOUT)
+output=(b/'projects-tests.log').read_text();print(output[-8000:],flush=True)
+assert result.returncode==0 and '--- SKIP' not in output,'Required dashboard integration test failed'
+(b/'projects-tests-passed.json').write_text(json.dumps({'binary':hashlib.sha256((b/'integration.test').read_bytes()).hexdigest(),'passed':True}))

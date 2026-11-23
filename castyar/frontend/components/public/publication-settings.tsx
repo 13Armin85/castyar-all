@@ -117,7 +117,9 @@ export function PublicationSettings() {
             <input
               type="checkbox"
               checked={data.settings.groupVisible}
-              disabled={!app.entitlements.canManageGroups}
+              disabled={
+                !app.entitlements.canManageGroups && !data.settings.groupVisible
+              }
               onChange={(e) => edit({ groupVisible: e.target.checked })}
             />
             نمایش عمومی گروه هنری من
@@ -148,7 +150,7 @@ export function PublicationSettings() {
             {busy ? "در حال ذخیره…" : "ذخیره تنظیمات انتشار"}
           </button>
           {saved && <span role="status">تنظیمات روی سرور ذخیره شد.</span>}
-          <Link className="btn" href="/talents">
+          <Link prefetch={false} className="btn" href="/talents">
             مشاهده سایت عمومی
           </Link>
         </form>

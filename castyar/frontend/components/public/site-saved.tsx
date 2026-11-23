@@ -51,7 +51,11 @@ export function PublicSaved() {
       {app.phase === "anonymous" ? (
         <section className="card site-text">
           <p>برای مشاهده فهرست خصوصی خود وارد شوید.</p>
-          <Link className="btn btn-accent" href="/login?next=%2Fsaved">
+          <Link
+            prefetch={false}
+            className="btn btn-accent"
+            href="/login?next=%2Fsaved"
+          >
             ورود با پیامک
           </Link>
         </section>
@@ -68,7 +72,10 @@ export function PublicSaved() {
             ) : (
               saved.map((s) => (
                 <div className="site-link-row" key={s.kind + s.target}>
-                  <Link href={siteDetailLink(s.kind, s.target)}>
+                  <Link
+                    prefetch={false}
+                    href={siteDetailLink(s.kind, s.target)}
+                  >
                     {
                       {
                         talent: "پروفایل هنرمند",
@@ -97,7 +104,10 @@ export function PublicSaved() {
             ) : (
               registrations.map((r) => (
                 <div className="site-link-row" key={r.id}>
-                  <Link href={siteDetailLink("workshop", r.slug)}>
+                  <Link
+                    prefetch={false}
+                    href={siteDetailLink("workshop", r.slug)}
+                  >
                     {r.title}
                   </Link>
                   <span>{siteDate(r.startsAt)}</span>

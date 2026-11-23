@@ -253,7 +253,11 @@ export function InviteButton({
           {!allowed ? (
             <>
               <p>ثبت فراخوان و دعوت هنرمند به پلن طلایی فعال نیاز دارد.</p>
-              <Link className="btn btn-accent" href="/membership">
+              <Link
+                prefetch={false}
+                className="btn btn-accent"
+                href="/membership"
+              >
                 مقایسه پلن‌ها
               </Link>
             </>
@@ -271,7 +275,7 @@ export function InviteButton({
               {calls?.length === 0 && (
                 <>
                   <p>هنوز فراخوان فعالی ندارید.</p>
-                  <Link href="/projects/new" className="btn">
+                  <Link prefetch={false} href="/projects/new" className="btn">
                     ایجاد پروژه و فراخوان
                   </Link>
                 </>
@@ -402,7 +406,7 @@ export function ContactButton({
                 مشاهدهٔ راه‌های ارتباطی با رضایت صاحب پروفایل، به پلن طلایی فعال
                 نیاز دارد.
               </p>
-              <Link href="/membership" className="btn">
+              <Link prefetch={false} href="/membership" className="btn">
                 مقایسه پلن‌ها
               </Link>
             </>

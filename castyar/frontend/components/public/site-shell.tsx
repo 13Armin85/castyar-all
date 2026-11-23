@@ -26,7 +26,12 @@ const navigation = [
 ] as const;
 export function SiteBrand() {
   return (
-    <Link href="/" className="brand" aria-label="کست‌یار، صفحه نخست">
+    <Link
+      prefetch={false}
+      href="/"
+      className="brand"
+      aria-label="کست‌یار، صفحه نخست"
+    >
       <svg className="logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
         <rect x="4" y="4" width="56" height="56" rx="16" fill="var(--accent)" />
         <path
@@ -193,6 +198,7 @@ export function LiveSiteSearch({
           ) : (
             results.map((item) => (
               <Link
+                prefetch={false}
                 href={siteDetailLink(item.kind, item.id)}
                 key={item.kind + item.id}
                 className="search-row"
@@ -219,6 +225,7 @@ export function LiveSiteSearch({
             ))
           )}
           <Link
+            prefetch={false}
             className="site-search-all"
             href={"/search?q=" + encodeURIComponent(q.trim())}
             onClick={() => {
@@ -272,6 +279,7 @@ export function PublicSiteShell({
     >
       {navigation.map(([key, label]) => (
         <Link
+          prefetch={false}
           key={key}
           href={PUBLIC_LINKS[key]}
           data-nav={key}
@@ -286,16 +294,25 @@ export function PublicSiteShell({
   const auth =
     app.phase === "ready" ? (
       <>
-        <Link href="/dashboard" className="btn btn-sm site-account-link">
+        <Link
+          prefetch={false}
+          href="/dashboard"
+          className="btn btn-sm site-account-link"
+        >
           <Icon name="user-round" />
           <span>{app.account.first || "پنل من"}</span>
         </Link>
-        <Link href="/saved" className="icon-btn" aria-label="ذخیره‌شده‌های من">
+        <Link
+          prefetch={false}
+          href="/saved"
+          className="icon-btn"
+          aria-label="ذخیره‌شده‌های من"
+        >
           <Icon name="heart" />
         </Link>
       </>
     ) : (
-      <Link href="/login" className="btn btn-accent btn-sm">
+      <Link prefetch={false} href="/login" className="btn btn-accent btn-sm">
         <Icon name="log-in" />
         ورود / ثبت‌نام
       </Link>
@@ -362,11 +379,19 @@ export function PublicSiteShell({
                   <p>پروفایل خود را بساز و مسیر حرفه‌ای‌ات را شروع کن.</p>
                 </div>
                 <div className="s-foot-cta-btns">
-                  <Link className="btn btn-accent btn-lg" href="/login">
+                  <Link
+                    prefetch={false}
+                    className="btn btn-accent btn-lg"
+                    href="/login"
+                  >
                     <Icon name="sparkles" />
                     ساخت پروفایل رایگان
                   </Link>
-                  <Link className="btn btn-lg" href="/membership">
+                  <Link
+                    prefetch={false}
+                    className="btn btn-lg"
+                    href="/membership"
+                  >
                     مقایسه پلن‌ها
                   </Link>
                 </div>
@@ -402,30 +427,56 @@ export function PublicSiteShell({
                 </div>
                 <div>
                   <h4>کشف کنید</h4>
-                  <Link href="/talents">لیست هنرمندان</Link>
-                  <Link href="/casting">فراخوان‌های فعال</Link>
-                  <Link href="/art-groups">گروه‌های هنری</Link>
-                  <Link href="/academy">کارگاه‌ها و رویدادها</Link>
+                  <Link prefetch={false} href="/talents">
+                    لیست هنرمندان
+                  </Link>
+                  <Link prefetch={false} href="/casting">
+                    فراخوان‌های فعال
+                  </Link>
+                  <Link prefetch={false} href="/art-groups">
+                    گروه‌های هنری
+                  </Link>
+                  <Link prefetch={false} href="/academy">
+                    کارگاه‌ها و رویدادها
+                  </Link>
                 </div>
                 <div>
                   <h4>برای شما</h4>
-                  <Link href="/login">ساخت پروفایل</Link>
-                  <Link href="/producers">ثبت فراخوان</Link>
-                  <Link href="/membership">پلن‌های عضویت</Link>
-                  <Link href="/magazine">مجله کست‌یار</Link>
-                  <Link href="/saved">ذخیره‌شده‌ها و رویدادهای من</Link>
+                  <Link prefetch={false} href="/login">
+                    ساخت پروفایل
+                  </Link>
+                  <Link prefetch={false} href="/producers">
+                    ثبت فراخوان
+                  </Link>
+                  <Link prefetch={false} href="/membership">
+                    پلن‌های عضویت
+                  </Link>
+                  <Link prefetch={false} href="/magazine">
+                    مجله کست‌یار
+                  </Link>
+                  <Link prefetch={false} href="/saved">
+                    ذخیره‌شده‌ها و رویدادهای من
+                  </Link>
                 </div>
                 <div>
                   <h4>کست‌یار</h4>
-                  <Link href="/about">درباره ما</Link>
-                  <Link href="/about#privacy">حریم خصوصی و قوانین</Link>
-                  <Link href="/about#contact">تماس با پشتیبانی</Link>
-                  <Link href="/about#faq">سوالات متداول</Link>
+                  <Link prefetch={false} href="/about">
+                    درباره ما
+                  </Link>
+                  <Link prefetch={false} href="/about#privacy">
+                    حریم خصوصی و قوانین
+                  </Link>
+                  <Link prefetch={false} href="/about#contact">
+                    تماس با پشتیبانی
+                  </Link>
+                  <Link prefetch={false} href="/about#faq">
+                    سوالات متداول
+                  </Link>
                 </div>
               </div>
               <div className="s-foot-bottom">
                 <span>© کست‌یار · از تست تا پرده</span>
-                <Link href="/dashboard">
+                <Link prefetch={false} href="/dashboard">
                   ورود به پنل کاربری
                   <Icon name="arrow-up-left" />
                 </Link>
@@ -592,6 +643,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
             <p>{slide.copy}</p>
             <div className="m-slide-actions">
               <Link
+                prefetch={false}
                 className="m-slide-primary"
                 href={i === 1 ? "/membership" : "/login"}
               >
@@ -599,6 +651,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
                 <Icon name="arrow-left" />
               </Link>
               <Link
+                prefetch={false}
                 className="m-slide-secondary"
                 href={i === 1 ? "/login" : "/membership"}
               >

@@ -78,10 +78,10 @@ export async function PublicHome() {
           <p className="m-lead m-in">پروفایل بساز، فراخوان ببین و دعوت بگیر.</p>
           <LiveSiteSearch />
           <div className="m-hero-links m-in">
-            <Link className="m-btn m-btn-ink" href="/login">
+            <Link prefetch={false} className="m-btn m-btn-ink" href="/login">
               ساخت پروفایل رایگان
             </Link>
-            <Link className="m-link" href="/casting">
+            <Link prefetch={false} className="m-link" href="/casting">
               دیدن فراخوان‌ها
               <Icon name="arrow-left" />
             </Link>
@@ -128,6 +128,7 @@ export async function PublicHome() {
           <div className="m-cats">
             {config.groups.map((g) => (
               <Link
+                prefetch={false}
                 className="m-cat reveal"
                 href={"/talents?group=" + g.id}
                 key={g.id}
@@ -143,7 +144,7 @@ export async function PublicHome() {
         <div className="s-wrap">
           <div className="m-head">
             <h2>فراخوان‌های تازه</h2>
-            <Link className="m-link" href="/casting">
+            <Link prefetch={false} className="m-link" href="/casting">
               همه
               <Icon name="arrow-left" />
             </Link>
@@ -172,7 +173,7 @@ export async function PublicHome() {
         <div className="s-wrap">
           <div className="m-head">
             <h2>آخرین هنرمندان و علاقه‌مندان</h2>
-            <Link href="/talents" className="m-link">
+            <Link prefetch={false} href="/talents" className="m-link">
               همه هنرمندان
               <Icon name="arrow-left" />
             </Link>
@@ -248,7 +249,12 @@ export async function PublicHome() {
             </div>
             <div className="m-nudge-rows">
               {config.plans.map((p) => (
-                <Link className="m-nr" href="/membership" key={p.key}>
+                <Link
+                  prefetch={false}
+                  className="m-nr"
+                  href="/membership"
+                  key={p.key}
+                >
                   <b>{p.name}</b>
                   <span>{p.desc}</span>
                   <em>
@@ -265,7 +271,9 @@ export async function PublicHome() {
           <div className="s-wrap">
             <div className="m-head">
               <h2>کارگاه‌های پیش رو</h2>
-              <Link href="/academy">همه کارگاه‌ها</Link>
+              <Link prefetch={false} href="/academy">
+                همه کارگاه‌ها
+              </Link>
             </div>
             <div className="ev-grid">
               {home.events.map((e) => (
@@ -280,7 +288,9 @@ export async function PublicHome() {
           <div className="s-wrap">
             <div className="m-head">
               <h2>مجله کست‌یار</h2>
-              <Link href="/magazine">همه مطالب</Link>
+              <Link prefetch={false} href="/magazine">
+                همه مطالب
+              </Link>
             </div>
             <div className="ar-grid">
               {home.articles.map((a) => (
@@ -294,10 +304,10 @@ export async function PublicHome() {
         <div className="s-wrap">
           <h2>صحنه منتظر توست.</h2>
           <div className="m-hero-links">
-            <Link className="m-btn m-btn-ink" href="/login">
+            <Link prefetch={false} className="m-btn m-btn-ink" href="/login">
               شروع کن
             </Link>
-            <Link className="m-link" href="/producers">
+            <Link prefetch={false} className="m-link" href="/producers">
               برای کارگردان‌ها
               <Icon name="arrow-left" />
             </Link>
@@ -362,7 +372,11 @@ export async function PublicDirectory({
             <div>
               <h2>گروه مناسب برای قاب تو</h2>
               <p>از کشف استعداد تا بررسی درخواست‌ها، همه در پنل پروژه.</p>
-              <Link className="btn btn-accent" href="/projects">
+              <Link
+                prefetch={false}
+                className="btn btn-accent"
+                href="/projects"
+              >
                 ساخت پروژه کستینگ
                 <Icon name="arrow-left" />
               </Link>
@@ -517,7 +531,7 @@ export async function PublicDirectory({
               <Icon name="sliders-horizontal" />
               اعمال فیلتر
             </button>
-            <Link className="btn" href={path}>
+            <Link prefetch={false} className="btn" href={path}>
               پاک کردن
             </Link>
           </div>
@@ -697,6 +711,7 @@ export async function PublicTalent({ handle }: { handle: string }) {
               <h2>عضویت در گروه‌های هنری</h2>
               {t.memberOf.map((g) => (
                 <Link
+                  prefetch={false}
                   className="site-link-row"
                   href={"/art-group/" + encodeURIComponent(g.id)}
                   key={g.id}
@@ -720,6 +735,7 @@ export async function PublicTalent({ handle }: { handle: string }) {
           <p className="muted">عضویت از {siteDate(t.joined)}</p>
           <p className="muted">{siteNumber(t.views)} بازدید در ۳۰ روز گذشته</p>
           <Link
+            prefetch={false}
             href={
               "/about?report=" +
               encodeURIComponent("talent:" + t.id) +
@@ -812,7 +828,11 @@ export async function PublicCall({ id }: { id: string }) {
         <aside className="card site-detail-aside">
           <h3>مهلت ارسال درخواست</h3>
           <CallCountdown endsAt={c.endsAt} />
-          <Link className="btn btn-accent btn-lg" href={"/jobs?call=" + c.id}>
+          <Link
+            prefetch={false}
+            className="btn btn-accent btn-lg"
+            href={"/jobs?call=" + c.id}
+          >
             شرکت در فراخوان
             <Icon name="arrow-left" />
           </Link>
@@ -875,6 +895,7 @@ export async function PublicGroup({ handle }: { handle: string }) {
             {g.members?.length ? (
               g.members.map((m) => (
                 <Link
+                  prefetch={false}
                   className="site-link-row"
                   href={"/talent/" + encodeURIComponent(m.id)}
                   key={m.id}
@@ -987,6 +1008,7 @@ export async function PublicContent({
           <SaveButton kind={kind} target={c.id} name={c.title} full />
           <ShareButton title={c.title} />
           <Link
+            prefetch={false}
             className="btn"
             href={kind === "workshop" ? "/academy" : "/magazine"}
           >
@@ -1038,7 +1060,7 @@ export async function PublicPlans() {
                 خرید فعلاً غیرفعال است
               </button>
             ) : (
-              <Link className="m-btn m-btn-ink" href="/login">
+              <Link prefetch={false} className="m-btn m-btn-ink" href="/login">
                 شروع رایگان
               </Link>
             )}
@@ -1202,6 +1224,7 @@ export async function PublicSearch({ query }: { query: SiteSearchParams }) {
           <h2>نتایج «{q}»</h2>
           {results.map((r) => (
             <Link
+              prefetch={false}
               key={r.kind + r.id}
               className="site-link-row"
               href={

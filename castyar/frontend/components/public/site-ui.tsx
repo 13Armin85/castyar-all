@@ -42,7 +42,9 @@ export function SiteHeading({
     <div className="pg-head">
       <div>
         <div className="crumb">
-          <Link href="/">صفحه نخست</Link>
+          <Link prefetch={false} href="/">
+            صفحه نخست
+          </Link>
           <Icon name="chevron-left" />
           <span>{crumb}</span>
         </div>
@@ -74,7 +76,7 @@ export function SiteEmpty({
       <b>{title}</b>
       <p>{description}</p>
       {href && (
-        <Link className="btn" href={href}>
+        <Link prefetch={false} className="btn" href={href}>
           {label || "بیشتر بدانید"}
           <Icon name="arrow-left" />
         </Link>
@@ -112,6 +114,7 @@ export function TalentCard({
       style={stagger(index)}
     >
       <Link
+        prefetch={false}
         href={
           siteDetailLink("talent", t.id) +
           (spec ? "?group=" + encodeURIComponent(spec.group) : "")
@@ -166,6 +169,7 @@ export function CallCard({
     config.callTypes.find((x) => x.value === c.type)?.label || "فراخوان";
   return minimal ? (
     <Link
+      prefetch={false}
       href={siteDetailLink("call", c.id)}
       className="m-call reveal"
       style={stagger(index)}
@@ -188,6 +192,7 @@ export function CallCard({
     </Link>
   ) : (
     <Link
+      prefetch={false}
       href={siteDetailLink("call", c.id)}
       className="c-card reveal"
       style={stagger(index)}
@@ -246,6 +251,7 @@ export function GroupCard({
 }) {
   return (
     <Link
+      prefetch={false}
       href={siteDetailLink("group", g.id)}
       className="gr-card reveal"
       style={stagger(index)}
@@ -285,6 +291,7 @@ export function EventCard({
 }) {
   return (
     <Link
+      prefetch={false}
       className="card ev reveal"
       style={stagger(index)}
       href={siteDetailLink("workshop", e.id)}
@@ -319,6 +326,7 @@ export function ArticleCard({
 }) {
   return (
     <Link
+      prefetch={false}
       href={siteDetailLink("article", a.id)}
       className="ar-card reveal"
       style={stagger(index)}
@@ -395,7 +403,7 @@ export function SitePagination({
   return (
     <nav className="pager" aria-label="صفحه‌بندی">
       {page > 1 && (
-        <Link href={link(page - 1)} aria-label="صفحه قبل">
+        <Link prefetch={false} href={link(page - 1)} aria-label="صفحه قبل">
           <Icon name="chevron-right" />
         </Link>
       )}
@@ -403,6 +411,7 @@ export function SitePagination({
         <span key={n}>
           {i > 0 && n > pages[i - 1] + 1 && <span aria-hidden="true">…</span>}
           <Link
+            prefetch={false}
             href={link(n)}
             className={n === page ? "on" : ""}
             aria-current={n === page ? "page" : undefined}
@@ -412,7 +421,7 @@ export function SitePagination({
         </span>
       ))}
       {page < count && (
-        <Link href={link(page + 1)} aria-label="صفحه بعد">
+        <Link prefetch={false} href={link(page + 1)} aria-label="صفحه بعد">
           <Icon name="chevron-left" />
         </Link>
       )}

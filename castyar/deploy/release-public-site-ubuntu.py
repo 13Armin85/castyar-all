@@ -38,7 +38,7 @@ save()
 try:
  backend=b/'backend-runtime';backend.mkdir();shutil.copy2(b/'app',backend/'app');shutil.copy2(source/'castyar/backend/migrations/00015_public_site.sql',backend/'00015_public_site.sql')
  (backend/'Dockerfile').write_text('FROM castyar-backend:before-public-site-20261123\nUSER root\nCOPY --chmod=0755 app /usr/local/bin/app\nCOPY 00015_public_site.sql /app/migrations/00015_public_site.sql\nUSER 10001:10001\n')
- (runtime/'Dockerfile').write_text('FROM castyar-frontend:before-public-site-20261123\nUSER root\nRUN rm -rf /app/.next\nCOPY --chown=10001:10001 .next /app/.next\nCOPY --chown=10001:10001 public/site /app/public/site\nUSER 10001:10001\n')
+ (runtime/'Dockerfile').write_text('FROM castyar-frontend:before-public-site-20261123\nUSER root\nRUN rm -rf /app/.next\nCOPY --chown=10001:10001 .next /app/.next\nCOPY --chown=10001:10001 server.js /app/server.js\nCOPY --chown=10001:10001 public/site /app/public/site\nUSER 10001:10001\n')
  for image,directory in [('castyar-backend',backend),('castyar-frontend',runtime)]:run(['docker','build','--network','none','-t',image+':public-site-20261123',str(directory)])
  for name in m['sourceFiles']:
   original=root/name;state['sourceFiles'][name]=original.is_file()
