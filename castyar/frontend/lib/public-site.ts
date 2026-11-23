@@ -70,6 +70,9 @@ export interface SiteMedia {
   type: string;
 }
 export interface SiteSpecialty {
+  years?: number;
+  structuredCredits?: string[][];
+  interests?: string[];
   bio?: string;
   languages?: string[];
   skills?: string[];
@@ -83,6 +86,30 @@ export interface SiteSpecialty {
   filters?: Record<string, string[]>;
 }
 export interface SiteTalent {
+  referencePortfolio?: {
+    joined: string;
+    group: string;
+    img: string;
+    langs: string[];
+    height: number;
+    hair: string;
+    eyes: string;
+    awards: string[];
+    reelImage: string;
+    voiceDemo: string;
+    galleries: { name: string; images: string[] }[];
+    specialties: {
+      group: string;
+      role: string;
+      level: string;
+      years: number;
+      bio: string;
+      skills: string[];
+      interests: string[];
+      langs: string[];
+      credits: string[][];
+    }[];
+  };
   languages?: string[];
   skills?: string[];
   weeklyViews?: number;

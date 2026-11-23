@@ -95,7 +95,7 @@ const siteTalentJSON = `jsonb_build_object(
  'plan',CASE WHEN castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') THEN p.plan ELSE 'free' END,
  'available',v.available,'headline',v.headline,'joined',p.created_at,
  'verified',EXISTS(SELECT 1 FROM profile_identity_verifications iv JOIN profile_details pd ON pd.profile_id=iv.profile_id WHERE iv.profile_id=p.id AND iv.national_id=pd.national_id AND iv.phone=v.contact_phone),
- 'img',COALESCE((SELECT '/api/v1/public/media/'||m.id FROM media m WHERE m.profile_id=p.id AND m.content_type LIKE 'image/%' AND (EXISTS(SELECT 1 FROM central_profile_avatars av WHERE av.profile_id=p.id AND av.media_id=m.id) OR EXISTS(SELECT 1 FROM specialty_media sm JOIN specialties s ON s.id=sm.specialty_id WHERE sm.media_id=m.id AND s.status='submitted' AND s.review_status='active' AND sm.kind IN('actor_avatar','images') AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')))) ORDER BY m.id LIMIT 1),''),
+ 'img',COALESCE((SELECT c.data->'portfolio'->>'img' FROM site_content c WHERE c.kind='config' AND c.slug='mock-profile-'||p.handle AND c.published AND NOT c.is_example AND p.handle LIKE 'mock_artist_%' AND c.data->>'identityId'=p.identity_user_id::text),(SELECT '/api/v1/public/media/'||m.id FROM media m WHERE m.profile_id=p.id AND m.content_type LIKE 'image/%' AND (EXISTS(SELECT 1 FROM central_profile_avatars av WHERE av.profile_id=p.id AND av.media_id=m.id) OR EXISTS(SELECT 1 FROM specialty_media sm JOIN specialties s ON s.id=sm.specialty_id WHERE sm.media_id=m.id AND s.status='submitted' AND s.review_status='active' AND sm.kind IN('actor_avatar','images') AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')))) ORDER BY m.id LIMIT 1),''),
  'specialties',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'group',s.group_key,'level',s.experience,'role',COALESCE((SELECT value FROM specialty_roles sr WHERE sr.specialty_id=s.id ORDER BY position LIMIT 1),s.group_key))) FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active' AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active'))),'[]'::jsonb),
  'views',(SELECT count(*) FROM site_daily_views sv WHERE sv.kind='talent' AND sv.target=p.handle AND sv.day>=current_date-30)
 )`
@@ -157,7 +157,9 @@ func (a *Application) siteTalents(ctx context.Context, r *http.Request, producer
 		order = "(SELECT count(*) FROM site_daily_views sv WHERE sv.kind='talent' AND sv.target=p.handle AND sv.day>=current_date-30) DESC,p.id DESC"
 	case "name":
 		order = "pa.last_name,pa.first_name,p.id"
-	case "", "newest":
+	case "", "recommended":
+		order = "CASE castyar_effective_plan(p.plan,p.plan_expires_at) WHEN 'gold' THEN 0 WHEN 'silver' THEN 1 ELSE 2 END,(SELECT count(*) FROM site_daily_views sv WHERE sv.kind='talent' AND sv.target=p.handle AND sv.day>=current_date-30) DESC,p.id"
+	case "newest":
 	default:
 		return out, errors.New("ترتیب نامعتبر است")
 	}
@@ -217,6 +219,14 @@ func (a *Application) publicTalent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item["memberOf"] = groups
+	portfolio, err := a.siteReferencePortfolio(r.Context(), handle)
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	if portfolio != nil {
+		item["referencePortfolio"] = portfolio
+	}
 	a.siteView(r, "talent", handle)
 	writeJSON(w, 200, item)
 }

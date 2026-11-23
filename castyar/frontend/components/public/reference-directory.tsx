@@ -373,7 +373,7 @@ export async function PublicReferenceDirectory({
     delete normalized.plan;
     normalized.verified = "true";
   }
-  if (get(query, "sort") === "rec") normalized.sort = "newest";
+  if (get(query, "sort") === "rec") normalized.sort = "recommended";
   if (get(query, "sort") === "views") normalized.sort = "popular";
   if (get(query, "sort") === "new") normalized.sort = "newest";
   try {

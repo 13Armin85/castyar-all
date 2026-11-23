@@ -187,6 +187,7 @@ func (a *Application) publicHome(w http.ResponseWriter, r *http.Request) {
 	u := *r.URL
 	query := u.Query()
 	query.Set("limit", "6")
+	query.Set("sort", "newest")
 	u.RawQuery = query.Encode()
 	request.URL = &u
 	talents, err := a.siteTalents(r.Context(), request, false)

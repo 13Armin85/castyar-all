@@ -199,4 +199,22 @@ func TestPublicSiteDatabase(t *testing.T) {
 	// Expiry remains authoritative for contacts as well as dashboard entitlements.
 	exec(`UPDATE profiles SET plan_expires_at=$2 WHERE id=$1`, viewer, time.Now().Add(-time.Hour))
 	check(call(app.publicTalentContact, "GET", "/", "", viewer, "handle", handle), 403)
+	// Reference data is bound to a synthetic account's immutable identity UUID.
+	var identity string
+	if err = db.QueryRow(ctx, `SELECT identity_user_id::text FROM profiles WHERE id=$1`, owner).Scan(&identity); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO site_content(kind,slug,title,data,published) VALUES('config',$1,'Reference test',jsonb_build_object('identityId',$2::text,'portfolio',jsonb_build_object('group','acting','img','/site/img/hero.webp','specialties','[]'::jsonb,'galleries','[]'::jsonb)),true)`, "mock-profile-"+handle, identity)
+	if portfolio, e := app.siteReferencePortfolio(ctx, handle); e != nil || portfolio != nil {
+		t.Fatal("reference leaked into normal account", e)
+	}
+	exec(`UPDATE profiles SET handle='mock_artist_901' WHERE id=$1`, owner)
+	exec(`UPDATE site_content SET slug='mock-profile-mock_artist_901',data=jsonb_set(data,'{identityId}','"different-identity"') WHERE slug=$1`, "mock-profile-"+handle)
+	if portfolio, e := app.siteReferencePortfolio(ctx, "mock_artist_901"); e != nil || portfolio != nil {
+		t.Fatal("reference accepted mismatched identity", e)
+	}
+	exec(`UPDATE site_content SET data=jsonb_set(data,'{identityId}',to_jsonb($1::text)) WHERE slug='mock-profile-mock_artist_901'`, identity)
+	if portfolio, e := app.siteReferencePortfolio(ctx, "mock_artist_901"); e != nil || portfolio == nil || portfolio.Image != "/site/img/hero.webp" {
+		t.Fatal("bound reference not returned", e)
+	}
 }
