@@ -289,9 +289,15 @@ func (a *Application) inviteApplicant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Handle string `json:"handle"`
+		Handle  string `json:"handle"`
+		Message string `json:"message"`
 	}
 	if !decodeJSON(w, r, &in) {
+		return
+	}
+	in.Message = strings.TrimSpace(in.Message)
+	if utf8.RuneCountInString(in.Message) > 1000 {
+		apiError(w, 422, "پیام دعوت نباید بیشتر از ۱۰۰۰ نویسه باشد")
 		return
 	}
 	tx, err := a.db.Begin(r.Context())
@@ -319,9 +325,16 @@ func (a *Application) inviteApplicant(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, err)
 		return
 	}
-	if _, err = tx.Exec(r.Context(), "INSERT INTO job_invitations(call_id,profile_id) VALUES($1,$2) ON CONFLICT DO NOTHING", call, profile); err != nil {
+	inserted, err := tx.Exec(r.Context(), "INSERT INTO job_invitations(call_id,profile_id) VALUES($1,$2) ON CONFLICT DO NOTHING", call, profile)
+	if err != nil {
 		a.failure(w, err)
 		return
+	}
+	if inserted.RowsAffected() > 0 && in.Message != "" {
+		if _, err = tx.Exec(r.Context(), `UPDATE notifications SET description=description||'؛ '||$3 WHERE profile_id=$1 AND event_key=$2`, profile, "invite:"+strconv.FormatInt(call, 10), in.Message); err != nil {
+			a.failure(w, err)
+			return
+		}
 	}
 	if err = tx.Commit(r.Context()); err != nil {
 		a.failure(w, err)

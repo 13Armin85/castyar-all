@@ -1,0 +1,74 @@
+/* Reference selectors applied to semantic Next links and the retained SMS form. */
+html[data-site="public"] .reference-lightbox-content,
+html[data-site="public"] .reference-lightbox-tools {
+  display: contents;
+}
+html[data-site="public"] .lightbox .drawer-scrim {
+  z-index: 0;
+}
+html[data-site="public"] .lightbox img,
+html[data-site="public"] .lightbox button,
+html[data-site="public"] .lightbox .lb-count {
+  z-index: 1;
+}
+html[data-site="public"] .tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  border: 1px solid var(--line-2);
+  border-radius: 100px;
+  padding: 9px 18px;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--text-2);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+html[data-site="public"] .tabs a.on {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+html[data-site="public"] .auth-form .auth-screen {
+  position: static;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  background: none;
+}
+html[data-site="public"] .auth-form .auth-screen[hidden] {
+  display: none;
+}
+html[data-site="public"] .auth-form .auth-card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  margin: auto;
+}
+html[data-site="public"] .pf-photo .site-photo-fallback {
+  border-radius: inherit;
+}
+html[data-site="public"] .sim .site-photo-fallback {
+  width: 48px;
+  height: 56px;
+  min-height: 0;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+html[data-site="public"] .reel video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+html[data-site="public"] .pf-main .txt {
+  white-space: pre-line;
+}
+html[data-site="public"] .pf-acts > .site-share {
+  flex-shrink: 0;
+}

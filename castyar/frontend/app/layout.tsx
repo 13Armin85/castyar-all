@@ -16,6 +16,7 @@ import "../selects.css";
 import "../projects.css";
 import "../public-site-reference.css";
 import "../public-site-overrides.css";
+import "../public-site-parity.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.PUBLIC_ORIGIN || "https://185.26.32.132"),

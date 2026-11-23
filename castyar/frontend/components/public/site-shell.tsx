@@ -1,4 +1,5 @@
 "use client";
+import { ReferenceInteractions } from "./reference-interactions";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -319,6 +320,7 @@ export function PublicSiteShell({
     );
   return (
     <SiteActionsProvider key={app.me?.userId || "guest"}>
+      <ReferenceInteractions/>
       <div className="public-site">
         <a className="site-skip-link" href="#site-main">
           رفتن به محتوای اصلی
@@ -454,9 +456,6 @@ export function PublicSiteShell({
                   <Link prefetch={false} href="/magazine">
                     مجله کست‌یار
                   </Link>
-                  <Link prefetch={false} href="/saved">
-                    ذخیره‌شده‌ها و رویدادهای من
-                  </Link>
                 </div>
                 <div>
                   <h4>کست‌یار</h4>
@@ -476,10 +475,6 @@ export function PublicSiteShell({
               </div>
               <div className="s-foot-bottom">
                 <span>© کست‌یار · از تست تا پرده</span>
-                <Link prefetch={false} href="/dashboard">
-                  ورود به پنل کاربری
-                  <Icon name="arrow-up-left" />
-                </Link>
               </div>
             </div>
           </footer>

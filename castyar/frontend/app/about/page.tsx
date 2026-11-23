@@ -1,11 +1,9 @@
-import { SITE_TITLES } from "@/lib/public-site";
-export const metadata = { title: SITE_TITLES.about };
-import { PublicAbout } from "@/components/public/site-pages";
+import { ReferenceAbout } from "@/components/public/reference-static";
 import type { SiteSearchParams } from "@/lib/public-site";
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<SiteSearchParams>;
 }) {
-  return <PublicAbout query={await searchParams} />;
+  return <ReferenceAbout query={await searchParams} />;
 }

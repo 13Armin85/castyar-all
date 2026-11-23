@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { isIP } from "node:net";
 import { backendURL } from "./server";
 import type { SiteConfig } from "./public-site";
+import { referenceGroups } from "./reference-groups";
 export class PublicSiteError extends Error {
   constructor(public status: number) {
     super("دریافت اطلاعات سایت ممکن نشد");
@@ -25,4 +26,21 @@ export const publicSiteGet = cache(async <T>(path: string): Promise<T> => {
   if (!response.ok) throw new PublicSiteError(response.status);
   return response.json() as Promise<T>;
 });
-export const getSiteConfig = () => publicSiteGet<SiteConfig>("/config");
+export const getSiteConfig = async () => {
+  const config = await publicSiteGet<SiteConfig>("/config");
+  return {
+    ...config,
+    groups: referenceGroups.flatMap((reference) => {
+      const id =
+        reference.id === "camera"
+          ? "image"
+          : reference.id === "manager"
+            ? "talent_agent"
+            : reference.id;
+      const group = config.groups.find((g) => g.id === id);
+      return group
+        ? [{ ...group, name: reference.name, icon: reference.icon }]
+        : [];
+    }),
+  };
+};

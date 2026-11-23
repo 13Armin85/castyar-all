@@ -35,6 +35,15 @@ func TestPublicSiteValidation(t *testing.T) {
 	if w.Code != 503 {
 		t.Fatalf("checkout must remain disabled: %d", w.Code)
 	}
+	r := httptest.NewRequest("POST", "/calls/1/invitations", strings.NewReader(`{"handle":"mock_artist_1","message":"`+strings.Repeat("م", 1001)+`"}`))
+	params := chi.NewRouteContext()
+	params.URLParams.Add("id", "1")
+	r = r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, params))
+	w = httptest.NewRecorder()
+	app.inviteApplicant(w, r)
+	if w.Code != 422 {
+		t.Fatalf("oversized invitation must be rejected before DB access: %d", w.Code)
+	}
 }
 
 // Isolated PostgreSQL only. Never run these fixtures against customer data.

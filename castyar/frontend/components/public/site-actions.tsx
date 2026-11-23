@@ -129,11 +129,17 @@ export function SaveButton({
   target,
   name,
   full = false,
+  label = "ذخیره",
+  onLabel = "ذخیره شد",
+  icon = "heart",
 }: {
   kind: string;
   target: string | number;
   name: string;
   full?: boolean;
+  label?: string;
+  onLabel?: string;
+  icon?: string;
 }) {
   const { saved, save, notify } = useContext(Actions);
   const [busy, setBusy] = useState(false);
@@ -146,7 +152,7 @@ export function SaveButton({
           ? `btn ${active ? "is-saved" : ""}`
           : `t-save ${active ? "on" : ""}`
       }
-      aria-label={`${active ? "حذف از ذخیره‌ها" : "ذخیره"} ${name}`}
+      aria-label={`${active ? onLabel : label} ${name}`}
       aria-pressed={active}
       disabled={busy}
       onClick={async (e) => {
@@ -163,8 +169,8 @@ export function SaveButton({
         }
       }}
     >
-      <Icon name="heart" />
-      {full && (active ? "ذخیره شد" : "ذخیره")}
+      <Icon name={icon} />
+      {full && (active ? onLabel : label)}
     </button>
   );
 }
@@ -182,6 +188,15 @@ function useAuthenticatedAction() {
   };
 }
 
+type InvitationCall = {
+  id: number;
+  title: string;
+  status: string;
+  daysLeft: number;
+  projectId: number;
+  projectName: string;
+  image: string;
+};
 export function InviteButton({
   handle,
   name,
@@ -191,25 +206,36 @@ export function InviteButton({
   name: string;
   label?: string;
 }) {
-  const { app, authenticate } = useAuthenticatedAction();
-  const { notify } = useContext(Actions);
+  const { app, authenticate } = useAuthenticatedAction(),
+    { notify } = useContext(Actions);
   const [open, setOpen] = useState(false),
-    [calls, setCalls] = useState<
-      { id: number; title: string; status: string; daysLeft: number }[] | null
-    >(null),
+    [calls, setCalls] = useState<InvitationCall[] | null>(null),
     [selected, setSelected] = useState(0),
+    [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const allowed = app.entitlements.canManageProjects;
   const load = useCallback(async () => {
     setError("");
     setCalls(null);
+    setMessage("");
     try {
-      const all =
-        await request<
-          { id: number; title: string; status: string; daysLeft: number }[]
-        >("/calls");
-      const active = all.filter((c) => c.status === "open" && c.daysLeft > 0);
+      const [all, projects] = await Promise.all([
+        request<InvitationCall[]>("/calls"),
+        request<{ id: number; name: string; coverId: number }[]>("/projects"),
+      ]);
+      const active = all
+        .filter((c) => c.status === "open" && c.daysLeft > 0)
+        .map((c) => {
+          const project = projects.find((p) => p.id === c.projectId);
+          return {
+            ...c,
+            projectName: project?.name || "",
+            image: project?.coverId
+              ? "/api/v1/media/" + project.coverId
+              : "/site/img/hero.webp",
+          };
+        });
       setCalls(active);
       setSelected(active[0]?.id || 0);
     } catch (err) {
@@ -240,7 +266,10 @@ export function InviteButton({
         closeAttribute="data-close-invite"
       >
         <div className="modal-head">
-          <h3 id={`invite-title-${handle}`}>دعوت {name} به فراخوان</h3>
+          <div>
+            <h3 id={`invite-title-${handle}`}>دعوت {name} به فراخوان</h3>
+            <p>یکی از فراخوان‌های فعال خود را انتخاب کنید.</p>
+          </div>
           <button
             className="icon-btn"
             aria-label="بستن"
@@ -249,7 +278,7 @@ export function InviteButton({
             <Icon name="x" />
           </button>
         </div>
-        <div className="modal-body">
+        <div className="modal-body apply-step">
           {!allowed ? (
             <>
               <p>ثبت فراخوان و دعوت هنرمند به پلن طلایی فعال نیاز دارد.</p>
@@ -281,30 +310,47 @@ export function InviteButton({
                 </>
               )}
               {!!calls?.length && (
-                <fieldset className="opt-list">
-                  <legend>یکی از فراخوان‌های فعال خود را انتخاب کنید.</legend>
-                  {calls.map((c) => (
-                    <label key={c.id} className={selected === c.id ? "on" : ""}>
-                      <input
-                        type="radio"
-                        name={`invite-call-${handle}`}
-                        checked={selected === c.id}
-                        onChange={() => setSelected(c.id)}
-                      />
-                      <span>
-                        <b>{c.title}</b>
-                        <small>{siteNumber(c.daysLeft)} روز باقی‌مانده</small>
-                      </span>
+                <>
+                  <div className="opt-list">
+                    {calls.map((c) => (
+                      <button
+                        type="button"
+                        key={c.id}
+                        className={selected === c.id ? "on" : ""}
+                        aria-pressed={selected === c.id}
+                        onClick={() => setSelected(c.id)}
+                      >
+                        <img src={c.image} alt="" />
+                        <span>
+                          <b>{c.title}</b>
+                          <small>
+                            {c.projectName} · {siteNumber(c.daysLeft)} روز مانده
+                          </small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="f-field">
+                    <label htmlFor={`invite-message-${handle}`}>
+                      پیام شما (اختیاری)
                     </label>
-                  ))}
-                </fieldset>
+                    <textarea
+                      id={`invite-message-${handle}`}
+                      className="textarea"
+                      maxLength={1000}
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      placeholder="سلام، از دیدن پروفایل شما خوشحال شدیم…"
+                    />
+                  </div>
+                </>
               )}
             </>
           )}
         </div>
         {allowed && !!calls?.length && (
           <div className="modal-foot">
-            <button className="btn" onClick={() => setOpen(false)}>
+            <button className="btn btn-ghost" onClick={() => setOpen(false)}>
               انصراف
             </button>
             <button
@@ -316,7 +362,7 @@ export function InviteButton({
                 try {
                   await request(`/calls/${selected}/invitations`, {
                     method: "POST",
-                    body: { handle },
+                    body: { handle, message },
                   });
                   setOpen(false);
                   notify(`دعوت برای ${name} ثبت شد`);
@@ -329,6 +375,7 @@ export function InviteButton({
                 }
               }}
             >
+              <Icon name="send" />
               {busy ? "در حال ارسال…" : "ارسال دعوت"}
             </button>
           </div>
@@ -461,7 +508,13 @@ export function ShareButton({ title }: { title: string }) {
   );
 }
 
-export function SiteGallery({ media }: { media: SiteMedia[] }) {
+export function SiteGallery({
+  media,
+  unboxed = false,
+}: {
+  media: SiteMedia[];
+  unboxed?: boolean;
+}) {
   const images = media.filter((m) => m.type.startsWith("image/")),
     videos = media.filter((m) => m.type.startsWith("video/")),
     audio = media.filter((m) => m.type.startsWith("audio/"));
@@ -485,12 +538,14 @@ export function SiteGallery({ media }: { media: SiteMedia[] }) {
   return (
     <>
       {!!images.length && (
-        <section className="card box pf-gallery">
-          <h3>
-            <Icon name="images" />
-            گالری تصاویر
-            <span className="right">{siteNumber(images.length)} تصویر</span>
-          </h3>
+        <section className={unboxed ? undefined : "card box pf-gallery"}>
+          {!unboxed && (
+            <h3>
+              <Icon name="images" />
+              گالری تصاویر
+              <span className="right">{siteNumber(images.length)} تصویر</span>
+            </h3>
+          )}
           <div className="gal">
             {images.map((m, i) => (
               <button

@@ -61,12 +61,19 @@ export function safeSiteNext(raw: string | null) {
     : "/dashboard";
 }
 export interface SiteMedia {
+  galleryName?: string;
+  specialtyId?: number | null;
+  category?: string;
   id: number;
   name: string;
   url: string;
   type: string;
 }
 export interface SiteSpecialty {
+  bio?: string;
+  languages?: string[];
+  skills?: string[];
+  credits?: string[];
   id: number;
   group: string;
   level: string;
@@ -76,6 +83,10 @@ export interface SiteSpecialty {
   filters?: Record<string, string[]>;
 }
 export interface SiteTalent {
+  languages?: string[];
+  skills?: string[];
+  weeklyViews?: number;
+  invites?: number;
   id: string;
   name: string;
   city: string;
@@ -100,7 +111,13 @@ export interface SiteTalent {
   };
   instagram?: string;
   imdb?: string;
-  memberOf?: { id: string; name: string; topic: string; city: string }[];
+  memberOf?: {
+    id: string;
+    name: string;
+    topic: string;
+    city: string;
+    cover?: string;
+  }[];
 }
 export interface SiteCall {
   id: number;
