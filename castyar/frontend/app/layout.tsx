@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies,headers } from "next/headers";
 import { AppProvider } from "@/components/app-provider";
-import { AppShell } from "@/components/app-shell";
+import { SiteOrPanel } from "@/components/site-or-panel";
+import { isPublicPath } from "@/lib/public-site";
+import { getSiteConfig } from "@/lib/public-site-server";
 import { backendURL } from "@/lib/server";
 import type { Me } from "@/lib/types";
 import "../base.css";
@@ -12,9 +14,12 @@ import "../identities.css";
 import "../opportunities.css";
 import "../selects.css";
 import "../projects.css";
+import "../public-site-reference.css";
+import "../public-site-overrides.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: { default: "کست‌یار | پنل کاربری", template: "%s | کست‌یار" },
+  title: { default: "کست‌یار | جایی که استعدادها دیده می‌شوند", template: "%s | کست‌یار" },
+  description:"کست‌یار؛ پلتفرم معرفی هنرمندان، فراخوان‌های بازیگری و گروه‌های هنری سینما و تئاتر",
 };
 export default async function RootLayout({
   children,
@@ -22,6 +27,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   let initialMe: Me | null = null;
+  const publicPage=isPublicPath((await headers()).get("x-castyar-pathname")||"/");
+  let siteConfig=null; if(publicPage){try{siteConfig=await getSiteConfig()}catch{/* Public pages render their server connection state. */}}
   const token = (await cookies()).get("castyar_session");
   if (token) {
     try {
@@ -40,6 +47,8 @@ export default async function RootLayout({
       lang="fa"
       dir="rtl"
       data-theme={initialMe?.preferences.theme || "light"}
+      data-site={publicPage?"public":"panel"}
+      data-design={publicPage?"minimal":undefined}
       suppressHydrationWarning
     >
       <head>
@@ -60,7 +69,7 @@ export default async function RootLayout({
       </head>
       <body>
         <AppProvider initialMe={initialMe}>
-          <AppShell>{children}</AppShell>
+          <SiteOrPanel config={siteConfig}>{children}</SiteOrPanel>
         </AppProvider>
       </body>
     </html>

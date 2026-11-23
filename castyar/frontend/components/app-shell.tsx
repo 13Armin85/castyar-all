@@ -237,7 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : (
                 <Link
                   key={item}
-                  href={item === "dashboard" ? "/" : "/" + item}
+                  href={"/" + item}
                   className={[
                     key === item ? "active" : "",
                     expired && ["projects", "calls", "groups"].includes(item)

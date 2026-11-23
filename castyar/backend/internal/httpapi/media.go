@@ -215,6 +215,10 @@ func (a *Application) getMedia(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, err)
 		return
 	}
+	a.streamStoredMedia(w, r, key, contentType, name, size)
+}
+
+func (a *Application) streamStoredMedia(w http.ResponseWriter, r *http.Request, key, contentType, name string, size int64) {
 	input := &s3.GetObjectInput{Bucket: aws.String(a.storage.Bucket()), Key: aws.String(key)}
 	allowRange := true
 	if ifRange := r.Header.Get("If-Range"); ifRange != "" && r.Header.Get("Range") != "" {
