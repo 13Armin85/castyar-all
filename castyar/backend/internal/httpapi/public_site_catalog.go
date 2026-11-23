@@ -126,17 +126,17 @@ func (a *Application) publicGroup(w http.ResponseWriter, r *http.Request) {
 
 func siteContentKind(raw string) string {
 	switch raw {
-	case "articles":
+	case "article", "articles":
 		return "article"
-	case "workshops":
+	case "workshop", "workshops":
 		return "workshop"
-	case "testimonials":
+	case "testimonial", "testimonials":
 		return "testimonial"
 	}
 	return ""
 }
 
-const siteContentJSON = `jsonb_build_object('id',c.slug,'title',c.title,'summary',c.summary,'image',c.image,'data',c.data,'startsAt',c.starts_at,'capacity',c.capacity,'price',c.price_toman,'createdAt',c.created_at,'availableSeats',GREATEST(0,c.capacity-(SELECT count(*) FROM site_registrations r WHERE r.content_id=c.id AND r.status<>'cancelled')))`
+const siteContentJSON = `jsonb_build_object('id',c.slug,'title',c.title,'summary',c.summary,'image',c.image,'data',c.data,'startsAt',c.starts_at,'registrationOpen',COALESCE(c.starts_at>now(),false),'capacity',c.capacity,'price',c.price_toman,'createdAt',c.created_at,'availableSeats',GREATEST(0,c.capacity-(SELECT count(*) FROM site_registrations r WHERE r.content_id=c.id AND r.status<>'cancelled')))`
 
 func (a *Application) siteContent(ctx context.Context, r *http.Request, kind string) (sitePage, error) {
 	page, size, err := sitePaging(r)
@@ -276,7 +276,7 @@ func (a *Application) publicTalentContact(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var phone, email string
-	err := a.db.QueryRow(r.Context(), `SELECT v.contact_phone,pa.contact_email FROM profiles p JOIN site_publication v ON v.profile_id=p.id JOIN profile_accounts pa ON pa.profile_id=p.id WHERE p.handle=$1 AND v.profile_visible AND v.share_contact AND EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active')`, normalizeHandle(chi.URLParam(r, "handle"))).Scan(&phone, &email)
+	err := a.db.QueryRow(r.Context(), `SELECT v.contact_phone,pa.contact_email FROM profiles p JOIN site_publication v ON v.profile_id=p.id JOIN profile_accounts pa ON pa.profile_id=p.id WHERE p.handle=$1 AND v.share_contact AND ((v.profile_visible AND EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active')) OR (v.group_visible AND castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') AND EXISTS(SELECT 1 FROM art_groups g WHERE g.profile_id=p.id AND g.status='approved')))`, normalizeHandle(chi.URLParam(r, "handle"))).Scan(&phone, &email)
 	if err != nil {
 		a.siteError(w, err)
 		return
@@ -291,5 +291,10 @@ func (a *Application) publicSiteStats(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"talents": profiles, "calls": calls, "groups": groups, "year": persianYear(time.Now())})
+	var events int
+	if err = a.db.QueryRow(r.Context(), `SELECT count(*) FROM site_content WHERE kind='workshop' AND published AND NOT is_example`).Scan(&events); err != nil {
+		a.failure(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"talents": profiles, "calls": calls, "groups": groups, "events": events, "year": persianYear(time.Now())})
 }

@@ -1,4 +1,2 @@
-import { DashboardPage } from "@/components/dashboard-page";
-export default function Page() {
-  return <DashboardPage />;
-}
+import { PublicHome } from "@/components/public/site-pages";
+export default PublicHome;

@@ -6,6 +6,7 @@ import { UploadProgress } from "./upload-progress";
 import { TypePicker } from "./catalog-fields";
 import { DEFAULT_AVATAR, fa } from "@/lib/content";
 import { emptyCatalogProfile } from "@/lib/catalog";
+import { PublicationSettings } from "./public/publication-settings";
 /** Public classification; specialty answers live in the skills wizard. */
 function CatalogSections() {
   const app = useApp(),
@@ -171,6 +172,7 @@ export function ProfilePage() {
         </span>
       </div>
       <div className="card panel-box rise">
+        <PublicationSettings />
         <section className="p-section" style={{ "--i": 0 } as CSSProperties}>
           <div className="sec-head">
             <span className="s-ico">

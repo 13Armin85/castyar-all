@@ -31,8 +31,8 @@ export function PendingUpload({ file }: { file: File }) {
   useEffect(() => {
     if (!file.type.startsWith("image/")) return;
     const preview = URL.createObjectURL(file);
-    setURL(preview);
-    return () => URL.revokeObjectURL(preview);
+    const timer=setTimeout(()=>setURL(preview),0);
+    return () => {clearTimeout(timer);URL.revokeObjectURL(preview)};
   }, [file]);
   return (
     <div className="thumb skill-media-thumb loading" aria-busy="true">

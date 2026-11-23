@@ -157,12 +157,52 @@ func (a *Application) saveSiteBookmark(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 404, "این مورد دیگر عمومی نیست")
 		return
 	}
-	_, err = a.db.Exec(r.Context(), `INSERT INTO site_bookmarks(profile_id,kind,target) SELECT $1,$2,$3 WHERE (SELECT count(*) FROM site_bookmarks WHERE profile_id=$1)<300 ON CONFLICT DO NOTHING`, userID(r), in.Kind, in.Target)
+	tx, err := a.db.Begin(r.Context())
 	if err != nil {
 		a.failure(w, err)
 		return
 	}
+	defer tx.Rollback(r.Context())
+	var locked int64
+	if err = tx.QueryRow(r.Context(), `SELECT id FROM profiles WHERE id=$1 FOR UPDATE`, userID(r)).Scan(&locked); err != nil {
+		a.failure(w, err)
+		return
+	}
+	var count int
+	var already bool
+	if err = tx.QueryRow(r.Context(), `SELECT count(*),EXISTS(SELECT 1 FROM site_bookmarks WHERE profile_id=$1 AND kind=$2 AND target=$3) FROM site_bookmarks WHERE profile_id=$1`, userID(r), in.Kind, in.Target).Scan(&count, &already); err != nil {
+		a.failure(w, err)
+		return
+	}
+	if count >= 300 && !already {
+		apiError(w, 409, "حداکثر ۳۰۰ مورد قابل ذخیره است")
+		return
+	}
+	_, err = tx.Exec(r.Context(), `INSERT INTO site_bookmarks(profile_id,kind,target) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, userID(r), in.Kind, in.Target)
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	if err = tx.Commit(r.Context()); err != nil {
+		a.failure(w, err)
+		return
+	}
 	writeJSON(w, 200, map[string]bool{"saved": true})
+}
+
+func (a *Application) siteGuestPreferences(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Theme string `json:"theme"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if !oneOf(in.Theme, "light", "dark") {
+		apiError(w, 422, "حالت نمایش نامعتبر است")
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: "castyar_site_theme", Value: in.Theme, Path: "/", MaxAge: 31536000, HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode})
+	writeJSON(w, 200, map[string]string{"theme": in.Theme})
 }
 
 func (a *Application) registerSiteWorkshop(w http.ResponseWriter, r *http.Request) {

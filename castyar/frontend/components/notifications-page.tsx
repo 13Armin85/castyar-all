@@ -36,7 +36,8 @@ export function NotificationsPage() {
     }
   }, []);
   useEffect(() => {
-    if (app.phase === "ready") void load();
+    const timer=setTimeout(()=>{if (app.phase === "ready") void load()},0);
+    return ()=>clearTimeout(timer);
   }, [app.phase, load]);
   return (
     <div className="page">

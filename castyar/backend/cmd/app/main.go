@@ -100,6 +100,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return withRuntime(stderr, bootstrap.Requirements{}, func(ctx context.Context, rt deps) error {
 			return storageCmd(ctx, rt, args[1:], stdout)
 		})
+	case "site":
+		return withRuntime(stderr, bootstrap.Requirements{Database: true}, func(ctx context.Context, rt deps) error { return siteCommand(ctx, rt, args[1:], stdout) })
 	case "plan":
 		profileID, plan, err := parsePlanArgs(args[1:])
 		if err != nil {

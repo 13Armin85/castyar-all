@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cookies,headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { AppProvider } from "@/components/app-provider";
 import { SiteOrPanel } from "@/components/site-or-panel";
 import { isPublicPath } from "@/lib/public-site";
@@ -18,8 +18,13 @@ import "../public-site-reference.css";
 import "../public-site-overrides.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: { default: "کست‌یار | جایی که استعدادها دیده می‌شوند", template: "%s | کست‌یار" },
-  description:"کست‌یار؛ پلتفرم معرفی هنرمندان، فراخوان‌های بازیگری و گروه‌های هنری سینما و تئاتر",
+  metadataBase: new URL(process.env.PUBLIC_ORIGIN || "https://185.26.32.132"),
+  title: {
+    default: "کست‌یار | جایی که استعدادها دیده می‌شوند",
+    template: "%s | کست‌یار",
+  },
+  description:
+    "کست‌یار؛ پلتفرم معرفی هنرمندان، فراخوان‌های بازیگری و گروه‌های هنری سینما و تئاتر",
 };
 export default async function RootLayout({
   children,
@@ -27,9 +32,22 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   let initialMe: Me | null = null;
-  const publicPage=isPublicPath((await headers()).get("x-castyar-pathname")||"/");
-  let siteConfig=null; if(publicPage){try{siteConfig=await getSiteConfig()}catch{/* Public pages render their server connection state. */}}
+  const publicPage = isPublicPath(
+    (await headers()).get("x-castyar-pathname") || "/",
+  );
+  let siteConfig = null;
+  if (publicPage) {
+    try {
+      siteConfig = await getSiteConfig();
+    } catch {
+      /* Public pages render their server connection state. */
+    }
+  }
   const token = (await cookies()).get("castyar_session");
+  const initialTheme =
+    (await cookies()).get("castyar_site_theme")?.value === "dark"
+      ? "dark"
+      : "light";
   if (token) {
     try {
       const response = await fetch(new URL("/api/v1/me", backendURL()), {
@@ -46,9 +64,9 @@ export default async function RootLayout({
     <html
       lang="fa"
       dir="rtl"
-      data-theme={initialMe?.preferences.theme || "light"}
-      data-site={publicPage?"public":"panel"}
-      data-design={publicPage?"minimal":undefined}
+      data-theme={initialMe?.preferences.theme || initialTheme}
+      data-site={publicPage ? "public" : "panel"}
+      data-design={publicPage ? "minimal" : undefined}
       suppressHydrationWarning
     >
       <head>
@@ -68,7 +86,7 @@ export default async function RootLayout({
         />
       </head>
       <body>
-        <AppProvider initialMe={initialMe}>
+        <AppProvider initialMe={initialMe} initialTheme={initialTheme}>
           <SiteOrPanel config={siteConfig}>{children}</SiteOrPanel>
         </AppProvider>
       </body>

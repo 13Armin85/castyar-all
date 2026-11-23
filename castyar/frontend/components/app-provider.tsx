@@ -42,7 +42,7 @@ interface AvatarDraft {
   file: File | null;
   url?: string;
 }
-function useApplication(initialMe: Me | null) {
+function useApplication(initialMe: Me | null,initialTheme:Theme="light") {
   const [phase, setPhase] = useState<Phase>("loading"),
     [connectionError, setConnectionError] = useState("");
   const [catalog, setCatalog] = useState<Catalog | null>(null),
@@ -56,7 +56,7 @@ function useApplication(initialMe: Me | null) {
     normaliseProfile(initialMe?.profile),
   );
   const [theme, setTheme] = useState<Theme>(
-      initialMe?.preferences.theme || "light",
+      initialMe?.preferences.theme || initialTheme,
     ),
     [themeBusy, setThemeBusy] = useState(false);
   const [accountDirty, setAccountDirty] = useState(false),
@@ -565,7 +565,7 @@ function useApplication(initialMe: Me | null) {
     if (themeBusy) return;
     setThemeBusy(true);
     try {
-      const prefs = await request<{ theme: Theme }>("/me/preferences", {
+      const prefs = await request<{ theme: Theme }>(phase==="ready"?"/me/preferences":"/public/preferences", {
         method: "PUT",
         body: { theme: theme === "dark" ? "light" : "dark" },
       });
@@ -709,11 +709,13 @@ const ApplicationContext = createContext<Application | null>(null);
 export function AppProvider({
   children,
   initialMe,
+  initialTheme="light",
 }: {
   children: ReactNode;
   initialMe: Me | null;
+  initialTheme?:Theme;
 }) {
-  const app = useApplication(initialMe);
+  const app = useApplication(initialMe,initialTheme);
   return (
     <ApplicationContext.Provider value={app}>
       {children}

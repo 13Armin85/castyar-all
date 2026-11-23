@@ -28,6 +28,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api/|_next/static|_next/image|images/|fonts/|icon.svg|healthz|readyz).*)",
+    "/((?!api/|_next/static|_next/image|images/|fonts/|site/|icon.svg|robots.txt|sitemap.xml|healthz|readyz).*)",
   ],
 };

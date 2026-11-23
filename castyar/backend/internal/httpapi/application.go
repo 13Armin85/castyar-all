@@ -80,6 +80,7 @@ func (a *Application) Routes() http.Handler {
 		public.Get("/search", a.publicSearch)
 		public.Get("/media/{id}", a.publicSiteMedia)
 		public.Post("/support", a.siteSupport)
+		public.Put("/preferences", a.siteGuestPreferences)
 	})
 	r.Post("/auth/phone/start", a.startPhoneAuth)
 	r.Post("/auth/phone/verify", a.verifyPhoneAuth)
