@@ -90,7 +90,7 @@ func siteGroupID(raw string) string {
 // preference and an approved specialty. Existing private records stay private.
 const siteTalentWhere = ` v.profile_visible AND EXISTS(SELECT 1 FROM specialties approved WHERE approved.profile_id=p.id AND approved.status='submitted' AND approved.review_status='active') `
 const siteTalentJSON = `jsonb_build_object(
- 'id',p.handle,'name',btrim(pa.first_name||' '||pa.last_name),'city',pa.city,'gender',pa.gender,
+ 'id',p.handle,'publicHandle',COALESCE(` + siteArtistReference + `->>'id',p.handle),'name',COALESCE(` + siteArtistReference + `->>'name',btrim(pa.first_name||' '||pa.last_name)),'city',pa.city,'gender',pa.gender,
  'age',CASE WHEN pa.birth_year IS NULL THEN NULL ELSE GREATEST(0,$1::integer-pa.birth_year) END,
  'plan',CASE WHEN castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') THEN p.plan ELSE 'free' END,
  'available',v.available,'headline',v.headline,'joined',p.created_at,
@@ -186,7 +186,11 @@ func (a *Application) publicProducers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Application) publicTalent(w http.ResponseWriter, r *http.Request) {
-	handle := normalizeHandle(chi.URLParam(r, "handle"))
+	handle, err := a.siteReferenceHandle(r.Context(), "talent", chi.URLParam(r, "handle"))
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
 	if !handlePattern.MatchString(handle) {
 		apiError(w, 404, "پروفایل در دسترس نیست")
 		return
@@ -213,7 +217,7 @@ func (a *Application) publicTalent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item["specialties"] = specs
-	groups, err := siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('id',p.handle,'name',g.name,'topic',g.topic,'city',g.city,'cover',COALESCE((SELECT '/api/v1/public/media/'||media_id FROM art_group_media WHERE profile_id=p.id AND kind='cover' ORDER BY position LIMIT 1),'/site/img/group-theater.webp')) FROM art_groups g JOIN profiles p ON p.id=g.profile_id JOIN site_publication v ON v.profile_id=p.id WHERE v.group_visible AND g.status='approved' AND castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') AND (p.handle=$1 OR EXISTS(SELECT 1 FROM art_group_members m JOIN profiles member ON member.id=m.member_profile_id WHERE m.profile_id=p.id AND member.handle=$1))`, handle)
+	groups, err := siteJSONRows(r.Context(), a.db, `SELECT `+siteGroupJSON+` FROM art_groups g JOIN profiles p ON p.id=g.profile_id JOIN site_publication v ON v.profile_id=p.id WHERE `+siteGroupVisible+` AND (p.handle=$1 OR EXISTS(SELECT 1 FROM art_group_members m JOIN profiles member ON member.id=m.member_profile_id WHERE m.profile_id=p.id AND member.handle=$1)) ORDER BY p.id`, handle)
 	if err != nil {
 		a.siteError(w, err)
 		return

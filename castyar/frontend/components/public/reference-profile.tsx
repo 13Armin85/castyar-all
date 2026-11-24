@@ -267,7 +267,10 @@ function ProfileSpecs({
   }
   if (s.group === "acting")
     rows.push(
-      ["قد", t.appearance?.height ? fa(t.appearance.height) + " سانتی‌متر" : "—"],
+      [
+        "قد",
+        t.appearance?.height ? fa(t.appearance.height) + " سانتی‌متر" : "—",
+      ],
       ["رنگ مو", t.appearance?.hair || "—"],
       ["رنگ چشم", t.appearance?.eyes || "—"],
       [
@@ -717,7 +720,12 @@ export function ReferenceProfile({
                       prefetch={false}
                       className="chip"
                       key={x.id}
-                      href={"/talent/" + t.id + "?group=" + x.group}
+                      href={
+                        "/talent/" +
+                        (t.publicHandle || t.id) +
+                        "?group=" +
+                        x.group
+                      }
                     >
                       {x.roles?.[0] ||
                         x.role ||
@@ -905,7 +913,7 @@ export function ReferenceProfile({
                 <Link
                   prefetch={false}
                   key={x.id}
-                  href={"/art-group/" + x.id}
+                  href={"/art-group/" + (x.publicHandle || x.id)}
                   className="mem"
                 >
                   <img src={x.cover} alt="" />
@@ -971,7 +979,9 @@ export function ReferenceProfile({
                   <Link
                     prefetch={false}
                     href={
-                      "/talent/" + x.id + (match ? "?group=" + match.group : "")
+                      "/talent/" +
+                      (x.publicHandle || x.id) +
+                      (match ? "?group=" + match.group : "")
                     }
                     key={x.id}
                   >

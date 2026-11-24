@@ -39,6 +39,9 @@ const selectors = [
   ".upsell-side",
   ".sim",
   ".sim small",
+  ".mem",
+  ".mem b",
+  ".mem small",
   ".plan-tag",
   ".pf-acts .btn",
   ".s-header-in",
@@ -68,7 +71,9 @@ async function measure(page) {
               color: s.color,
               display: s.display,
               grid: s.gridTemplateColumns,
-              ...(el.matches(".pf-main .card,.timeline,.sim small,.upsell-side")
+              ...(el.matches(
+                ".pf-head h1,.pf-main .card,.timeline,.sim small,.upsell-side,.mem b,.mem small",
+              )
                 ? { text: el.innerText.replace(/\s/g, "") }
                 : {}),
             };
@@ -76,6 +81,26 @@ async function measure(page) {
         ]),
       ),
     selectors,
+  );
+}
+function sameCSSValue(key, a, b) {
+  if (a === b) return true;
+  if (
+    !["margin", "padding", "gap", "grid", "lineHeight", "fontSize"].includes(
+      key,
+    )
+  )
+    return false;
+  // Chromium can distribute auto margins 1/64 px differently between the
+  // source HTML and React's inline nodes. Keep real style changes detectable.
+  const numbers = /-?\d+(?:\.\d+)?/g;
+  if (a.replace(numbers, "#") !== b.replace(numbers, "#")) return false;
+  const x = a.match(numbers)?.map(Number) || [],
+    y = b.match(numbers)?.map(Number) || [];
+  return (
+    x.length > 0 &&
+    x.length === y.length &&
+    x.every((n, i) => Math.abs(n - y[i]) <= 0.05)
   );
 }
 let browser;
@@ -92,7 +117,9 @@ let browser;
   }
   await api.close();
   const results = [];
-  for (const width of (process.env.AUDIT_WIDTHS || '1440,390').split(',').map(Number)) {
+  for (const width of (process.env.AUDIT_WIDTHS || "1440,390")
+    .split(",")
+    .map(Number)) {
     const context = await browser.newContext({
       viewport: { width, height: 1000 },
       reducedMotion: "reduce",
@@ -114,14 +141,21 @@ let browser;
     // Align only server-dependent data, never markup, classes or styles.
     await ref.evaluate((ps) => {
       TALENTS.forEach((t, i) => {
-        t.name = ps[i].name;
         t.verified = ps[i].verified;
         t.views = ps[i].views;
         t.invites = ps[i].invites;
         t.available = ps[i].available;
       });
     }, profiles);
-    for (let i = 0; i < Math.min(fixtures.length, Number(process.env.AUDIT_LIMIT || fixtures.length)); i++) {
+    for (
+      let i = 0;
+      i <
+      Math.min(
+        fixtures.length,
+        Number(process.env.AUDIT_LIMIT || fixtures.length),
+      );
+      i++
+    ) {
       const t = fixtures[i],
         p = profiles[i];
       for (const specialty of t.specialties) {
@@ -131,13 +165,6 @@ let browser;
             : specialty.group === "manager"
               ? "talent_agent"
               : specialty.group;
-        await ref.evaluate(
-          ({ id, groups }) => {
-            ART_GROUPS.length = 0;
-            for (const g of groups) ART_GROUPS.push({ ...g, members: [id] });
-          },
-          { id: t.id, groups: p.memberOf || [] },
-        );
         await ref.goto(
           reference + "/#/talent/" + t.id + "?group=" + specialty.group,
           {
@@ -189,7 +216,7 @@ let browser;
                     reference: x,
                     actual: y,
                   });
-              } else if (x !== y)
+              } else if (!sameCSSValue(key, x, y))
                 differences.push({ selector, n, key, reference: x, actual: y });
             }
         }

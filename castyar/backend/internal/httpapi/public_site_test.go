@@ -217,4 +217,49 @@ func TestPublicSiteDatabase(t *testing.T) {
 	if portfolio, e := app.siteReferencePortfolio(ctx, "mock_artist_901"); e != nil || portfolio == nil || portfolio.Image != "/site/img/hero.webp" {
 		t.Fatal("bound reference not returned", e)
 	}
+	// Source slugs resolve through the operator-owned identity binding, while
+	// visibility, expiry, verification and account handles remain authoritative.
+	exec(`UPDATE site_content SET data=jsonb_set(data,'{portfolio}',data->'portfolio'||'{"id":"reference-test-artist","name":"Reference artist","verified":true}'::jsonb) WHERE slug='mock-profile-mock_artist_901'`)
+	check(call(app.publicTalent, "GET", "/", "", 0, "handle", "reference-test-artist"), 404)
+	exec(`UPDATE site_publication SET profile_visible=true WHERE profile_id=$1`, owner)
+	w = call(app.publicTalent, "GET", "/", "", 0, "handle", "reference-test-artist")
+	check(w, 200)
+	var reference map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &reference); err != nil {
+		t.Fatal(err)
+	}
+	if reference["id"] != "mock_artist_901" || reference["publicHandle"] != "reference-test-artist" || reference["name"] != "Reference artist" || reference["verified"] != false {
+		t.Fatal("invalid reference projection", reference)
+	}
+	exec(`UPDATE site_content SET data=jsonb_set(data,'{identityId}','"different-identity"') WHERE slug='mock-profile-mock_artist_901'`)
+	check(call(app.publicTalent, "GET", "/", "", 0, "handle", "reference-test-artist"), 404)
+	exec(`UPDATE site_content SET data=jsonb_set(data,'{identityId}',to_jsonb($1::text)) WHERE slug='mock-profile-mock_artist_901'`, identity)
+
+	groupOwner := uid("Reference group")
+	var groupIdentity string
+	if err := db.QueryRow(ctx, `UPDATE profiles SET handle='mock_group_901',plan='silver',plan_expires_at=now()+interval '2 days' WHERE id=$1 RETURNING identity_user_id::text`, groupOwner).Scan(&groupIdentity); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO art_groups(profile_id,name,year,topic,city,status) VALUES($1,'Reference group',1400,'Theater','Tehran','approved')`, groupOwner)
+	exec(`INSERT INTO site_publication(profile_id,profile_visible,group_visible) VALUES($1,false,true) ON CONFLICT(profile_id) DO UPDATE SET group_visible=true,profile_visible=false`, groupOwner)
+	exec(`INSERT INTO art_group_members(profile_id,member_profile_id,name,pid,position) VALUES($1,$2,'Reference artist','mock_artist_901',0)`, groupOwner, owner)
+	exec(`INSERT INTO site_content(kind,slug,title,data,published) VALUES('config','mock-group-mock_group_901','Reference group',jsonb_build_object('identityId',$1::text,'group','{"id":"reference-test-group","cover":"/site/img/jobs/call-31.webp","gallery":[31,6]}'::jsonb),true)`, groupIdentity)
+	w = call(app.publicTalent, "GET", "/", "", 0, "handle", "reference-test-artist")
+	check(w, 200)
+	if !strings.Contains(w.Body.String(), `"publicHandle":"reference-test-group"`) {
+		t.Fatal("source membership omitted", w.Body)
+	}
+	w = call(app.publicGroup, "GET", "/", "", 0, "handle", "reference-test-group")
+	check(w, 200)
+	if err := json.Unmarshal(w.Body.Bytes(), &reference); err != nil {
+		t.Fatal(err)
+	}
+	if reference["memberCount"] != float64(1) || len(reference["gallery"].([]any)) != 2 || reference["cover"] != "/site/img/jobs/call-31.webp" {
+		t.Fatal("reference group projection", reference)
+	}
+	exec(`UPDATE site_publication SET group_visible=false WHERE profile_id=$1`, groupOwner)
+	check(call(app.publicGroup, "GET", "/", "", 0, "handle", "reference-test-group"), 404)
+	exec(`UPDATE site_publication SET group_visible=true WHERE profile_id=$1`, groupOwner)
+	exec(`UPDATE profiles SET plan_expires_at=now()-interval '1 day' WHERE id=$1`, groupOwner)
+	check(call(app.publicGroup, "GET", "/", "", 0, "handle", "reference-test-group"), 404)
 }

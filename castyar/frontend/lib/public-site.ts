@@ -115,6 +115,7 @@ export interface SiteTalent {
   weeklyViews?: number;
   invites?: number;
   id: string;
+  publicHandle?: string;
   name: string;
   city: string;
   gender: string;
@@ -140,6 +141,7 @@ export interface SiteTalent {
   imdb?: string;
   memberOf?: {
     id: string;
+    publicHandle?: string;
     name: string;
     topic: string;
     city: string;
@@ -178,6 +180,7 @@ export interface SiteCall {
 }
 export interface SiteGroup {
   id: string;
+  publicHandle?: string;
   name: string;
   topic: string;
   city: string;
@@ -189,7 +192,13 @@ export interface SiteGroup {
   memberCount: number;
   contactShared: boolean;
   gallery?: SiteMedia[];
-  members?: { id: string; name: string; city: string; role: string }[];
+  members?: {
+    id: string;
+    publicHandle?: string;
+    name: string;
+    city: string;
+    role: string;
+  }[];
 }
 export interface SiteContent {
   registrationOpen: boolean;

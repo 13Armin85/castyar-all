@@ -125,7 +125,7 @@ function Talent({
         prefetch={false}
         className="t-photo"
         href={
-          siteDetailLink("talent", t.id) +
+          siteDetailLink("talent", t.publicHandle || t.id) +
           (spec ? "?group=" + encodeURIComponent(spec.group) : "")
         }
       >
@@ -239,7 +239,7 @@ function Group({ g, index }: { g: SiteGroup; index: number }) {
   return (
     <Link
       prefetch={false}
-      href={siteDetailLink("group", g.id)}
+      href={siteDetailLink("group", g.publicHandle || g.id)}
       className="gr-card reveal"
       style={delay(index)}
     >

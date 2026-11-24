@@ -116,7 +116,7 @@ export function TalentCard({
       <Link
         prefetch={false}
         href={
-          siteDetailLink("talent", t.id) +
+          siteDetailLink("talent", t.publicHandle || t.id) +
           (spec ? "?group=" + encodeURIComponent(spec.group) : "")
         }
         className="t-photo"

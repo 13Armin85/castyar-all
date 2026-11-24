@@ -43,6 +43,7 @@ type GroupDetail = Omit<SiteGroup, "members"> & {
   instagram?: string;
   members?: {
     id: string;
+    publicHandle?: string;
     name: string;
     city: string;
     role: string;
@@ -500,7 +501,9 @@ export async function PublicReferenceGroup({ handle }: { handle: string }) {
                 {g.members?.map((m) => (
                   <Link
                     prefetch={false}
-                    href={"/talent/" + encodeURIComponent(m.id)}
+                    href={
+                      "/talent/" + encodeURIComponent(m.publicHandle || m.id)
+                    }
                     className="mem"
                     key={m.id}
                   >

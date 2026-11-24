@@ -72,7 +72,7 @@ func (a *Application) publicCall(w http.ResponseWriter, r *http.Request) {
 }
 
 const siteGroupVisible = ` v.group_visible AND g.status='approved' AND castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') `
-const siteGroupJSON = `jsonb_build_object('id',p.handle,'name',g.name,'topic',g.topic,'city',g.city,'year',g.year,'travel',g.travel,'about',v.group_bio,'works',v.group_works,'memberCount',1+(SELECT count(*) FROM art_group_members gm WHERE gm.profile_id=p.id),'cover',COALESCE((SELECT '/api/v1/public/media/'||media_id FROM art_group_media WHERE profile_id=p.id AND kind='cover' ORDER BY position LIMIT 1),'/site/img/group-theater.webp'),'createdAt',g.updated_at,'instagram',g.instagram,'contactShared',v.share_contact)`
+const siteGroupJSON = `jsonb_build_object('id',p.handle,'publicHandle',COALESCE(` + siteGroupReference + `->>'id',p.handle),'name',g.name,'topic',g.topic,'city',g.city,'year',g.year,'travel',g.travel,'about',v.group_bio,'works',v.group_works,'memberCount',CASE WHEN ` + siteGroupReference + ` IS NOT NULL THEN 0 ELSE 1 END+(SELECT count(*) FROM art_group_members gm WHERE gm.profile_id=p.id),'cover',COALESCE(` + siteGroupReference + `->>'cover',(SELECT '/api/v1/public/media/'||media_id FROM art_group_media WHERE profile_id=p.id AND kind='cover' ORDER BY position LIMIT 1),'/site/img/group-theater.webp'),'createdAt',g.updated_at,'instagram',g.instagram,'contactShared',v.share_contact)`
 
 func (a *Application) siteGroups(ctx context.Context, r *http.Request) (sitePage, error) {
 	page, size, err := sitePaging(r)
@@ -99,7 +99,11 @@ func (a *Application) publicGroups(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 func (a *Application) publicGroup(w http.ResponseWriter, r *http.Request) {
-	handle := normalizeHandle(chi.URLParam(r, "handle"))
+	handle, err := a.siteReferenceHandle(r.Context(), "group", chi.URLParam(r, "handle"))
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
 	items, err := siteJSONRows(r.Context(), a.db, `SELECT `+siteGroupJSON+` FROM art_groups g JOIN profiles p ON p.id=g.profile_id JOIN site_publication v ON v.profile_id=p.id WHERE p.handle=$1 AND `+siteGroupVisible, handle)
 	if err != nil {
 		a.siteError(w, err)
@@ -110,7 +114,7 @@ func (a *Application) publicGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item := items[0]
-	item["members"], err = siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('id',member.handle,'name',btrim(pa.first_name||' '||pa.last_name),'city',pa.city,'img',COALESCE((SELECT '/api/v1/public/media/'||sm.media_id FROM specialty_media sm JOIN specialties spec ON spec.id=sm.specialty_id WHERE spec.profile_id=member.id AND spec.status='submitted' AND spec.review_status='active' AND sm.kind='images' AND (castyar_effective_plan(member.plan,member.plan_expires_at) IN('silver','gold') OR spec.id=(SELECT min(id) FROM specialties WHERE profile_id=member.id AND status='submitted' AND review_status='active')) ORDER BY sm.position LIMIT 1),''),'role',CASE WHEN member.id=owner.id THEN 'سرپرست گروه' ELSE 'عضو گروه' END) FROM profiles owner JOIN profiles member ON member.id=owner.id OR EXISTS(SELECT 1 FROM art_group_members gm WHERE gm.profile_id=owner.id AND gm.member_profile_id=member.id) JOIN profile_accounts pa ON pa.profile_id=member.id JOIN site_publication mv ON mv.profile_id=member.id WHERE owner.handle=$1 AND mv.profile_visible AND EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=member.id AND s.status='submitted' AND s.review_status='active') ORDER BY member.id`, handle)
+	item["members"], err = siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('id',member.handle,'publicHandle',COALESCE(ref.data->>'id',member.handle),'name',COALESCE(ref.data->>'name',btrim(pa.first_name||' '||pa.last_name)),'city',pa.city,'img',COALESCE(ref.data->>'img',(SELECT '/api/v1/public/media/'||sm.media_id FROM specialty_media sm JOIN specialties spec ON spec.id=sm.specialty_id WHERE spec.profile_id=member.id AND spec.status='submitted' AND spec.review_status='active' AND sm.kind='images' AND (castyar_effective_plan(member.plan,member.plan_expires_at) IN('silver','gold') OR spec.id=(SELECT min(id) FROM specialties WHERE profile_id=member.id AND status='submitted' AND review_status='active')) ORDER BY sm.position LIMIT 1),''),'role',CASE WHEN member.id=owner.id THEN 'سرپرست گروه' ELSE 'عضو گروه' END) FROM profiles owner JOIN profiles member ON member.id=owner.id OR EXISTS(SELECT 1 FROM art_group_members gm WHERE gm.profile_id=owner.id AND gm.member_profile_id=member.id) JOIN profile_accounts pa ON pa.profile_id=member.id JOIN site_publication mv ON mv.profile_id=member.id LEFT JOIN LATERAL(SELECT c.data->'portfolio' AS data FROM site_content c WHERE c.kind='config' AND c.slug='mock-profile-'||member.handle AND c.published AND NOT c.is_example AND member.handle LIKE 'mock_artist_%' AND c.data->>'identityId'=member.identity_user_id::text) ref ON true WHERE owner.handle=$1 AND mv.profile_visible AND EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=member.id AND s.status='submitted' AND s.review_status='active') ORDER BY member.id`, handle)
 	if err != nil {
 		a.siteError(w, err)
 		return
@@ -119,6 +123,12 @@ func (a *Application) publicGroup(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.siteError(w, err)
 		return
+	}
+	if gallery, err := a.siteReferenceGroupGallery(r.Context(), handle); err != nil {
+		a.failure(w, err)
+		return
+	} else if gallery != nil {
+		item["gallery"] = gallery
 	}
 	a.siteView(r, "group", handle)
 	writeJSON(w, 200, item)

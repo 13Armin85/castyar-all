@@ -1,6 +1,6 @@
 import { ReferenceProfile } from "./reference-profile";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   publicSiteGet,
   getSiteConfig,
@@ -276,6 +276,23 @@ export async function PublicTalent({
   } catch (e) {
     if (e instanceof PublicSiteError && e.status === 404) notFound();
     return <SiteUnavailable />;
+  }
+  const canonical = t.publicHandle || t.id;
+  if (handle !== canonical) {
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      for (const item of Array.isArray(value)
+        ? value
+        : value == null
+          ? []
+          : [value])
+        search.append(key, item);
+    }
+    redirect(
+      "/talent/" +
+        encodeURIComponent(canonical) +
+        (search.size ? "?" + search.toString() : ""),
+    );
   }
   const selected = typeof query.group === "string" ? query.group : undefined;
   const group =
