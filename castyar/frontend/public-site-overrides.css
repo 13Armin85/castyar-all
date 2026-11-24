@@ -1,6 +1,10 @@
-html[data-site="public"] .reveal {
+/* Public content must remain readable before hydration and without observers.
+   Match the minimal reference theme's specificity, including its blur rule. */
+html[data-site="public"] .reveal,
+html[data-site="public"][data-design="minimal"] .reveal {
   opacity: 1;
   transform: none;
+  filter: none;
 }
 html[data-site="public"] .site-detail-grid {
   display: grid;
