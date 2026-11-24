@@ -17,10 +17,12 @@ import {
   siteNumber,
   type SiteContent,
   type SiteMedia,
+  type SiteConfig,
 } from "@/lib/public-site";
 import { useApp } from "../app-provider";
 import { Dialog } from "../dialog";
 import { Icon } from "../icon";
+import { ReferenceGate, type ProfileGate } from "./reference-gate";
 
 export function SitePhoto({
   src,
@@ -50,14 +52,30 @@ const Actions = createContext<{
   saved: Set<string>;
   save: (kind: string, target: string) => Promise<void>;
   notify: (message: string) => void;
-}>({ saved: new Set(), save: async () => {}, notify: () => {} });
-export function SiteActionsProvider({ children }: { children: ReactNode }) {
+  showGate: (gate: ProfileGate) => void;
+}>({
+  saved: new Set(),
+  save: async () => {},
+  notify: () => {},
+  showGate: () => {},
+});
+export function useProfileGate() {
+  return useContext(Actions).showGate;
+}
+export function SiteActionsProvider({
+  children,
+  config,
+}: {
+  children: ReactNode;
+  config: SiteConfig | null;
+}) {
   const app = useApp(),
     router = useRouter(),
     path = usePathname();
   const [saved, setSaved] = useState(new Set<string>()),
     [message, setMessage] = useState("");
   const generation = useRef(0);
+  const [gate, setGate] = useState<ProfileGate | null>(null);
   useEffect(() => {
     const id = ++generation.current;
     if (app.phase !== "ready") {
@@ -80,6 +98,10 @@ export function SiteActionsProvider({ children }: { children: ReactNode }) {
   }, [message]);
   const save = async (kind: string, target: string) => {
     if (app.phase !== "ready") {
+      if (kind === "talent") {
+        setGate({ need: "login", context: "ذخیره پروفایل‌ها" });
+        return;
+      }
       router.push("/login?next=" + encodeURIComponent(path));
       return;
     }
@@ -105,9 +127,15 @@ export function SiteActionsProvider({ children }: { children: ReactNode }) {
         saved: app.phase === "ready" ? saved : new Set(),
         save,
         notify: setMessage,
+        showGate: setGate,
       }}
     >
       {children}
+      <ReferenceGate
+        gate={gate}
+        config={config}
+        onClose={() => setGate(null)}
+      />
       {message && (
         <div className="site-feedback" role="status">
           <Icon name="info" />
@@ -149,7 +177,7 @@ export function SaveButton({
       type="button"
       className={
         full
-          ? `btn ${active ? "is-saved" : ""}`
+          ? `btn btn-lg ${active ? "is-saved" : ""}`
           : `t-save ${active ? "on" : ""}`
       }
       aria-label={`${active ? onLabel : label} ${name}`}
@@ -207,7 +235,7 @@ export function InviteButton({
   label?: string;
 }) {
   const { app, authenticate } = useAuthenticatedAction(),
-    { notify } = useContext(Actions);
+    { notify, showGate } = useContext(Actions);
   const [open, setOpen] = useState(false),
     [calls, setCalls] = useState<InvitationCall[] | null>(null),
     [selected, setSelected] = useState(0),
@@ -249,6 +277,10 @@ export function InviteButton({
       <button
         className="btn btn-accent btn-lg"
         onClick={() => {
+          if (app.phase !== "ready" || !allowed) {
+            showGate({ need: "gold", context: `دعوت ${name} به فراخوان` });
+            return;
+          }
           if (!authenticate()) return;
           setOpen(true);
           if (allowed) void load();

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { fa } from "@/lib/content";
 import { usePathname } from "next/navigation";
 import {
   completeReferencePortfolio,
@@ -14,6 +15,7 @@ import {
   SaveButton,
   ShareButton,
   SitePhoto,
+  useProfileGate,
 } from "./site-actions";
 import { PlanTag } from "./site-ui";
 import {
@@ -228,7 +230,7 @@ function ProfileSpecs({
   const rows: [string, string][] = [
     ["نقش", s.roles?.join("، ") || s.role || g?.name || "—"],
     ["شهر فعالیت", t.city || "—"],
-    ["سطح تجربه", beginner ? "علاقه‌مند" : "باتجربه"],
+    ["سطح تجربه", beginner ? "علاقمند" : "باتجربه"],
   ];
   if (t.referencePortfolio) {
     const fields: Record<string, [string, string]> = {
@@ -265,7 +267,7 @@ function ProfileSpecs({
   }
   if (s.group === "acting")
     rows.push(
-      ["قد", t.appearance?.height ? t.appearance.height + " سانتی‌متر" : "—"],
+      ["قد", t.appearance?.height ? fa(t.appearance.height) + " سانتی‌متر" : "—"],
       ["رنگ مو", t.appearance?.hair || "—"],
       ["رنگ چشم", t.appearance?.eyes || "—"],
       [
@@ -422,6 +424,7 @@ function ReferenceDemoReel({ image, name }: { image: string; name: string }) {
   const app = useApp(),
     path = usePathname(),
     [open, setOpen] = useState(false);
+  const showGate = useProfileGate();
   return (
     <>
       <section className="card box reveal">
@@ -432,7 +435,13 @@ function ReferenceDemoReel({ image, name }: { image: string; name: string }) {
         <button
           className="reel"
           style={{ width: "100%" }}
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            if (app.phase !== "ready") {
+              showGate({ need: "login", context: "تماشای شوریل " + name });
+              return;
+            }
+            setOpen(true);
+          }}
         >
           <img src={image} alt="" />
           {app.phase !== "ready" && (
@@ -659,7 +668,7 @@ export function ReferenceProfile({
           <div className="pf-role">
             {s.roles?.join("، ") || s.role || g?.name} · {g?.name}{" "}
             <span className="chip pf-level">
-              {beginner ? "علاقه‌مند" : "باتجربه"}
+              {beginner ? "علاقمند" : "باتجربه"}
             </span>
           </div>
           <div className="pf-facts">
@@ -790,7 +799,7 @@ export function ReferenceProfile({
             />
           ))}
           <ProfileSpecs
-            key={s.id + "specs"}
+            key={t.id + "specs"}
             talent={t}
             specialty={s}
             config={config}
@@ -925,16 +934,27 @@ export function ReferenceProfile({
                   ? "با پلن طلایی فراخوان ثبت کنید و هنرمندان را مستقیم دعوت کنید."
                   : "تخصص‌ها و تصاویرتان را اضافه کنید تا در لیست هنرمندان دیده شوید."}
               </p>
-              <Link
-                prefetch={false}
-                href={app.phase === "ready" ? "/membership" : "/login"}
-                className="btn btn-accent"
-              >
-                <Icon name="user-round-plus" />
-                {app.phase === "ready"
-                  ? "ارتقای پروفایل"
-                  : "ساخت پروفایل رایگان"}
-              </Link>
+              {app.me?.plan === "silver" ? (
+                <button
+                  className="btn btn-accent"
+                  disabled={!config.paymentAvailable}
+                  onClick={() => location.assign("/membership")}
+                >
+                  <Icon name="arrow-up-left" />
+                  ارتقا به طلایی
+                </button>
+              ) : (
+                <Link
+                  prefetch={false}
+                  href={app.phase === "ready" ? "/membership" : "/login"}
+                  className="btn btn-accent"
+                >
+                  <Icon name="user-round-plus" />
+                  {app.phase === "ready"
+                    ? "ارتقای پروفایل"
+                    : "ساخت پروفایل رایگان"}
+                </Link>
+              )}
             </div>
           )}
           <section className="card box">
@@ -943,18 +963,29 @@ export function ReferenceProfile({
               پروفایل‌های مشابه
             </h3>
             <div className="sim">
-              {similar.map((x) => (
-                <Link prefetch={false} href={"/talent/" + x.id} key={x.id}>
-                  <SitePhoto src={x.img} alt={x.name} />
-                  <span>
-                    <b>{x.name}</b>
-                    <small>
-                      {x.specialties[0]?.role} · {x.city}
-                    </small>
-                  </span>
-                  {x.plan !== "free" && <PlanTag plan={x.plan} />}
-                </Link>
-              ))}
+              {similar.map((x) => {
+                const match =
+                  x.specialties.find((item) => item.group === s.group) ||
+                  x.specialties[0];
+                return (
+                  <Link
+                    prefetch={false}
+                    href={
+                      "/talent/" + x.id + (match ? "?group=" + match.group : "")
+                    }
+                    key={x.id}
+                  >
+                    <SitePhoto src={x.img} alt={x.name} />
+                    <span>
+                      <b>{x.name}</b>
+                      <small>
+                        {match?.role} · {x.city}
+                      </small>
+                    </span>
+                    {x.plan !== "free" && <PlanTag plan={x.plan} />}
+                  </Link>
+                );
+              })}
             </div>
           </section>
         </aside>

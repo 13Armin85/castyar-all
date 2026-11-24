@@ -1,6 +1,7 @@
 "use client";
 import { ReferenceInteractions } from "./reference-interactions";
 import Link from "next/link";
+import { DEFAULT_AVATAR } from "@/lib/content";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -295,32 +296,53 @@ export function PublicSiteShell({
   const auth =
     app.phase === "ready" ? (
       <>
+        {app.me?.plan !== "gold" && (
+          <Link
+            prefetch={false}
+            href="/membership"
+            className="btn btn-sm hide-sm"
+          >
+            <Icon name="crown" />
+            ارتقا
+          </Link>
+        )}
         <Link
           prefetch={false}
           href="/dashboard"
-          className="btn btn-sm site-account-link"
+          className="s-user"
+          title="ورود به پنل کاربری"
         >
-          <Icon name="user-round" />
-          <span>{app.account.first || "پنل من"}</span>
-        </Link>
-        <Link
-          prefetch={false}
-          href="/saved"
-          className="icon-btn"
-          aria-label="ذخیره‌شده‌های من"
-        >
-          <Icon name="heart" />
+          <img src={app.profile.avatar || DEFAULT_AVATAR} alt="" />
+          <span className="hide-sm">
+            {[app.account.first, app.account.last].filter(Boolean).join(" ") ||
+              "پنل من"}
+          </span>
+          <span
+            className={`plan-tag plan-${app.me?.plan === "gold" ? "gold" : app.me?.plan === "silver" ? "silver" : "free"}`}
+          >
+            {app.me?.plan === "gold"
+              ? "طلایی"
+              : app.me?.plan === "silver"
+                ? "نقره‌ای"
+                : "رایگان"}
+          </span>
         </Link>
       </>
     ) : (
-      <Link prefetch={false} href="/login" className="btn btn-accent btn-sm">
-        <Icon name="log-in" />
-        ورود / ثبت‌نام
-      </Link>
+      <>
+        <Link prefetch={false} href="/login" className="btn btn-ghost">
+          ورود
+        </Link>
+        <Link prefetch={false} href="/login" className="btn btn-accent">
+          <Icon name="sparkles" />
+          <span className="hide-sm">ثبت‌نام رایگان</span>
+          <span className="show-sm">ثبت‌نام</span>
+        </Link>
+      </>
     );
   return (
-    <SiteActionsProvider key={app.me?.userId || "guest"}>
-      <ReferenceInteractions/>
+    <SiteActionsProvider key={app.me?.userId || "guest"} config={config}>
+      <ReferenceInteractions />
       <div className="public-site">
         <a className="site-skip-link" href="#site-main">
           رفتن به محتوای اصلی
@@ -423,7 +445,11 @@ export function PublicSiteShell({
                         >
                           <Icon name={icon} />
                         </a>
-                      ) : null;
+                      ) : (
+                        <a key={key} aria-label={key} aria-disabled="true">
+                          <Icon name={icon} />
+                        </a>
+                      );
                     })}
                   </div>
                 </div>
@@ -463,7 +489,7 @@ export function PublicSiteShell({
                     درباره ما
                   </Link>
                   <Link prefetch={false} href="/about#privacy">
-                    حریم خصوصی و قوانین
+                    قوانین و حریم خصوصی
                   </Link>
                   <Link prefetch={false} href="/about#contact">
                     تماس با پشتیبانی
@@ -474,7 +500,7 @@ export function PublicSiteShell({
                 </div>
               </div>
               <div className="s-foot-bottom">
-                <span>© کست‌یار · از تست تا پرده</span>
+                <span>© ۱۴۰۵ کست‌یار · نسخه نمایشی (پروتوتایپ)</span>
               </div>
             </div>
           </footer>
@@ -500,7 +526,32 @@ export function PublicSiteShell({
           </button>
         </div>
         {nav(true)}
-        <div className="s-drawer-foot">{auth}</div>
+        <div className="s-drawer-foot">
+          {app.phase === "ready" ? (
+            <Link
+              prefetch={false}
+              href="/dashboard"
+              className="btn btn-accent btn-lg"
+            >
+              <Icon name="layout-grid" />
+              پنل کاربری
+            </Link>
+          ) : (
+            <>
+              <Link
+                prefetch={false}
+                href="/login"
+                className="btn btn-accent btn-lg"
+              >
+                <Icon name="sparkles" />
+                ثبت‌نام رایگان
+              </Link>
+              <Link prefetch={false} href="/login" className="btn btn-lg">
+                ورود
+              </Link>
+            </>
+          )}
+        </div>
       </Dialog>
       <Dialog
         id="site-search-dialog"

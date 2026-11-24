@@ -17,13 +17,13 @@ import {
 export const stagger = (i: number) => ({ "--i": i % 8 }) as React.CSSProperties;
 export function PlanTag({ plan }: { plan: string }) {
   return (
-    <span className={`plan-tag ${plan}`}>
-      <Icon
-        name={
-          plan === "gold" ? "crown" : plan === "silver" ? "medal" : "user-round"
-        }
-      />
-      {plan === "gold" ? "طلایی" : plan === "silver" ? "نقره‌ای" : "رایگان"}
+    <span className={`plan-tag plan-${plan}`}>
+      {plan !== "free" && <Icon name={plan === "gold" ? "crown" : "medal"} />}
+      {plan === "gold"
+        ? "طلایی"
+        : plan === "silver"
+          ? "نقره‌ای"
+          : "پروفایل رایگان"}
     </span>
   );
 }
@@ -139,7 +139,7 @@ export function TalentCard({
               {spec?.role || group?.name || t.headline}
             </small>
             <span className="t-experience">
-              {spec?.level === "experienced" ? "باتجربه" : "علاقه‌مند"}
+              {spec?.level === "experienced" ? "باتجربه" : "علاقمند"}
             </span>
             {t.specialties.length > 1 && (
               <small className="t-extra">

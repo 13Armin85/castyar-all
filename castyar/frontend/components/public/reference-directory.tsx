@@ -148,7 +148,7 @@ function Talent({
                 config.groups.find((g) => g.id === spec?.group)?.name}
             </small>
             <span className="t-experience">
-              {spec?.level === "experienced" ? "باتجربه" : "علاقه‌مند"}
+              {spec?.level === "experienced" ? "باتجربه" : "علاقمند"}
             </span>
             {extra > 0 && (
               <small className="t-extra">
@@ -514,7 +514,7 @@ export async function PublicReferenceDirectory({
                 name="experience"
                 label="سطح تجربه"
                 options={[
-                  { value: "interested", label: "علاقه‌مند" },
+                  { value: "interested", label: "علاقمند" },
                   { value: "experienced", label: "باتجربه" },
                 ]}
                 value={get(query, "experience") || get(query, "level")}

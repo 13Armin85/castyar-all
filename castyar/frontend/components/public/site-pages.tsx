@@ -284,24 +284,42 @@ export async function PublicTalent({
     "";
   let similar: SiteTalent[] = [];
   try {
-    similar = (
-      await publicSiteGet<SitePage<SiteTalent>>(
-        "/talents?limit=5&group=" + encodeURIComponent(group),
-      )
-    ).items
-      .filter((x) => x.id !== t.id)
-      .slice(0, 4);
-    if (similar.length < 4 && t.city) {
-      const sameCity = await publicSiteGet<SitePage<SiteTalent>>(
-        "/talents?limit=5&city=" + encodeURIComponent(t.city),
+    if (t.referencePortfolio) {
+      const samples = await publicSiteGet<SitePage<SiteTalent>>(
+        "/talents?limit=36&q=" + encodeURIComponent("نمایشی"),
       );
-      for (const candidate of sameCity.items) {
-        if (
-          candidate.id !== t.id &&
-          !similar.some((x) => x.id === candidate.id)
+      similar = samples.items
+        .filter((x) => /^mock_artist_\d+$/.test(x.id))
+        .sort(
+          (a, b) =>
+            Number(a.id.split("_").at(-1)) - Number(b.id.split("_").at(-1)),
         )
-          similar.push(candidate);
-        if (similar.length === 4) break;
+        .filter(
+          (x) =>
+            x.id !== t.id &&
+            (x.city === t.city || x.specialties.some((s) => s.group === group)),
+        )
+        .slice(0, 4);
+    } else {
+      similar = (
+        await publicSiteGet<SitePage<SiteTalent>>(
+          "/talents?limit=5&group=" + encodeURIComponent(group),
+        )
+      ).items
+        .filter((x) => x.id !== t.id)
+        .slice(0, 4);
+      if (similar.length < 4 && t.city) {
+        const sameCity = await publicSiteGet<SitePage<SiteTalent>>(
+          "/talents?limit=5&city=" + encodeURIComponent(t.city),
+        );
+        for (const candidate of sameCity.items) {
+          if (
+            candidate.id !== t.id &&
+            !similar.some((x) => x.id === candidate.id)
+          )
+            similar.push(candidate);
+          if (similar.length === 4) break;
+        }
       }
     }
   } catch {}

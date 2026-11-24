@@ -592,12 +592,6 @@ html[data-site="public"] .opt-list label small {
   html[data-site="public"] .s-auth .icon-btn {
     display: none;
   }
-  html[data-site="public"] .s-header-in {
-    gap: 10px;
-  }
-  html[data-site="public"] .s-actions {
-    gap: 6px;
-  }
   html[data-site="public"] .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -606,13 +600,6 @@ html[data-site="public"] .opt-list label small {
   }
 }
 @media (max-width: 380px) {
-  html[data-site="public"] .s-auth .btn {
-    padding-inline: 9px;
-    font-size: 12px;
-  }
-  html[data-site="public"] .s-actions .s-search-btn {
-    display: none;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-site="public"] * {
