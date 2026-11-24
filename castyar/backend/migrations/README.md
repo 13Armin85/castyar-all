@@ -44,3 +44,9 @@ their age groups, specialty review status and per-media project titles. It
 preserves existing records and seeds the ZIP's 35 explicitly fictional samples.
 Sample deadlines start on migration day and expire normally. See the
 [API contract](../docs/API.md) for discovery and personalization behavior.
+
+`00016_remove_sample_calls.sql` removes those historical fictional calls, so a
+fresh installation ends without seeded opportunities. Sample isolation tests
+create their own fixtures in a disposable database. Operator-imported demo
+profiles, content and media are removed separately with
+`deploy/cleanup-demo-data-ubuntu.py`; real accounts are retained.

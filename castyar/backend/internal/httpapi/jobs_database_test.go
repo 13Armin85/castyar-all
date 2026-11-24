@@ -51,7 +51,12 @@ func TestSampleCallsExcludedDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	var sample int64
-	if err = db.QueryRow(ctx, "SELECT min(id) FROM job_calls WHERE is_sample").Scan(&sample); err != nil {
+	var count int
+	if err = db.QueryRow(ctx, "SELECT count(*) FROM job_calls WHERE is_sample").Scan(&count); err != nil || count != 0 {
+		t.Fatal("fresh migrations must not leave seeded calls")
+	}
+	// Sample isolation is tested with a fixture in this disposable database only.
+	if err = db.QueryRow(ctx, `INSERT INTO job_calls(title,group_key,call_type,city,gender,experience,image_path,closes_on,is_sample,published) VALUES('Sample call','acting','job','Sample city','any','beginner','',CURRENT_DATE+10,true,true) RETURNING id`).Scan(&sample); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = db.Exec(ctx, "INSERT INTO job_invitations(call_id,profile_id) VALUES($1,$2)", sample, owner); err != nil {
@@ -99,7 +104,7 @@ func TestSampleCallsExcludedDatabase(t *testing.T) {
 	if w := call(app.saveCallWorkflow, "POST", "/jobs/1/applications", sample); w.Code != 404 {
 		t.Fatalf("sample application: %d %s", w.Code, w.Body)
 	}
-	if w := call(app.dashboard, "GET", "/dashboard", 0); w.Code != 200 || w.Body.String() != "{\"invitations\":0,\"applications\":0}\n" {
+	if w := call(app.dashboard, "GET", "/dashboard", 0); w.Code != 200 || w.Body.String() != "{\"invitations\":0,\"applications\":0,\"received\":0}\n" {
 		t.Fatalf("sample counters: %d %s", w.Code, w.Body)
 	}
 	var real int64
@@ -110,8 +115,7 @@ func TestSampleCallsExcludedDatabase(t *testing.T) {
 	if w := call(app.getJob, "GET", "/jobs/real", real); w.Code != 200 {
 		t.Fatalf("real detail: %d %s", w.Code, w.Body)
 	}
-	var count int
-	if err = db.QueryRow(ctx, "SELECT count(*) FROM job_calls WHERE is_sample").Scan(&count); err != nil || count != 35 {
-		t.Fatal("sample history was changed")
+	if err = db.QueryRow(ctx, "SELECT count(*) FROM job_calls WHERE is_sample").Scan(&count); err != nil || count != 1 {
+		t.Fatal("sample fixture was changed")
 	}
 }

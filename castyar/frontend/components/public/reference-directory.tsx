@@ -396,6 +396,18 @@ export async function PublicReferenceDirectory({
     calls = kind === "calls",
     groups = kind === "groups",
     academy = kind === "workshop";
+  const filtered = Object.entries(query).some(
+    ([key, value]) => !["page", "sort"].includes(key) && Boolean(value),
+  );
+  const emptyTitle = talents
+    ? "هنوز پروفایل عمومی منتشر نشده"
+    : calls
+      ? "هنوز فراخوان عمومی فعالی منتشر نشده"
+      : groups
+        ? "هنوز گروه هنری منتشر نشده"
+        : academy
+          ? "هنوز کارگاه یا رویدادی منتشر نشده"
+          : "هنوز مطلبی منتشر نشده";
   const heading = talents
     ? "لیست هنرمندان و عوامل"
     : calls
@@ -663,14 +675,18 @@ export async function PublicReferenceDirectory({
           {!page.items.length ? (
             <SiteEmpty
               title={
-                talents
+                !filtered
+                  ? emptyTitle
+                  : talents
                   ? "پروفایلی با این فیلترها پیدا نشد"
                   : calls
                     ? "فراخوانی با این شرایط پیدا نشد"
                     : "موردی برای نمایش نیست"
               }
-              description="فیلترها را کمتر کنید یا همهٔ فیلترها را پاک کنید."
-              href={path}
+              description={filtered
+                ? "فیلترها را کمتر کنید یا همهٔ فیلترها را پاک کنید."
+                : "اطلاعات پس از ثبت، تأیید و انتشار در این بخش نمایش داده می‌شوند."}
+              href={filtered ? path : undefined}
               label="پاک کردن فیلترها"
             />
           ) : (
