@@ -1,11 +1,6 @@
 "use client";
 import Link from "next/link";
-import { fa } from "@/lib/content";
-import { usePathname } from "next/navigation";
-import {
-  completeReferencePortfolio,
-  canonicalReferenceGroup,
-} from "@/lib/reference-portfolio";
+import { request } from "@/lib/api";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../icon";
 import { useApp } from "../app-provider";
@@ -23,7 +18,8 @@ import {
   siteNumber,
   type SiteConfig,
   type SiteMedia,
-  type SiteSpecialty,
+  type SiteTalentProfile,
+  type SiteProfileReel,
   type SiteTalent,
 } from "@/lib/public-site";
 
@@ -48,43 +44,15 @@ function tabsKey(
     root?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
   }
 }
-function ProfileImages({
-  talent: t,
-  specialty: s,
-}: {
-  talent: SiteTalent;
-  specialty: SiteSpecialty;
-}) {
+function ProfileImages({ profile: v }: { profile: SiteTalentProfile }) {
   const uid = useId(),
     [selected, setSelected] = useState(0),
     [lightbox, setLightbox] = useState<{
       items: SiteMedia[];
       index: number;
     } | null>(null);
-  const general = (t.gallery || []).filter(
-    (m) => m.type.startsWith("image/") && m.category === "general",
-  );
-  const personal = (t.gallery || []).filter(
-    (m) =>
-      m.type.startsWith("image/") &&
-      !["general", "awards", "actor_awards"].includes(m.category || "") &&
-      (!m.specialtyId || m.specialtyId === s.id),
-  );
-  const named = new Map<string, SiteMedia[]>();
-  for (const image of personal) {
-    const name = image.galleryName || "گالری تخصصی";
-    named.set(name, [...(named.get(name) || []), image]);
-  }
-  const galleries = [
-    { name: "گالری عمومی", images: general },
-    ...(s.level === "interested" ||
-    (t.referencePortfolio && personal.length === 0)
-      ? []
-      : named.size
-        ? Array.from(named, ([name, images]) => ({ name, images }))
-        : [{ name: "گالری تخصصی", images: personal }]),
-  ];
-  const images = galleries[selected].images;
+  const galleries = v.galleries;
+  const images = galleries[selected]?.images || [];
   const show = (delta: number) =>
     setLightbox((p) =>
       p
@@ -118,7 +86,7 @@ function ProfileImages({
       <section className="card box reveal pf-gallery">
         <h3>
           <Icon name="images" />
-          گالری تصاویر
+          {v.labels.gallery}
           <span className="right">{siteNumber(images.length)} تصویر</span>
         </h3>
         <div
@@ -160,7 +128,7 @@ function ProfileImages({
           ))}
         </div>
         {!images.length && (
-          <p className="pf-spec-note">تصویری در این دسته ثبت نشده است.</p>
+          <p className="pf-spec-note">{v.labels.emptyGallery}</p>
         )}
       </section>
       <Dialog
@@ -174,7 +142,7 @@ function ProfileImages({
       >
         <div className="reference-lightbox-tools">
           <h3 className="sr-only" id={uid + "-title"}>
-            گالری تصاویر
+            {v.labels.gallery}
           </h3>
           <button
             className="icon-btn lb-close"
@@ -214,79 +182,14 @@ function ProfileImages({
     </>
   );
 }
-function ProfileSpecs({
-  talent: t,
-  specialty: s,
-  config,
-}: {
-  talent: SiteTalent;
-  specialty: SiteSpecialty;
-  config: SiteConfig;
-}) {
+function ProfileSpecs({ profile: v }: { profile: SiteTalentProfile }) {
   const uid = useId(),
     [tab, setTab] = useState(0),
-    g = config.groups.find((g) => g.id === s.group),
-    beginner = s.level === "interested";
-  const rows: [string, string][] = [
-    ["نقش", s.roles?.join("، ") || s.role || g?.name || "—"],
-    ["شهر فعالیت", t.city || "—"],
-    ["سطح تجربه", beginner ? "علاقمند" : "باتجربه"],
-  ];
-  if (t.referencePortfolio) {
-    const fields: Record<string, [string, string]> = {
-      acting: [
-        "نوع اجرا",
-        s.role === "مجری" ? "اجرا و گفت‌وگو" : "جلوی دوربین و صحنه",
-      ],
-      directing: ["حوزهٔ کارگردانی", "فیلم کوتاه و مستند"],
-      production: ["حوزهٔ تولید", "سینما و سریال"],
-      writing: ["قالب نوشتاری", "فیلمنامه و نمایشنامه"],
-      image: ["حوزهٔ تصویربرداری", "داستانی و مستند"],
-      editing: ["زمینهٔ تدوین", "مستند و فیلم کوتاه"],
-      sound: ["زمینهٔ کار صوتی", "ضبط صحنه و پس‌تولید"],
-      vfx: ["حوزهٔ جلوه‌های ویژه", "کامپوزیت و موشن‌گرافیک"],
-      costume: ["حوزهٔ طراحی", "لباس صحنه و تصویر"],
-      music: ["حوزهٔ موسیقی", "موسیقی متن و تنظیم"],
-      makeup: ["سبک گریم", "گریم شخصیت و تئاتر"],
-      talent_agent: ["حوزهٔ مدیریت", "برنامه‌ریزی و هماهنگی اجرا"],
-      voice: ["نوع اجرا", "دوبله و روایت داستان"],
-    };
-    const first = beginner
-      ? (["زمینهٔ مورد علاقه", s.interests?.[0] || s.role || ""] as [
-          string,
-          string,
-        ])
-      : fields[s.group];
-    if (first) rows.unshift(first);
-    if (s.group === "voice")
-      rows.push(
-        ["نوع صدا", t.gender === "female" ? "زنانه" : "مردانه"],
-        ["بازهٔ صدا", t.gender === "female" ? "میانه تا زیر" : "بم تا میانه"],
-        ["زبان اجرا", t.languages?.[0] || ""],
-      );
-  }
-  if (s.group === "acting")
-    rows.push(
-      [
-        "قد",
-        t.appearance?.height ? fa(t.appearance.height) + " سانتی‌متر" : "—",
-      ],
-      ["رنگ مو", t.appearance?.hair || "—"],
-      ["رنگ چشم", t.appearance?.eyes || "—"],
-      [
-        "جنسیت",
-        t.gender === "female" ? "زن" : t.gender === "male" ? "مرد" : "—",
-      ],
-    );
-  for (const [key, values] of Object.entries(s.filters || {}))
-    if (values.length) rows.push([key, values.join("، ")]);
-  const langs = s.languages?.length ? s.languages : t.languages || [],
-    skills =
-      beginner && s.interests?.length
-        ? s.interests
-        : s.skills?.length
-          ? s.skills
-          : t.skills || [];
+    rows = v.specifications,
+    langs = v.languages,
+    skills = v.skills,
+    beginner = v.beginner,
+    g = { name: v.groupName, icon: v.groupIcon };
   const panels = [
     <dl className="pf-spec-rows" key="general">
       {rows.map(([label, text]) => (
@@ -306,7 +209,7 @@ function ProfileSpecs({
     </ul>,
     skills.length ? (
       <div key="skills">
-        {beginner && <p className="pf-spec-note">زمینه‌های مورد علاقه</p>}
+        {beginner && <p className="pf-spec-note">{v.labels.interests}</p>}
         <ul className="pf-spec-tags">
           {skills.map((l) => (
             <li className="chip" key={l}>
@@ -317,32 +220,35 @@ function ProfileSpecs({
       </div>
     ) : (
       <p className="pf-spec-note" key="empty">
-        مهارتی برای این تخصص ثبت نشده است.
+        {v.labels.emptySkills}
       </p>
     ),
   ];
   return (
     <section className="card box reveal pf-spec-box">
       <h3>
-        <Icon name={s.group === "acting" ? "ruler" : g?.icon || "sparkles"} />
-        مشخصات<span className="right pf-spec-context">{g?.name}</span>
+        <Icon name={v.group === "acting" ? "ruler" : g.icon} />
+        {v.labels.specifications}
+        <span className="right pf-spec-context">{g?.name}</span>
       </h3>
       <div className="pf-spec-tabs" role="tablist" aria-label="بخش‌های مشخصات">
-        {["مشخصات عمومی", "زبان و لهجه", "مهارت‌ها"].map((label, i) => (
-          <button
-            key={label}
-            type="button"
-            role="tab"
-            id={uid + "-tab" + i}
-            aria-selected={tab === i}
-            aria-controls={uid + "-panel" + i}
-            tabIndex={tab === i ? 0 : -1}
-            onClick={() => setTab(i)}
-            onKeyDown={(e) => tabsKey(e, i, 3, setTab)}
-          >
-            {label}
-          </button>
-        ))}
+        {[v.labels.generalTab, v.labels.languagesTab, v.labels.skillsTab].map(
+          (label, i) => (
+            <button
+              key={label}
+              type="button"
+              role="tab"
+              id={uid + "-tab" + i}
+              aria-selected={tab === i}
+              aria-controls={uid + "-panel" + i}
+              tabIndex={tab === i ? 0 : -1}
+              onClick={() => setTab(i)}
+              onKeyDown={(e) => tabsKey(e, i, 3, setTab)}
+            >
+              {label}
+            </button>
+          ),
+        )}
       </div>
       {panels.map((p, i) => (
         <div
@@ -360,133 +266,113 @@ function ProfileSpecs({
     </section>
   );
 }
-function ProfileReel({ media }: { media: SiteMedia }) {
+function ProfileReel({
+  reel,
+  name,
+  labels,
+}: {
+  reel: SiteProfileReel;
+  name: string;
+  labels: Record<string, string>;
+}) {
   const app = useApp(),
-    [open, setOpen] = useState(false);
+    showGate = useProfileGate(),
+    [open, setOpen] = useState(false),
+    [resolved, setResolved] = useState<SiteProfileReel | null>(null),
+    [error, setError] = useState("");
   return (
     <>
       <section className="card box reveal">
         <h3>
           <Icon name="clapperboard" />
-          ویدیوی معرفی (شوریل)
+          {labels.reel}
+          {reel.headingDuration && (
+            <span className="right">{reel.headingDuration}</span>
+          )}
         </h3>
         <button
           className="reel"
           style={{ width: "100%" }}
-          onClick={() => setOpen(true)}
+          onClick={async () => {
+            if (reel.requiresLogin && app.phase !== "ready") {
+              showGate({ need: "login", context: "تماشای شوریل " + name });
+              return;
+            }
+            setResolved(null);
+            setError("");
+            setOpen(true);
+            try {
+              setResolved(
+                reel.resolveUrl
+                  ? await request<SiteProfileReel>(reel.resolveUrl)
+                  : reel,
+              );
+            } catch (err) {
+              setError(
+                err instanceof Error ? err.message : "دریافت ویدیو ممکن نشد",
+              );
+            }
+          }}
         >
-          <video src={media.url} preload="metadata" muted aria-hidden="true" />
-          {app.phase !== "ready" && (
+          <img src={reel.poster} alt="" />
+          {reel.requiresLogin && app.phase !== "ready" && (
             <span className="lock-tag">
               <Icon name="lock" />
-              برای تماشا وارد شوید
+              {labels.reelLogin}
             </span>
           )}
           <span className="play">
             <Icon name="play" />
           </span>
+          {reel.durationLabel && (
+            <span className="dur">{reel.durationLabel}</span>
+          )}
         </button>
       </section>
       <Dialog
-        id={"reel-" + media.id}
+        id={reel.mode === "preview" ? "reference-demo-reel" : "reel-" + reel.id}
         open={open}
         onClose={() => setOpen(false)}
         labelledBy="profile-reel-title"
         closeAttribute="data-close-reel"
         className="modal wide"
       >
-        <div className="modal-head">
-          <h3 id="profile-reel-title">ویدیوی معرفی (شوریل)</h3>
-          <button
-            className="icon-btn"
-            aria-label="بستن"
-            onClick={() => setOpen(false)}
-          >
-            <Icon name="x" />
-          </button>
-        </div>
-        {open &&
-          (app.phase === "ready" ? (
-            <video controls autoPlay className="site-player" src={media.url} />
-          ) : (
-            <div className="modal-body">
-              <Link
-                prefetch={false}
-                href={"/login?next=" + encodeURIComponent(location.pathname)}
-                className="btn btn-accent"
-              >
-                برای تماشا وارد شوید
-              </Link>
-            </div>
-          ))}
-      </Dialog>
-    </>
-  );
-}
-function ReferenceDemoReel({ image, name }: { image: string; name: string }) {
-  const app = useApp(),
-    path = usePathname(),
-    [open, setOpen] = useState(false);
-  const showGate = useProfileGate();
-  return (
-    <>
-      <section className="card box reveal">
-        <h3>
-          <Icon name="clapperboard" />
-          ویدیوی معرفی (شوریل)<span className="right">۱:۴۲</span>
-        </h3>
-        <button
-          className="reel"
-          style={{ width: "100%" }}
-          onClick={() => {
-            if (app.phase !== "ready") {
-              showGate({ need: "login", context: "تماشای شوریل " + name });
-              return;
-            }
-            setOpen(true);
-          }}
-        >
-          <img src={image} alt="" />
-          {app.phase !== "ready" && (
-            <span className="lock-tag">
-              <Icon name="lock" />
-              برای تماشا وارد شوید
-            </span>
-          )}
-          <span className="play">
-            <Icon name="play" />
-          </span>
-          <span className="dur">۰۱:۴۲</span>
-        </button>
-      </section>
-      <Dialog
-        id="reference-demo-reel"
-        open={open}
-        onClose={() => setOpen(false)}
-        labelledBy="reference-demo-reel-title"
-        closeAttribute="data-close-demo-reel"
-        className="modal wide"
-      >
-        {app.phase === "ready" ? (
+        {error ? (
+          <div className="modal-body">
+            <h3 id="profile-reel-title">{labels.reel}</h3>
+            <p role="alert">{error}</p>
+          </div>
+        ) : !resolved ? (
+          <div className="modal-body">
+            <h3 id="profile-reel-title">{labels.reel}</h3>
+            <p role="status">در حال دریافت…</p>
+          </div>
+        ) : resolved.mode === "preview" ? (
           <>
             <div
               className="reel"
               style={{ borderRadius: 0, aspectRatio: "16/9" }}
             >
-              <img src={image} alt="" style={{ filter: "brightness(.8)" }} />
+              <img
+                src={resolved.poster}
+                alt=""
+                style={{ filter: "brightness(.8)" }}
+              />
               <span className="lock-tag">
                 <Icon name="circle-play" />
-                در حال پخش · نسخه نمایشی
+                {labels.demoPlaying}
               </span>
             </div>
             <div className="modal-body">
-              <h3 id="reference-demo-reel-title">شوریل {name} — نسخه نمایشی</h3>
+              <h3 id="profile-reel-title">
+                شوریل {name} — {labels.demoReelSuffix}
+              </h3>
               <div className="progress">
                 <i
                   style={
                     {
                       "--w": "100%",
-                      animationDuration: "12s",
+                      animationDuration: resolved.previewSeconds + "s",
                     } as React.CSSProperties
                   }
                 />
@@ -496,20 +382,23 @@ function ReferenceDemoReel({ image, name }: { image: string; name: string }) {
                 style={{ display: "flex", justifyContent: "space-between" }}
               >
                 <span>شوریل {name}</span>
-                <span>۰۱:۴۲</span>
+                <span>{resolved.durationLabel}</span>
               </div>
             </div>
           </>
         ) : (
           <div className="modal-body">
-            <h3 id="reference-demo-reel-title">برای تماشا وارد شوید</h3>
-            <Link
-              prefetch={false}
-              className="btn btn-accent"
-              href={"/login?next=" + encodeURIComponent(path)}
-            >
-              ورود / ثبت‌نام
-            </Link>
+            <h3 id="profile-reel-title">{labels.reel}</h3>
+            {open && (
+              <video
+                src={resolved.url}
+                poster={resolved.poster}
+                controls
+                autoPlay
+                playsInline
+                style={{ width: "100%" }}
+              />
+            )}
           </div>
         )}
         <div className="modal-foot">
@@ -524,9 +413,11 @@ function ReferenceDemoReel({ image, name }: { image: string; name: string }) {
 function VoiceDemo({
   media,
   reference = false,
+  labels,
 }: {
-  media: SiteMedia;
+  media: SiteMedia & { durationLabel?: string; wave?: number[] };
   reference?: boolean;
+  labels: Record<string, string>;
 }) {
   const audio = useRef<HTMLAudioElement>(null),
     [playing, setPlaying] = useState(false),
@@ -536,7 +427,7 @@ function VoiceDemo({
       <h3>
         <Icon name="audio-lines" />
         نمونه صدا
-        {reference && <span className="right">صدای ساختگی</span>}
+        {reference && <span className="right">{labels.demoAudio}</span>}
       </h3>
       <div className="voice">
         <button
@@ -556,24 +447,16 @@ function VoiceDemo({
           className={"wave" + (playing ? " playing" : "")}
           aria-hidden="true"
         >
-          {Array.from({ length: 64 }, (_, i) => (
+          {(media.wave || []).map((height, i) => (
             <i
               key={i}
-              style={
-                {
-                  "--h":
-                    18 +
-                    Math.abs(Math.sin(i * 1.7) * 60 + Math.cos(i * 0.6) * 20) +
-                    "%",
-                  "--i": i,
-                } as React.CSSProperties
-              }
+              style={{ "--h": height + "%", "--i": i } as React.CSSProperties}
             />
           ))}
         </div>
         <small className="muted">
-          {clock === 0 && reference
-            ? "۰:۱۲"
+          {clock === 0 && media.durationLabel
+            ? media.durationLabel
             : siteNumber(Math.floor(clock / 60)) +
               ":" +
               siteNumber(Math.floor(clock) % 60).padStart(2, "۰")}
@@ -594,40 +477,20 @@ function VoiceDemo({
 export function ReferenceProfile({
   talent: rawTalent,
   config,
-  similar,
-  selectedGroup,
 }: {
   talent: SiteTalent;
   config: SiteConfig;
-  similar: SiteTalent[];
-  selectedGroup?: string;
 }) {
-  const t = completeReferencePortfolio(rawTalent);
-  const app = useApp(),
-    s =
-      t.specialties.find((s) => s.group === selectedGroup) || t.specialties[0],
-    g = config.groups.find((g) => g.id === s.group),
-    beginner = s.level === "interested",
-    [photo, setPhoto] = useState(false);
-  const gallery = (t.gallery || []).filter(
-      (m) => !m.specialtyId || m.specialtyId === s.id,
-    ),
-    videos = gallery.filter((m) => m.type.startsWith("video/")),
-    audios = gallery.filter((m) => m.type.startsWith("audio/"));
-  const bio =
-      s.bio ||
-      (t.referencePortfolio
-        ? beginner
-          ? `به ${g?.name || "این تخصص"} علاقه دارم و برای نخستین همکاری در این زمینه تمرین می‌کنم.`
-          : `در کنار تخصص اصلی، در زمینهٔ ${g?.name || "این تخصص"} هم فعالیت می‌کنم.`
-        : t.bio) ||
-      "",
-    credits = s.credits?.length ? s.credits : s.resume ? [s.resume] : [];
-  const awards =
-    !beginner &&
-    s.group === canonicalReferenceGroup(t.referencePortfolio?.group || "")
-      ? t.referencePortfolio?.awards || []
-      : [];
+  const t = rawTalent,
+    v = t.profile,
+    app = useApp(),
+    s = t.specialties.find((item) => item.id === v.specialtyId)!,
+    g = { name: v.groupName, icon: v.groupIcon },
+    beginner = v.beginner,
+    [photo, setPhoto] = useState(false),
+    bio = v.bio,
+    credits = v.credits,
+    awards = v.awards;
   return (
     <div className="s-wrap talent-profile">
       <div className="pf-head">
@@ -655,55 +518,30 @@ export function ReferenceProfile({
             {t.verified && (
               <span className="id-badge">
                 <Icon name="badge-check" />
-                هویت تایید شده
+                {v.labels.verified}
               </span>
             )}
             {t.available ? (
               <span className="chip green pf-availability">
                 <span className="dot" />
-                آماده همکاری
+                {v.labels.available}
               </span>
             ) : (
-              !beginner && <span className="chip">مشغول پروژه</span>
+              !beginner && <span className="chip">{v.labels.busy}</span>
             )}
           </div>
           <h1>{t.name}</h1>
           <div className="pf-role">
-            {s.roles?.join("، ") || s.role || g?.name} · {g?.name}{" "}
-            <span className="chip pf-level">
-              {beginner ? "علاقمند" : "باتجربه"}
-            </span>
+            {v.roleLabel} · {v.groupName}{" "}
+            <span className="chip pf-level">{v.levelLabel}</span>
           </div>
           <div className="pf-facts">
-            <span>
-              <Icon name="map-pin" />
-              {t.city}
-            </span>
-            {s.group === "acting" && t.age != null && (
-              <span>
-                <Icon name="cake" />
-                {t.age < 12
-                  ? "کودک"
-                  : t.age < 18
-                    ? "نوجوان"
-                    : t.age < 36
-                      ? "جوان"
-                      : t.age < 60
-                        ? "میانسال"
-                        : "مسن"}{" "}
-                ({siteNumber(t.age)} سال)
+            {v.facts.map((fact, i) => (
+              <span key={i}>
+                <Icon name={fact.icon} />
+                {fact.text}
               </span>
-            )}
-            {!beginner && !!s.years && (
-              <span>
-                <Icon name="briefcase-business" />
-                {siteNumber(s.years)} سال سابقه
-              </span>
-            )}
-            <span>
-              <Icon name="calendar" />
-              عضو از {t.referencePortfolio?.joined || siteDate(t.joined)}
-            </span>
+            ))}
           </div>
           {t.specialties.length > 1 && (
             <div
@@ -747,30 +585,11 @@ export function ReferenceProfile({
           <div className="pf-metrics">
             <div className="views-note">
               <Icon name="trending-up" />
-              این پروفایل هفته گذشته {siteNumber(t.weeklyViews || 0)} بار دیده
-              شده است
+              {v.weeklyMessage}
             </div>
-            {!beginner && (
+            {v.metrics.length > 0 && (
               <div className="pf-stats">
-                {[
-                  ["eye", "بازدید ۳۰ روز", t.views],
-                  ["mail", "دعوت دریافتی", t.invites || 0],
-                  [
-                    "images",
-                    "عکس گالری",
-                    gallery.filter((m) => m.type.startsWith("image/")).length,
-                  ],
-                  [
-                    "award",
-                    "جوایز",
-                    awards.length ||
-                      gallery.filter(
-                        (m) =>
-                          m.category === "awards" ||
-                          m.category === "actor_awards",
-                      ).length,
-                  ],
-                ].map(([icon, label, n]) => (
+                {v.metrics.map(({ icon, label, value: n }) => (
                   <div className="reveal" key={label}>
                     <small>
                       <Icon name={String(icon)} />
@@ -785,38 +604,33 @@ export function ReferenceProfile({
           <section className="card box reveal">
             <h3>
               <Icon name="text" />
-              درباره {t.name.split(" ")[0]}
+              {v.aboutTitle}
             </h3>
-            <p className="txt">{bio || "معرفی ثبت نشده است."}</p>
+            <p className="txt">{bio}</p>
           </section>
-          <ProfileImages key={s.id} talent={t} specialty={s} />
-          {!beginner && s.group !== "voice" && t.referencePortfolio && (
-            <ReferenceDemoReel
-              image={t.referencePortfolio.reelImage}
+          <ProfileImages key={s.id} profile={v} />
+          {v.reels.map((reel) => (
+            <ProfileReel
+              key={reel.id}
+              reel={reel}
               name={t.name}
+              labels={v.labels}
             />
-          )}
-          {!beginner &&
-            s.group !== "voice" &&
-            videos.map((m) => <ProfileReel key={m.id} media={m} />)}
-          {(s.group === "voice" ? audios : []).map((m) => (
+          ))}
+          {v.audio.map((m) => (
             <VoiceDemo
               key={m.id}
               media={m}
-              reference={!!t.referencePortfolio}
+              reference={v.isDemo}
+              labels={v.labels}
             />
           ))}
-          <ProfileSpecs
-            key={t.id + "specs"}
-            talent={t}
-            specialty={s}
-            config={config}
-          />
+          <ProfileSpecs key={t.id + "specs"} profile={v} />
           {credits.length > 0 && (
             <section className="card box reveal pf-unboxed">
               <h3>
                 <Icon name="film" />
-                سوابق کاری
+                {v.labels.credits}
               </h3>
               <div className="timeline">
                 {credits.map((c, i) => (
@@ -834,82 +648,64 @@ export function ReferenceProfile({
                     </span>
                     <div className="t-body">
                       <span>
-                        <b>{s.structuredCredits?.[i]?.[1] || c}</b>
-                        {s.structuredCredits?.[i]?.[2] && (
-                          <p>{s.structuredCredits[i][2]}</p>
-                        )}
+                        <b>{c[1]}</b>
+                        {c[2] && <p>{c[2]}</p>}
                       </span>
-                      {s.structuredCredits?.[i]?.[0] && (
-                        <span className="yr">{s.structuredCredits[i][0]}</span>
-                      )}
+                      {c[0] && <span className="yr">{c[0]}</span>}
                     </div>
                   </div>
                 ))}
               </div>
             </section>
           )}
-          {!beginner &&
-            (awards.length > 0 ||
-              gallery.some(
-                (m) => m.category === "awards" || m.category === "actor_awards",
-              )) && (
-              <section className="card box reveal">
-                <h3>
-                  <Icon name="award" />
-                  جوایز و افتخارات
-                </h3>
-                <div className="timeline">
-                  {awards.map((a) => (
-                    <div className="tl" key={a}>
-                      <span
-                        className="t-ico"
-                        style={
-                          {
-                            "--tone": "var(--violet)",
-                            "--tone-soft": "var(--violet-soft)",
-                          } as React.CSSProperties
-                        }
-                      >
-                        <Icon name="trophy" />
-                      </span>
-                      <div className="t-body">
-                        <b>{a}</b>
-                      </div>
+          {(awards.length > 0 || v.awardMedia.length > 0) && (
+            <section className="card box reveal">
+              <h3>
+                <Icon name="award" />
+                {v.labels.awards}
+              </h3>
+              <div className="timeline">
+                {awards.map((a) => (
+                  <div className="tl" key={a}>
+                    <span
+                      className="t-ico"
+                      style={
+                        {
+                          "--tone": "var(--violet)",
+                          "--tone-soft": "var(--violet-soft)",
+                        } as React.CSSProperties
+                      }
+                    >
+                      <Icon name="trophy" />
+                    </span>
+                    <div className="t-body">
+                      <b>{a}</b>
                     </div>
-                  ))}
-                  {gallery
-                    .filter(
-                      (m) =>
-                        m.category === "awards" ||
-                        m.category === "actor_awards",
-                    )
-                    .map((m) => (
-                      <div className="tl" key={m.id}>
-                        <span className="t-ico">
-                          <Icon name="trophy" />
-                        </span>
-                        <div className="t-body">
-                          <b>{m.name}</b>
-                          <a
-                            href={m.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <img src={m.url} alt={m.name} width="100" />
-                          </a>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              </section>
-            )}
-          {!beginner && !!t.memberOf?.length && (
+                  </div>
+                ))}
+                {v.awardMedia.map((m) => (
+                  <div className="tl" key={m.id}>
+                    <span className="t-ico">
+                      <Icon name="trophy" />
+                    </span>
+                    <div className="t-body">
+                      <b>{m.name}</b>
+                      <a href={m.url} target="_blank" rel="noopener noreferrer">
+                        <img src={m.url} alt={m.name} width="100" />
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {!!v.memberOf.length && (
             <section className="card box reveal pf-unboxed">
               <h3>
                 <Icon name="users-round" />
-                عضو گروه هنری
+                {v.labels.groups}
               </h3>
-              {t.memberOf.map((x) => (
+              {v.memberOf.map((x) => (
                 <Link
                   prefetch={false}
                   key={x.id}
@@ -934,13 +730,13 @@ export function ReferenceProfile({
               <h3 className="pf-upsell-title">
                 <Icon name={app.me?.plan === "silver" ? "crown" : "sparkles"} />
                 {app.me?.plan === "silver"
-                  ? "شما هم برگزارکننده هستید؟"
-                  : "پروفایل خودتان را بسازید"}
+                  ? v.labels.upgradeTitle
+                  : v.labels.createTitle}
               </h3>
               <p>
                 {app.me?.plan === "silver"
-                  ? "با پلن طلایی فراخوان ثبت کنید و هنرمندان را مستقیم دعوت کنید."
-                  : "تخصص‌ها و تصاویرتان را اضافه کنید تا در لیست هنرمندان دیده شوید."}
+                  ? v.labels.upgradeCopy
+                  : v.labels.createCopy}
               </p>
               {app.me?.plan === "silver" ? (
                 <button
@@ -949,7 +745,7 @@ export function ReferenceProfile({
                   onClick={() => location.assign("/membership")}
                 >
                   <Icon name="arrow-up-left" />
-                  ارتقا به طلایی
+                  {v.labels.upgradeLabel}
                 </button>
               ) : (
                 <Link
@@ -959,8 +755,8 @@ export function ReferenceProfile({
                 >
                   <Icon name="user-round-plus" />
                   {app.phase === "ready"
-                    ? "ارتقای پروفایل"
-                    : "ساخت پروفایل رایگان"}
+                    ? v.labels.upgradeProfile
+                    : v.labels.createLabel}
                 </Link>
               )}
             </div>
@@ -968,12 +764,12 @@ export function ReferenceProfile({
           <section className="card box">
             <h3>
               <Icon name="users-round" />
-              پروفایل‌های مشابه
+              {v.labels.similar}
             </h3>
             <div className="sim">
-              {similar.map((x) => {
+              {v.similar.map((x) => {
                 const match =
-                  x.specialties.find((item) => item.group === s.group) ||
+                  x.specialties.find((item) => item.group === x.displayGroup) ||
                   x.specialties[0];
                 return (
                   <Link
@@ -989,7 +785,7 @@ export function ReferenceProfile({
                     <span>
                       <b>{x.name}</b>
                       <small>
-                        {match?.role} · {x.city}
+                        {x.displayRole} · {x.city}
                       </small>
                     </span>
                     {x.plan !== "free" && <PlanTag plan={x.plan} />}

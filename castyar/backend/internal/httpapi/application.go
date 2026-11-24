@@ -101,6 +101,7 @@ func (a *Application) Routes() http.Handler {
 		r.Post("/site/workshops/{slug}/register", a.registerSiteWorkshop)
 		r.Post("/site/checkout", a.siteCheckout)
 		r.Get("/site/talents/{handle}/contact", a.publicTalentContact)
+		r.Get("/site/talents/{handle}/reel", a.siteTalentReel)
 		r.Post("/auth/sessions/list", a.centralSessions)
 		r.Post("/auth/sessions/revoke", a.centralRevoke)
 		r.Post("/auth/sessions/revoke-many", a.centralRevokeOthers)

@@ -25,6 +25,8 @@ const selectors = [
   ".pf-side",
   ".pf-metrics",
   ".pf-stats",
+  ".pf-stats b",
+  ".views-note",
   ".pf-main .card",
   ".pf-gallery",
   ".gallery-tabs",
@@ -72,7 +74,7 @@ async function measure(page) {
               display: s.display,
               grid: s.gridTemplateColumns,
               ...(el.matches(
-                ".pf-head h1,.pf-main .card,.timeline,.sim small,.upsell-side,.mem b,.mem small",
+                ".pf-head h1,.pf-main .card,.timeline,.sim small,.upsell-side,.mem b,.mem small,.pf-stats b,.views-note",
               )
                 ? { text: el.innerText.replace(/\s/g, "") }
                 : {}),
@@ -142,8 +144,6 @@ let browser;
     await ref.evaluate((ps) => {
       TALENTS.forEach((t, i) => {
         t.verified = ps[i].verified;
-        t.views = ps[i].views;
-        t.invites = ps[i].invites;
         t.available = ps[i].available;
       });
     }, profiles);

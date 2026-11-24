@@ -86,6 +86,9 @@ export interface SiteSpecialty {
   filters?: Record<string, string[]>;
 }
 export interface SiteTalent {
+  profile: SiteTalentProfile;
+  displayRole?: string;
+  displayGroup?: string;
   referencePortfolio?: {
     joined: string;
     group: string;
@@ -147,6 +150,45 @@ export interface SiteTalent {
     city: string;
     cover?: string;
   }[];
+}
+export interface SiteTalentProfile {
+  specialtyId: number;
+  group: string;
+  groupName: string;
+  groupIcon: string;
+  beginner: boolean;
+  levelLabel: string;
+  roleLabel: string;
+  isDemo: boolean;
+  aboutTitle: string;
+  bio: string;
+  facts: { icon: string; text: string }[];
+  labels: Record<string, string>;
+  galleries: { name: string; images: SiteMedia[] }[];
+  specifications: [string, string][];
+  languages: string[];
+  skills: string[];
+  credits: string[][];
+  awards: string[];
+  awardMedia: SiteMedia[];
+  reels: SiteProfileReel[];
+  audio: (SiteMedia & { durationLabel?: string; wave?: number[] })[];
+  metrics: { icon: string; label: string; value: number }[];
+  weeklyMessage: string;
+  memberOf: NonNullable<SiteTalent["memberOf"]>;
+  similar: SiteTalent[];
+}
+export interface SiteProfileReel {
+  id: string | number;
+  mode: "preview" | "video";
+  poster: string;
+  url: string;
+  durationLabel: string;
+  headingDuration: string;
+  durationSeconds: number;
+  previewSeconds: number;
+  requiresLogin: boolean;
+  resolveUrl?: string;
 }
 export interface SiteCall {
   id: number;
@@ -229,6 +271,7 @@ export interface SitePlan {
   icon: string;
   desc: string;
   price: number;
+  old?: number;
   rec?: boolean;
   feats: [string, boolean | number][];
   entitlements: {
@@ -248,6 +291,17 @@ export interface HeroSlide {
   tone: string;
 }
 export interface SiteConfig {
+  profileGates?: Record<
+    "login" | "gold",
+    {
+      icon: string;
+      title: string;
+      text: string;
+      features: string[];
+      primary: { icon: string; label: string };
+      secondary: { icon: string; label: string };
+    }
+  >;
   groups: {
     id: string;
     name: string;

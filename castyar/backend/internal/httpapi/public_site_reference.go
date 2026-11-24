@@ -12,32 +12,45 @@ import (
 // Operator-imported ZIP portfolios belong only to synthetic accounts. A normal
 // user's profile/verification state can never be replaced by reference data.
 type referencePortfolio struct {
-	ID        string   `json:"id"`
-	Name      string   `json:"name"`
-	Joined    string   `json:"joined"`
-	Group     string   `json:"group"`
-	Image     string   `json:"img"`
-	Languages []string `json:"langs"`
-	Height    int      `json:"height"`
-	Hair      string   `json:"hair"`
-	Eyes      string   `json:"eyes"`
-	Awards    []string `json:"awards"`
-	ReelImage string   `json:"reelImage"`
-	Voice     string   `json:"voiceDemo"`
+	ID                 string   `json:"id"`
+	Name               string   `json:"name"`
+	Joined             string   `json:"joined"`
+	Group              string   `json:"group"`
+	Image              string   `json:"img"`
+	Languages          []string `json:"langs"`
+	Height             int      `json:"height"`
+	Hair               string   `json:"hair"`
+	Eyes               string   `json:"eyes"`
+	Awards             []string `json:"awards"`
+	ReelImage          string   `json:"reelImage"`
+	Voice              string   `json:"voiceDemo"`
+	VoiceDurationLabel string   `json:"voiceDurationLabel"`
+	Metrics            *struct {
+		Views       int `json:"views"`
+		WeeklyViews int `json:"weeklyViews"`
+		Invites     int `json:"invites"`
+	} `json:"metrics"`
+	Reel struct {
+		DurationSeconds int    `json:"durationSeconds"`
+		DurationLabel   string `json:"durationLabel"`
+		HeadingDuration string `json:"headingDuration"`
+		PreviewSeconds  int    `json:"previewSeconds"`
+	} `json:"reel"`
 	Galleries []struct {
 		Name   string   `json:"name"`
 		Images []string `json:"images"`
 	} `json:"galleries"`
 	Specialties []struct {
-		Group     string     `json:"group"`
-		Role      string     `json:"role"`
-		Level     string     `json:"level"`
-		Years     int        `json:"years"`
-		Bio       string     `json:"bio"`
-		Skills    []string   `json:"skills"`
-		Interests []string   `json:"interests"`
-		Languages []string   `json:"langs"`
-		Credits   [][]string `json:"credits"`
+		Group          string     `json:"group"`
+		Role           string     `json:"role"`
+		Level          string     `json:"level"`
+		Years          int        `json:"years"`
+		Bio            string     `json:"bio"`
+		Skills         []string   `json:"skills"`
+		Interests      []string   `json:"interests"`
+		Languages      []string   `json:"langs"`
+		Credits        [][]string `json:"credits"`
+		Specifications [][]string `json:"specifications"`
 	} `json:"specialties"`
 }
 

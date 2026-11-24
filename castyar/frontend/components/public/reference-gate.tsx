@@ -6,30 +6,6 @@ import { Icon } from "../icon";
 import { siteNumber, type SiteConfig } from "@/lib/public-site";
 
 export type ProfileGate = { need: "login" | "gold"; context: string };
-const copy = {
-  login: {
-    icon: "log-in",
-    title: "ابتدا وارد کست‌یار شوید",
-    text: "ثبت‌نام رایگان است و کمتر از یک دقیقه زمان می‌برد. با یک حساب کاربری می‌توانید پروفایل بسازید، فراخوان‌ها را ذخیره کنید و دعوت مستقیم بگیرید.",
-    features: [
-      "ساخت پروفایل تخصصی با ۵ عکس",
-      "دریافت دعوت مستقیم از برگزارکنندگان",
-      "ذخیره هنرمندان و فراخوان‌های مورد علاقه",
-    ],
-  },
-  gold: {
-    icon: "crown",
-    title: "این امکان ویژه برگزارکنندگان طلایی است",
-    text: "با پلن طلایی اطلاعات تماس هنرمندان را ببینید، آن‌ها را مستقیم به فراخوان خود دعوت کنید و درخواست‌ها را در یک جا مدیریت کنید.",
-    features: [
-      "مشاهده راه‌های ارتباطی همه پروفایل‌ها",
-      "ثبت پروژه و فراخوان نامحدود",
-      "دعوت دستی هنرمندان به فراخوان",
-      "مدیریت درخواست‌ها با وضعیت و امتیاز",
-    ],
-  },
-};
-
 export function ReferenceGate({
   gate,
   config,
@@ -41,9 +17,10 @@ export function ReferenceGate({
 }) {
   const path = usePathname(),
     need = gate?.need || "login",
-    content = copy[need];
+    content = config?.profileGates?.[need];
   const login = "/login?next=" + encodeURIComponent(path);
   const plan = config?.plans.find((p) => p.key === "gold");
+  if (!content) return null;
   return (
     <Dialog
       id="profile-access"
@@ -76,8 +53,15 @@ export function ReferenceGate({
         </ul>
         {need === "gold" && plan && (
           <div className="up-price">
+            {!!plan.old && <s>{siteNumber(plan.old)}</s>}
             <b>{siteNumber(plan.price)}</b>
             <small>تومان / سالانه</small>
+            {!!plan.old && plan.old > plan.price && (
+              <span className="plan-off">
+                {siteNumber(Math.round((1 - plan.price / plan.old) * 100))}٪
+                تخفیف
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -88,8 +72,8 @@ export function ReferenceGate({
           className="btn"
           onClick={onClose}
         >
-          <Icon name={need === "login" ? "log-in" : "list-checks"} />
-          {need === "login" ? "قبلاً ثبت‌نام کرده‌ام" : "مقایسه پلن‌ها"}
+          <Icon name={content.secondary.icon} />
+          {content.secondary.label}
         </Link>
         {need === "login" ? (
           <Link
@@ -98,8 +82,8 @@ export function ReferenceGate({
             className="btn btn-accent"
             onClick={onClose}
           >
-            <Icon name="sparkles" />
-            ثبت‌نام رایگان
+            <Icon name={content.primary.icon} />
+            {content.primary.label}
           </Link>
         ) : (
           <button
@@ -110,8 +94,8 @@ export function ReferenceGate({
               location.assign("/membership");
             }}
           >
-            <Icon name="arrow-up-left" />
-            ارتقا به پلن طلایی
+            <Icon name={content.primary.icon} />
+            {content.primary.label}
           </button>
         )}
       </div>

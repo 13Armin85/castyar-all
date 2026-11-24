@@ -270,7 +270,13 @@ export async function PublicTalent({
   let t: SiteTalent, config;
   try {
     [t, config] = await Promise.all([
-      publicSiteGet<SiteTalent>("/talents/" + encodeURIComponent(handle)),
+      publicSiteGet<SiteTalent>(
+        "/talents/" +
+          encodeURIComponent(handle) +
+          (typeof query.group === "string"
+            ? "?group=" + encodeURIComponent(query.group)
+            : ""),
+      ),
       getSiteConfig(),
     ]);
   } catch (e) {
@@ -294,60 +300,8 @@ export async function PublicTalent({
         (search.size ? "?" + search.toString() : ""),
     );
   }
-  const selected = typeof query.group === "string" ? query.group : undefined;
-  const group =
-    t.specialties.find((s) => s.group === selected)?.group ||
-    t.specialties[0]?.group ||
-    "";
-  let similar: SiteTalent[] = [];
-  try {
-    if (t.referencePortfolio) {
-      const samples = await publicSiteGet<SitePage<SiteTalent>>(
-        "/talents?limit=36&q=" + encodeURIComponent("نمایشی"),
-      );
-      similar = samples.items
-        .filter((x) => /^mock_artist_\d+$/.test(x.id))
-        .sort(
-          (a, b) =>
-            Number(a.id.split("_").at(-1)) - Number(b.id.split("_").at(-1)),
-        )
-        .filter(
-          (x) =>
-            x.id !== t.id &&
-            (x.city === t.city || x.specialties.some((s) => s.group === group)),
-        )
-        .slice(0, 4);
-    } else {
-      similar = (
-        await publicSiteGet<SitePage<SiteTalent>>(
-          "/talents?limit=5&group=" + encodeURIComponent(group),
-        )
-      ).items
-        .filter((x) => x.id !== t.id)
-        .slice(0, 4);
-      if (similar.length < 4 && t.city) {
-        const sameCity = await publicSiteGet<SitePage<SiteTalent>>(
-          "/talents?limit=5&city=" + encodeURIComponent(t.city),
-        );
-        for (const candidate of sameCity.items) {
-          if (
-            candidate.id !== t.id &&
-            !similar.some((x) => x.id === candidate.id)
-          )
-            similar.push(candidate);
-          if (similar.length === 4) break;
-        }
-      }
-    }
-  } catch {}
-  return (
-    <ReferenceProfile
-      talent={t}
-      config={config}
-      similar={similar}
-      selectedGroup={selected}
-    />
-  );
+
+  return <ReferenceProfile talent={t} config={config} />;
 }
 
 export {

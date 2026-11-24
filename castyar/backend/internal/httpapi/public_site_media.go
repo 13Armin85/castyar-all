@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -37,6 +38,10 @@ func (a *Application) publicSiteMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		a.failure(w, err)
+		return
+	}
+	if strings.HasPrefix(contentType, "video/") {
+		a.authenticate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { a.streamStoredMedia(w, r, key, contentType, name, size) })).ServeHTTP(w, r)
 		return
 	}
 	a.streamStoredMedia(w, r, key, contentType, name, size)

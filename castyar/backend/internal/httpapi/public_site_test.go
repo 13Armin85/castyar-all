@@ -259,6 +259,41 @@ func TestPublicSiteDatabase(t *testing.T) {
 	}
 	exec(`UPDATE site_publication SET group_visible=false WHERE profile_id=$1`, groupOwner)
 	check(call(app.publicGroup, "GET", "/", "", 0, "handle", "reference-test-group"), 404)
+	// Profile content and template edits are returned by Go, with no browser-side
+	// synthesis. Synthetic data does not grant identity or private media access.
+	exec(`UPDATE specialties SET experience='experienced' WHERE profile_id=$1`, owner)
+	exec(`UPDATE site_content SET data=jsonb_set(data,'{portfolio}',data->'portfolio'||'{"metrics":{"views":468,"weeklyViews":117,"invites":23},"reel":{"durationSeconds":102,"durationLabel":"01:42","headingDuration":"1:42","previewSeconds":12},"reelImage":"/site/img/hero.webp","specialties":[{"group":"acting","role":"Presenter","level":"experienced","years":13,"bio":"Biography from Go","credits":[["1404","A credit","Main role"]],"specifications":[["Server field","Original value"]]}]}'::jsonb) WHERE slug='mock-profile-mock_artist_901'`)
+	w = call(app.publicTalent, "GET", "/?group=acting", "", 0, "handle", "reference-test-artist")
+	check(w, 200)
+	if err := json.Unmarshal(w.Body.Bytes(), &reference); err != nil {
+		t.Fatal(err)
+	}
+	presentation := reference["profile"].(map[string]any)
+	if presentation["bio"] != "Biography from Go" || presentation["specifications"].([]any)[0].([]any)[1] != "Original value" || presentation["metrics"].([]any)[0].(map[string]any)["value"] != float64(468) {
+		t.Fatal("incomplete server profile", presentation)
+	}
+	exec(`UPDATE site_content SET data=jsonb_set(data,'{portfolio,specialties,0,specifications,0,1}','"Changed in database"') WHERE slug='mock-profile-mock_artist_901'`)
+	exec(`INSERT INTO site_content(kind,slug,title,data,published) VALUES('config','profile-template','Profile labels','{"labels":{"specifications":"Server heading"}}',true)`)
+	w = call(app.publicTalent, "GET", "/", "", 0, "handle", "reference-test-artist")
+	check(w, 200)
+	if err := json.Unmarshal(w.Body.Bytes(), &reference); err != nil {
+		t.Fatal(err)
+	}
+	presentation = reference["profile"].(map[string]any)
+	if presentation["specifications"].([]any)[0].([]any)[1] != "Changed in database" || presentation["labels"].(map[string]any)["specifications"] != "Server heading" || reference["verified"] != false {
+		t.Fatal("server changes or identity boundary lost")
+	}
+	check(call(app.siteTalentReel, "GET", "/?group=acting", "", 0, "handle", "reference-test-artist"), 401)
+	check(call(app.siteTalentReel, "GET", "/?group=acting", "", viewer, "handle", "reference-test-artist"), 200)
+	exec(`UPDATE site_publication SET profile_visible=false WHERE profile_id=$1`, owner)
+	check(call(app.siteTalentReel, "GET", "/?group=acting", "", viewer, "handle", "reference-test-artist"), 404)
+	exec(`UPDATE site_publication SET profile_visible=true WHERE profile_id=$1`, owner)
+	var video int64
+	if err := db.QueryRow(ctx, `INSERT INTO media(profile_id,kind,object_key,name,content_type,size) VALUES($1,'gallery','fixture/protected.mp4','protected.mp4','video/mp4',12) RETURNING id`, owner).Scan(&video); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO specialty_media(profile_id,specialty_id,media_id,kind,position) SELECT $1,min(id),$2,'videos',0 FROM specialties WHERE profile_id=$1`, owner, video)
+	check(call(app.publicSiteMedia, "GET", "/", "", 0, "id", fmt.Sprint(video)), 401)
 	exec(`UPDATE site_publication SET group_visible=true WHERE profile_id=$1`, groupOwner)
 	exec(`UPDATE profiles SET plan_expires_at=now()-interval '1 day' WHERE id=$1`, groupOwner)
 	check(call(app.publicGroup, "GET", "/", "", 0, "handle", "reference-test-group"), 404)
