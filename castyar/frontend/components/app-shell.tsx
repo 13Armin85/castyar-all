@@ -12,7 +12,8 @@ import { useApp } from "./app-provider";
 import { Icon } from "./icon";
 import { AuthScreen } from "./auth-screen";
 import { Overlays } from "./overlays";
-import { PLANS, ROUTES, fa } from "@/lib/content";
+import { ROUTES, fa } from "@/lib/content";
+import { PlanBadge } from "./plan-badge";
 const nav = [
   "dashboard",
   "account",
@@ -181,7 +182,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="منوی کاربری"
         >
           <Link
-            href="/"
+            href="/dashboard"
             className="brand brand-mini"
             aria-label="کست‌یار - داشبورد"
             onClick={navigate}
@@ -214,12 +215,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
             <span className="sp-name-row">
               <b className="sp-name">{name}</b>
+              <PlanBadge plan={plan} id="planTag" />
               <span className="id-badge" id="idBadge" hidden={!app.me?.nidOk}>
                 هویت تایید شده
               </span>
-            </span>
-            <span className={`plan-tag plan-${plan}`} id="planTag">
-              {PLANS[plan]}
             </span>
           </div>
           <nav className="nav" aria-label="منوی اصلی">
@@ -317,13 +316,23 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Icon name="menu" />
             </button>
             <div className="crumbs" id="crumbs">
-              <Link href="/" onClick={navigate}>
+              <Link href="/dashboard" onClick={navigate}>
                 پنل کاربری
               </Link>
               <Icon name="chevron-right" />
               <b>{title}</b>
             </div>
             <div className="top-actions" ref={top}>
+              <Link
+                href="/"
+                onClick={navigate}
+                className="panel-home-link"
+                title="صفحهٔ اصلی"
+                aria-label="رفتن به صفحهٔ اصلی"
+              >
+                <Icon name="house" />
+                <span>صفحهٔ اصلی</span>
+              </Link>
               <button
                 className="theme-toggle"
                 id="themeBtn"

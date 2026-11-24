@@ -1,5 +1,6 @@
 import {
   AlarmClock,
+  House,
   Award,
   Cake,
   CircleCheck,
@@ -155,6 +156,7 @@ const icons: Record<string, LucideIcon> = {
   cake: Cake,
   "circle-check": CircleCheck,
   "layout-dashboard": LayoutDashboard,
+  house: House,
   "list-checks": ListChecks,
   paperclip: Paperclip,
   quote: Quote,

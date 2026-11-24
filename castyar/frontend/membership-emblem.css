@@ -1,0 +1,78 @@
+/* Shared account and artist membership marks. Labels remain accessible on hover. */
+.membership-emblem {
+  --emblem-ink: #56606e;
+  --emblem-start: #f7f8fa;
+  --emblem-end: #dde2e8;
+  --emblem-ring: #bac2cc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--emblem-ring);
+  border-radius: 50%;
+  color: var(--emblem-ink);
+  background: linear-gradient(145deg, var(--emblem-start), var(--emblem-end));
+  box-shadow: inset 0 0 0 3px var(--emblem-start), 0 1px 3px #0000000d;
+  line-height: 1;
+}
+.membership-emblem--gold {
+  --emblem-ink: #8b580b;
+  --emblem-start: #fff8dc;
+  --emblem-end: #e9c56b;
+  --emblem-ring: #d5ad51;
+}
+.membership-emblem--silver {
+  --emblem-ink: #455672;
+  --emblem-start: #f5f8ff;
+  --emblem-end: #bbc8dd;
+  --emblem-ring: #9fadc3;
+}
+.membership-emblem--expired {
+  --emblem-ink: #9b4938;
+  --emblem-start: #fff2ed;
+  --emblem-end: #ecd1c8;
+  --emblem-ring: #d9b1a5;
+}
+.membership-emblem svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.9;
+}
+html[data-site="public"] .s-user .membership-emblem {
+  width: 26px;
+  height: 26px;
+}
+html[data-site="public"] .sim .membership-emblem {
+  margin-inline-start: auto;
+}
+.panel-home-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-shrink: 0;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.panel-home-link svg { width: 18px; height: 18px; }
+.panel-home-link:hover { color: var(--accent); border-color: var(--accent); }
+.panel-home-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (min-width: 981px) {
+  .side-collapsed .sp-name-row { display: none; }
+}
+@media (max-width: 640px) {
+  .panel-home-link { padding: 8px; }
+  .panel-home-link span { display: none; }
+}

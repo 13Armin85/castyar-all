@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "../icon";
+import { PlanBadge } from "../plan-badge";
 import { SaveButton, SitePhoto } from "./site-actions";
 import {
   siteDate,
@@ -16,16 +17,7 @@ import {
 
 export const stagger = (i: number) => ({ "--i": i % 8 }) as React.CSSProperties;
 export function PlanTag({ plan }: { plan: string }) {
-  return (
-    <span className={`plan-tag plan-${plan}`}>
-      {plan !== "free" && <Icon name={plan === "gold" ? "crown" : "medal"} />}
-      {plan === "gold"
-        ? "طلایی"
-        : plan === "silver"
-          ? "نقره‌ای"
-          : "پروفایل رایگان"}
-    </span>
-  );
+  return <PlanBadge plan={plan} />;
 }
 export function SiteHeading({
   title,

@@ -13,6 +13,7 @@ import {
 } from "@/lib/public-site";
 import { useApp } from "../app-provider";
 import { Icon } from "../icon";
+import { PlanBadge } from "../plan-badge";
 import { Dialog } from "../dialog";
 import { SiteActionsProvider } from "./site-actions";
 
@@ -317,15 +318,7 @@ export function PublicSiteShell({
             {[app.account.first, app.account.last].filter(Boolean).join(" ") ||
               "پنل من"}
           </span>
-          <span
-            className={`plan-tag plan-${app.me?.plan === "gold" ? "gold" : app.me?.plan === "silver" ? "silver" : "free"}`}
-          >
-            {app.me?.plan === "gold"
-              ? "طلایی"
-              : app.me?.plan === "silver"
-                ? "نقره‌ای"
-                : "رایگان"}
-          </span>
+          <PlanBadge plan={app.me?.plan || "free"} />
         </Link>
       </>
     ) : (
