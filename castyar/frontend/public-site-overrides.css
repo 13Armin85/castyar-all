@@ -6,6 +6,13 @@ html[data-site="public"][data-design="minimal"] .reveal {
   transform: none;
   filter: none;
 }
+/* Image labels need their own contrast in both themes. The minimal theme's
+   generic chip surface is light while these labels keep light text. */
+html[data-site="public"] .gr-card > .chip,
+html[data-site="public"][data-design="minimal"] .gr-card > .chip {
+  background: rgba(10, 9, 8, 0.8);
+  color: #f3ede4;
+}
 html[data-site="public"] .site-detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
