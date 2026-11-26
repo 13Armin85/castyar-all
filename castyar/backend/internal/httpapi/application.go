@@ -66,6 +66,7 @@ func (a *Application) Routes() http.Handler {
 	r.Route("/public", func(public chi.Router) {
 		public.Use(a.limitPublicSite)
 		public.Get("/config", a.publicSiteConfig)
+		public.Get("/cities", a.publicCities)
 		public.Get("/home", a.publicHome)
 		public.Get("/stats", a.publicSiteStats)
 		public.Get("/sitemap", a.publicSitemap)

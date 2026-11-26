@@ -1,4 +1,5 @@
 import { SitePager as Pager } from "./site-pager";
+import { CityFilter } from "./city-filter";
 import { ReferenceWorkshop } from "./reference-workshop";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -469,6 +470,7 @@ export async function PublicReferenceDirectory({
             data-reference-filters=""
             id={talents ? "tFilters" : "cFilters"}
           >
+            {get(query,"sort")&&<input type="hidden" name="sort" value={get(query,"sort")}/>}
             {get(query, "q") && talents && (
               <input type="hidden" name="q" value={get(query, "q")} />
             )}
@@ -507,12 +509,12 @@ export async function PublicReferenceDirectory({
                 value={get(query, "experience") || get(query, "level")}
               />
             )}
-            <FilterSelect
+            {talents?<CityFilter value={get(query,"city")}/>:<FilterSelect
               name="city"
               label="شهر"
               options={config.cities.map((c) => ({ value: c, label: c }))}
               value={get(query, "city")}
-            />
+            />}
             <FilterSelect
               name="gender"
               label="جنسیت"

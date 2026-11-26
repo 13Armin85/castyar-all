@@ -1,5 +1,12 @@
 /* Public content must remain readable before hydration and without observers.
    Match the minimal reference theme's specificity, including its blur rule. */
+.city-filter-trigger{width:100%;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.city-filter-dialog .city-filter-option{min-height:58px}
+.city-filter-option small{display:block;color:var(--text-3);font-size:var(--t-xs);font-weight:400}
+.city-filter-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-top:1px solid var(--line)}
+html[data-site="public"] .city-filter-dialog{width:min(420px,calc(100vw - 24px));max-height:min(680px,calc(100dvh - 40px))}
+html[data-site="public"] .city-filter-dialog .picker-search{margin:16px 18px 4px}
+html[data-site="public"] .city-filter-dialog .picker-search .input{width:100%;padding-inline-start:42px}
 html[data-site="public"] .reveal,
 html[data-site="public"][data-design="minimal"] .reveal {
   opacity: 1;
