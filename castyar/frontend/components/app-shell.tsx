@@ -14,6 +14,7 @@ import { AuthScreen } from "./auth-screen";
 import { Overlays } from "./overlays";
 import { ROUTES, fa } from "@/lib/content";
 import { PlanBadge } from "./plan-badge";
+import { OwnedProfileSelect } from "./owned-profile-select";
 const nav = [
   "dashboard",
   "account",
@@ -220,6 +221,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 هویت تایید شده
               </span>
             </span>
+            <OwnedProfileSelect />
           </div>
           <nav className="nav" aria-label="منوی اصلی">
             {nav.map((item, index) =>

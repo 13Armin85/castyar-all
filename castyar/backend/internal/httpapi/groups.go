@@ -70,7 +70,7 @@ func readArtGroup(ctx context.Context, q queryer, owner int64) (*artGroup, error
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.Query(ctx, `SELECT COALESCE(NULLIF(btrim(a.first_name || ' ' || a.last_name),''),m.name),COALESCE(p.handle,m.pid),COALESCE(m.member_profile_id,0) FROM art_group_members m LEFT JOIN profiles p ON p.id=m.member_profile_id LEFT JOIN profile_accounts a ON a.profile_id=p.id WHERE m.profile_id=$1 ORDER BY m.position`, owner)
+	rows, err := q.Query(ctx, `SELECT COALESCE((SELECT ir.display_name FROM profile_import_records ir WHERE ir.profile_id=p.id),NULLIF(btrim(a.first_name || ' ' || a.last_name),''),m.name),COALESCE(p.handle,m.pid),COALESCE(m.member_profile_id,0) FROM art_group_members m LEFT JOIN profiles p ON p.id=m.member_profile_id LEFT JOIN profile_accounts a ON a.profile_id=p.id WHERE m.profile_id=$1 ORDER BY m.position`, owner)
 	if err != nil {
 		return nil, err
 	}

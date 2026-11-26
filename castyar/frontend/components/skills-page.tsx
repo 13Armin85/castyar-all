@@ -131,6 +131,7 @@ export function SkillsPage() {
                     ["all", "همه"],
                     ["active", "فعال"],
                     ["revision", "نیازمند ویرایش"],
+                    ["rejected", "رد شده"],
                     ["review", "در حال بررسی"],
                   ].map(([value, label]) => (
                     <option key={value} value={value}>
@@ -176,6 +177,8 @@ export function SkillsPage() {
                       <Icon name="clock-3" />
                       {entry.reviewStatus === "active"
                         ? "فعال"
+                        : entry.reviewStatus === "rejected"
+                          ? "رد شده"
                         : entry.reviewStatus === "revision"
                           ? "نیازمند ویرایش"
                           : "در حال بررسی کارشناسان"}

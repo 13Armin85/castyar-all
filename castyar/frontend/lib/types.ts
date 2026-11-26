@@ -55,7 +55,7 @@ export interface Profile {
 export interface Specialty {
   /** Per-specialty answers from the catalog APIs, independent of public profile. */
   catalog?: CatalogProfile;
-  reviewStatus?: "review" | "active" | "revision";
+  reviewStatus?: "review" | "active" | "revision" | "rejected";
   id: number;
   group: string;
   roles: string[];
@@ -85,6 +85,9 @@ export interface Notice {
   tone: string;
 }
 export interface Me {
+  profileId?: number;
+  ownerProfileId?: number;
+  profiles?: { id: number; handle: string; name: string; primary: boolean; profileType: string; status: string }[];
   handle?: string;
   account: Account;
   profile: Profile;

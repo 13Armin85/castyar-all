@@ -509,7 +509,7 @@ export function ReferenceProfile({
               هنرمندان
             </Link>
             <Icon name="chevron-left" />
-            <Link prefetch={false} href={"/talents?group=" + s.group}>
+            <Link prefetch={false} href={s.group === "general" ? "/talents" : "/talents?group=" + s.group}>
               {g?.name}
             </Link>
           </div>
@@ -527,7 +527,7 @@ export function ReferenceProfile({
                 {v.labels.available}
               </span>
             ) : (
-              !beginner && <span className="chip">{v.labels.busy}</span>
+              !beginner && !t.importedProfile && <span className="chip">{v.labels.busy}</span>
             )}
           </div>
           <h1>{t.name}</h1>

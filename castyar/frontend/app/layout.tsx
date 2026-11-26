@@ -46,6 +46,7 @@ export default async function RootLayout({
     }
   }
   const token = (await cookies()).get("castyar_session");
+  const activeProfile = (await cookies()).get("castyar_active_profile")?.value;
   const initialTheme =
     (await cookies()).get("castyar_site_theme")?.value === "dark"
       ? "dark"
@@ -53,7 +54,7 @@ export default async function RootLayout({
   if (token) {
     try {
       const response = await fetch(new URL("/api/v1/me", backendURL()), {
-        headers: { cookie: `castyar_session=${token.value}` },
+        headers: { cookie: `castyar_session=${token.value}${activeProfile && /^\d{1,18}$/.test(activeProfile) ? `; castyar_active_profile=${activeProfile}` : ""}` },
         cache: "no-store",
         signal: AbortSignal.timeout(6000),
       });

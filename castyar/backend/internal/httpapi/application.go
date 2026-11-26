@@ -107,6 +107,7 @@ func (a *Application) Routes() http.Handler {
 		r.Post("/auth/sessions/revoke-many", a.centralRevokeOthers)
 		r.Post("/auth/phone/link/start", a.startPhoneAuth)
 		r.Get("/me", a.me)
+		r.Post("/me/profiles/select", a.selectOwnedProfile)
 		r.Get("/dashboard", a.dashboard)
 		r.Get("/projects/config", a.projectConfiguration)
 		r.Get("/projects", a.listProjects)
@@ -222,7 +223,13 @@ func (a *Application) authenticate(next http.Handler) http.Handler {
 			a.failure(w, err)
 			return
 		}
-		ctx := context.WithValue(r.Context(), userKey{}, id)
+		selected, err := a.selectedProfile(r.Context(), r, id)
+		if err != nil {
+			a.failure(w, err)
+			return
+		}
+		ctx := context.WithValue(r.Context(), userKey{}, selected)
+		ctx = context.WithValue(ctx, ownerProfileKey{}, id)
 		ctx = context.WithValue(ctx, identityKey{}, user)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -275,7 +282,12 @@ func (a *Application) me(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"handle": handle, "account": account, "profile": profile, "plan": plan, "planExpiresAt": expiresAt, "planRemainingDays": remainingDays, "previousPlan": previousPlan, "entitlements": membership.For(plan), "version": version, "loginEmail": user.Email, "loginPhone": user.Phone, "userId": user.Id, "nidOk": nidOK, "preferences": preferences})
+	owned, err := a.ownedProfiles(r.Context(), ownerProfileID(r))
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"profileId": userID(r), "ownerProfileId": ownerProfileID(r), "profiles": owned, "handle": handle, "account": account, "profile": profile, "plan": plan, "planExpiresAt": expiresAt, "planRemainingDays": remainingDays, "previousPlan": previousPlan, "entitlements": membership.For(plan), "version": version, "loginEmail": user.Email, "loginPhone": user.Phone, "userId": user.Id, "nidOk": nidOK, "preferences": preferences})
 }
 
 func (a *Application) updateMe(w http.ResponseWriter, r *http.Request) {

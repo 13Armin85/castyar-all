@@ -88,13 +88,14 @@ func siteGroupID(raw string) string {
 
 // Public directory exposure requires both the owner's explicit publication
 // preference and an approved specialty. Existing private records stay private.
-const siteTalentWhere = ` v.profile_visible AND EXISTS(SELECT 1 FROM specialties approved WHERE approved.profile_id=p.id AND approved.status='submitted' AND approved.review_status='active') `
+const siteTalentWhere = ` v.profile_visible AND (EXISTS(SELECT 1 FROM specialties approved WHERE approved.profile_id=p.id AND approved.status='submitted' AND approved.review_status='active') OR EXISTS(SELECT 1 FROM profile_import_records ir WHERE ir.profile_id=p.id AND ir.specialty_id IS NULL AND ir.original_status='تایید شده')) `
 const siteTalentJSON = `jsonb_build_object(
- 'id',p.handle,'publicHandle',COALESCE(` + siteArtistReference + `->>'id',p.handle),'name',COALESCE(` + siteArtistReference + `->>'name',btrim(pa.first_name||' '||pa.last_name)),'city',pa.city,'gender',pa.gender,
+ 'id',p.handle,'publicHandle',COALESCE(` + siteArtistReference + `->>'id',p.handle),'name',COALESCE((SELECT display_name FROM profile_import_records ir WHERE ir.profile_id=p.id),` + siteArtistReference + `->>'name',btrim(pa.first_name||' '||pa.last_name)),'city',pa.city,'gender',pa.gender,
  'age',CASE WHEN pa.birth_year IS NULL THEN NULL ELSE GREATEST(0,$1::integer-pa.birth_year) END,
  'plan',CASE WHEN castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') THEN p.plan ELSE 'free' END,
- 'available',v.available,'headline',v.headline,'joined',p.created_at,
- 'verified',EXISTS(SELECT 1 FROM profile_identity_verifications iv JOIN profile_details pd ON pd.profile_id=iv.profile_id WHERE iv.profile_id=p.id AND iv.national_id=pd.national_id AND iv.phone=v.contact_phone),
+ 'available',v.available,'headline',v.headline,'joined',COALESCE((SELECT registered_at FROM profile_import_records ir WHERE ir.profile_id=p.id),p.created_at),
+ 'verified',EXISTS(SELECT 1 FROM profile_identity_verifications iv JOIN profile_details pd ON pd.profile_id=iv.profile_id WHERE iv.profile_id=p.id AND iv.national_id=pd.national_id AND iv.phone=v.contact_phone) OR EXISTS(SELECT 1 FROM profile_import_records ir WHERE ir.profile_id=p.id AND ir.legacy_blue_badge),
+ 'importedProfile',(SELECT jsonb_build_object('profileType',ir.profile_type,'entity',ir.entity,'organization',ir.organization,'specialty',ir.specialty_text,'legacyBlueBadge',ir.legacy_blue_badge) FROM profile_import_records ir WHERE ir.profile_id=p.id),
  'img',COALESCE((SELECT c.data->'portfolio'->>'img' FROM site_content c WHERE c.kind='config' AND c.slug='mock-profile-'||p.handle AND c.published AND NOT c.is_example AND p.handle LIKE 'mock_artist_%' AND c.data->>'identityId'=p.identity_user_id::text),(SELECT '/api/v1/public/media/'||m.id FROM media m WHERE m.profile_id=p.id AND m.content_type LIKE 'image/%' AND (EXISTS(SELECT 1 FROM central_profile_avatars av WHERE av.profile_id=p.id AND av.media_id=m.id) OR EXISTS(SELECT 1 FROM specialty_media sm JOIN specialties s ON s.id=sm.specialty_id WHERE sm.media_id=m.id AND s.status='submitted' AND s.review_status='active' AND sm.kind IN('actor_avatar','images') AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')))) ORDER BY m.id LIMIT 1),''),
  'specialties',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'group',s.group_key,'level',s.experience,'role',COALESCE((SELECT value FROM specialty_roles sr WHERE sr.specialty_id=s.id ORDER BY position LIMIT 1),s.group_key))) FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active' AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active'))),'[]'::jsonb),
  'views',COALESCE((` + siteArtistReference + `->'metrics'->>'views')::bigint,(SELECT count(*) FROM site_daily_views sv WHERE sv.kind='talent' AND sv.target=p.handle AND sv.day>=current_date-30))
@@ -139,9 +140,9 @@ func (a *Application) siteTalents(ctx context.Context, r *http.Request, producer
 	if ageMin > ageMax {
 		return out, errors.New("age: invalid")
 	}
-	where := siteTalentWhere + ` AND ($2='' OR (pa.first_name||' '||pa.last_name||' '||v.headline) ILIKE '%'||$2||'%') AND ($3='' OR pa.city=$3) AND ($4='' OR pa.gender=$4) AND ($5='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.group_key=$5 AND s.status='submitted' AND s.review_status='active' AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')))) AND ($6='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active' AND s.experience=$6)) AND ($7='' OR castyar_effective_plan(p.plan,p.plan_expires_at)=$7) AND ($8::boolean=false OR v.available) AND ($9::boolean=false OR ($1::integer-pa.birth_year BETWEEN $10 AND $11))`
+	where := siteTalentWhere + ` AND ($2='' OR (COALESCE((SELECT ir.display_name FROM profile_import_records ir WHERE ir.profile_id=p.id),pa.first_name||' '||pa.last_name)||' '||v.headline) ILIKE '%'||$2||'%') AND ($3='' OR pa.city=$3) AND ($4='' OR pa.gender=$4) AND ($5='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.group_key=$5 AND s.status='submitted' AND s.review_status='active' AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')))) AND ($6='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active' AND s.experience=$6)) AND ($7='' OR castyar_effective_plan(p.plan,p.plan_expires_at)=$7) AND ($8::boolean=false OR v.available) AND ($9::boolean=false OR ($1::integer-pa.birth_year BETWEEN $10 AND $11))`
 	if q.Get("verified") == "true" {
-		where += ` AND EXISTS(SELECT 1 FROM profile_identity_verifications iv JOIN profile_details pd ON pd.profile_id=iv.profile_id WHERE iv.profile_id=p.id AND iv.national_id=pd.national_id AND iv.phone=v.contact_phone)`
+		where += ` AND (EXISTS(SELECT 1 FROM profile_identity_verifications iv JOIN profile_details pd ON pd.profile_id=iv.profile_id WHERE iv.profile_id=p.id AND iv.national_id=pd.national_id AND iv.phone=v.contact_phone) OR EXISTS(SELECT 1 FROM profile_import_records ir WHERE ir.profile_id=p.id AND ir.legacy_blue_badge))`
 	}
 	if producer {
 		where += ` AND EXISTS(SELECT 1 FROM projects owned JOIN job_calls c ON c.project_id=owned.id WHERE owned.profile_id=p.id AND owned.data->>'status'='active' AND c.published AND c.visibility='public' AND castyar_effective_plan(p.plan,p.plan_expires_at)='gold')`
@@ -165,6 +166,9 @@ func (a *Application) siteTalents(ctx context.Context, r *http.Request, producer
 	}
 	args = append(args, size, (page-1)*size)
 	out.Items, err = siteJSONRows(ctx, a.db, `SELECT `+siteTalentJSON+base+` ORDER BY `+order+` LIMIT $12 OFFSET $13`, args...)
+	for _, item := range out.Items {
+		importedProfileSummary(item)
+	}
 	return out, err
 }
 
@@ -217,6 +221,7 @@ func (a *Application) publicTalent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item["specialties"] = specs
+	importedProfileSummary(item)
 	groups, err := siteJSONRows(r.Context(), a.db, `SELECT `+siteGroupJSON+` FROM art_groups g JOIN profiles p ON p.id=g.profile_id JOIN site_publication v ON v.profile_id=p.id WHERE `+siteGroupVisible+` AND (p.handle=$1 OR EXISTS(SELECT 1 FROM art_group_members m JOIN profiles member ON member.id=m.member_profile_id WHERE m.profile_id=p.id AND member.handle=$1)) ORDER BY p.id`, handle)
 	if err != nil {
 		a.siteError(w, err)

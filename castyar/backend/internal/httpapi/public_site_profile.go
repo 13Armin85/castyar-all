@@ -184,6 +184,7 @@ func (a *Application) siteProfileSimilar(ctx context.Context, item map[string]an
 	}
 	rows, err := siteJSONRows(ctx, a.db, `SELECT `+siteTalentJSON+` FROM profiles p JOIN profile_accounts pa ON pa.profile_id=p.id JOIN site_publication v ON v.profile_id=p.id WHERE `+where+` ORDER BY `+order+` LIMIT 4`, persianYear(time.Now()), item["id"], item["city"], group)
 	for _, row := range rows {
+		importedProfileSummary(row)
 		specialties := profileMaps(row["specialties"])
 		if len(specialties) == 0 {
 			continue
@@ -199,6 +200,21 @@ func (a *Application) siteProfileSimilar(ctx context.Context, item map[string]an
 		row["displayGroup"] = chosen["group"]
 	}
 	return rows, err
+}
+
+// A legacy general profile is not an invented specialty. Supply its original
+// category to the public view while keeping the normalized specialty table empty.
+func importedProfileSummary(item map[string]any) {
+	if len(profileMaps(item["specialties"])) > 0 {
+		return
+	}
+	if imported, ok := item["importedProfile"].(map[string]any); ok {
+		role := profileText(imported["profileType"])
+		if role == "" {
+			role = profileText(imported["specialty"])
+		}
+		item["specialties"] = []map[string]any{{"id": 0, "group": "general", "role": role, "roles": []string{role}, "level": ""}}
+	}
 }
 
 func (a *Application) siteProfilePresentation(ctx context.Context, item map[string]any, p *referencePortfolio, requested string) (map[string]any, error) {
@@ -232,6 +248,9 @@ func buildSiteProfilePresentation(item map[string]any, p *referencePortfolio, re
 	}
 	group := profileText(selected["group"])
 	groupName, groupIcon := group, siteGroupIcon(group)
+	if definition := catalog.FindGroup(group); definition != nil {
+		groupName, groupIcon = definition.Label, definition.Icon
+	}
 	for _, g := range siteDisplayGroups() {
 		if g["id"] == group {
 			groupName = profileText(g["name"])
@@ -241,6 +260,9 @@ func buildSiteProfilePresentation(item map[string]any, p *referencePortfolio, re
 	}
 	beginner := selected["level"] == "interested"
 	level := labels["experienced"]
+	if selected["level"] == "" && item["importedProfile"] != nil {
+		level = "ثبت نشده"
+	}
 	if beginner {
 		level = labels["interested"]
 	}
@@ -254,6 +276,29 @@ func buildSiteProfilePresentation(item map[string]any, p *referencePortfolio, re
 	rows := [][]string{}
 	raw, _ := json.Marshal(selected["specifications"])
 	_ = json.Unmarshal(raw, &rows)
+	if imported, ok := item["importedProfile"].(map[string]any); ok {
+		if imported["legacyBlueBadge"] == true {
+			copied := make(map[string]string, len(labels))
+			for key, value := range labels {
+				copied[key] = value
+			}
+			copied["verified"] = "نشان آبی"
+			labels = copied
+		}
+		if group == "general" {
+			groupName = profileText(imported["profileType"])
+			if groupName == "" {
+				groupName = "پروفایل کاربر"
+			}
+			if role == "general" {
+				role = groupName
+			}
+		}
+		rows = append(rows, []string{"نوع پروفایل", profileText(imported["profileType"])}, []string{"تخصص ثبت‌شده", profileText(imported["specialty"])})
+		if organization := profileText(imported["organization"]); organization != "" {
+			rows = append(rows, []string{"سازمان", organization})
+		}
+	}
 	if len(rows) == 0 {
 		rows = [][]string{{"نقش", role}, {"شهر فعالیت", profileText(item["city"])}, {"سطح تجربه", level}}
 		if group == "acting" {
@@ -386,6 +431,9 @@ func buildSiteProfilePresentation(item map[string]any, p *referencePortfolio, re
 	credits := [][]string{}
 	raw, _ = json.Marshal(selected["structuredCredits"])
 	_ = json.Unmarshal(raw, &credits)
+	if credits == nil {
+		credits = [][]string{}
+	}
 	if len(credits) == 0 {
 		for _, title := range profileStrings(selected["credits"]) {
 			credits = append(credits, []string{"", title, ""})

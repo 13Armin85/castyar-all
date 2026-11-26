@@ -236,6 +236,13 @@ func (a *Application) centralStart(w http.ResponseWriter, r *http.Request) {
 }
 func (a *Application) centralProfile(ctx context.Context, user sharedauth.User) (*pb.User, int64, error) {
 	local := uuid.NewString()
+	imported, importErr := a.importedCentralIdentity(ctx, user)
+	if importErr != nil {
+		return nil, 0, importErr
+	}
+	if imported != "" {
+		local = imported
+	}
 	_, err := a.db.Exec(ctx, "INSERT INTO central_identity_links(central_user_id,local_identity_id) VALUES($1,$2) ON CONFLICT(central_user_id) DO NOTHING", user.ID, local)
 	if err != nil {
 		return nil, 0, err
@@ -438,7 +445,25 @@ func (a *Application) centralAuthenticate(next http.Handler) http.Handler {
 			a.centralError(w, err)
 			return
 		}
-		ctx := context.WithValue(r.Context(), userKey{}, id)
+		selected, err := a.selectedProfile(r.Context(), r, id)
+		if err != nil {
+			a.failure(w, err)
+			return
+		}
+		if selected != id {
+			var avatarID int64
+			avatarErr := a.db.QueryRow(r.Context(), "SELECT media_id FROM central_profile_avatars WHERE profile_id=$1", selected).Scan(&avatarID)
+			if avatarErr != nil && !errors.Is(avatarErr, pgx.ErrNoRows) {
+				a.failure(w, avatarErr)
+				return
+			}
+			user.Avatar = nil
+			if avatarErr == nil {
+				user.Avatar = &pb.Avatar{Id: localAvatarID(avatarID)}
+			}
+		}
+		ctx := context.WithValue(r.Context(), userKey{}, selected)
+		ctx = context.WithValue(ctx, ownerProfileKey{}, id)
 		ctx = context.WithValue(ctx, identityKey{}, user)
 		ctx = context.WithValue(ctx, centralSessionKey{}, s)
 		next.ServeHTTP(w, r.WithContext(ctx))
