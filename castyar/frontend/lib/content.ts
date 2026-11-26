@@ -4,7 +4,7 @@ export const toEn = (value: unknown) =>
   String(value)
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-export const DEFAULT_AVATAR = "/images/default-avatar.svg";
+export const DEFAULT_AVATAR = "/images/default-avatar.webp";
 
 export const PROVINCES: Record<string, string[]> = {
   "آذربایجان شرقی": ["تبریز", "مراغه", "مرند", "میانه", "اهر", "بناب"],
