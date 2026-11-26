@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { request } from "@/lib/api";
+import { DEFAULT_AVATAR } from "@/lib/content";
 import {CollectionPager} from "../collection-pager";
 import {useCollection} from "@/lib/use-collection";
 import type {Page} from "@/lib/pagination";
@@ -37,17 +38,13 @@ export function SitePhoto({
   priority?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
-  return src && !failed ? (
+  return (
     <img
-      src={src}
+      src={src && !failed ? src : DEFAULT_AVATAR}
       alt={alt}
       loading={priority ? "eager" : "lazy"}
-      onError={() => setFailed(true)}
+      onError={() => { if(src && !failed) setFailed(true); }}
     />
-  ) : (
-    <span className="site-photo-fallback" role="img" aria-label={alt}>
-      <Icon name="user-round" />
-    </span>
   );
 }
 

@@ -453,9 +453,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     setDropdown(dropdown === "user" ? null : "user")
                   }
                 >
-                  <span className="ub-ico">
-                    <Icon name="user-round" />
-                  </span>
+                  <img data-avatar="" src={app.avatar} alt="" />
                   <Icon name="chevron-down" />
                 </button>
                 <div

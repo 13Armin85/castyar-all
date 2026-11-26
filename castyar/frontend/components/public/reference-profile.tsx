@@ -498,7 +498,7 @@ export function ReferenceProfile({
           className="pf-photo"
           aria-label="بزرگنمایی تصویر پروفایل"
           onClick={() => {
-            if (t.img) setPhoto(true);
+            setPhoto(true);
           }}
         >
           <SitePhoto src={t.img} alt={t.name} priority />
@@ -817,7 +817,7 @@ export function ReferenceProfile({
             <Icon name="x" />
           </button>
         </div>
-        <img src={t.img || undefined} alt={t.name} />
+        <SitePhoto src={t.img} alt={t.name} />
       </Dialog>
     </div>
   );

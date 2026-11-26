@@ -4,11 +4,7 @@ export const toEn = (value: unknown) =>
   String(value)
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-export const DEFAULT_AVATAR =
-  "data:image/svg+xml," +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E6E8EC"/><stop offset="1" stop-color="#D3D7DD"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><circle cx="60" cy="47" r="21" fill="#A1A7B0"/><path d="M20 112c4-24 20-36 40-36s36 12 40 36z" fill="#A1A7B0"/></svg>`,
-  );
+export const DEFAULT_AVATAR = "/images/default-avatar.svg";
 
 export const PROVINCES: Record<string, string[]> = {
   "آذربایجان شرقی": ["تبریز", "مراغه", "مرند", "میانه", "اهر", "بناب"],
