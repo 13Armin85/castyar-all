@@ -25,6 +25,12 @@
   --emblem-end: #e9c56b;
   --emblem-ring: #d5ad51;
 }
+html[data-site="panel"] .membership-emblem--gold {
+  --emblem-ink: var(--accent-2);
+  --emblem-start: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  --emblem-end: color-mix(in srgb, var(--accent) 24%, var(--surface));
+  --emblem-ring: color-mix(in srgb, var(--accent) 55%, var(--surface));
+}
 .membership-emblem--silver {
   --emblem-ink: #455672;
   --emblem-start: #f5f8ff;
