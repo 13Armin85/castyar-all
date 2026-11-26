@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/mail"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -17,23 +18,38 @@ import (
 )
 
 type sitePublication struct {
-	ProfileVisible bool     `json:"profileVisible"`
-	GroupVisible   bool     `json:"groupVisible"`
-	ShareContact   bool     `json:"shareContact"`
-	Available      bool     `json:"available"`
-	Headline       string   `json:"headline"`
-	GroupBio       string   `json:"groupBio"`
-	GroupWorks     []string `json:"groupWorks"`
-	Version        int64    `json:"version"`
+	Details        *siteProfileDetails `json:"details,omitempty"`
+	ProfileVisible bool                `json:"profileVisible"`
+	GroupVisible   bool                `json:"groupVisible"`
+	ShareContact   bool                `json:"shareContact"`
+	Available      bool                `json:"available"`
+	Headline       string              `json:"headline"`
+	GroupBio       string              `json:"groupBio"`
+	GroupWorks     []string            `json:"groupWorks"`
+	Version        int64               `json:"version"`
+}
+
+type siteProfileDetails struct {
+	Name         string `json:"name"`
+	Entity       string `json:"entity"`
+	Organization string `json:"organization"`
+	ProfileType  string `json:"profileType"`
+	Specialty    string `json:"specialty"`
+}
+
+var publicMobilePattern = regexp.MustCompile(`(?:\+[9۹٩][8۸٨]|[0۰٠])[9۹٩][0-9۰-۹٠-٩]{9}`)
+
+func safePublicText(value string) string {
+	return strings.TrimSpace(publicMobilePattern.ReplaceAllString(value, "•••"))
 }
 
 func (a *Application) sitePublication(w http.ResponseWriter, r *http.Request) {
-	items, err := siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('profileVisible',v.profile_visible,'groupVisible',v.group_visible,'shareContact',v.share_contact,'available',v.available,'headline',v.headline,'groupBio',v.group_bio,'groupWorks',v.group_works,'version',v.version) FROM site_publication v WHERE v.profile_id=$1`, userID(r))
+	items, err := siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('details',jsonb_build_object('name',v.display_name,'entity',v.entity,'organization',v.organization,'profileType',v.profile_type,'specialty',v.specialty_text),'profileVisible',v.profile_visible,'groupVisible',v.group_visible,'shareContact',v.share_contact,'available',v.available,'headline',v.headline,'groupBio',v.group_bio,'groupWorks',v.group_works,'version',v.version) FROM site_publication v WHERE v.profile_id=$1`, userID(r))
 	if err != nil {
 		a.failure(w, err)
 		return
 	}
-	var result any = sitePublication{Available: true, GroupWorks: []string{}}
+	var result any = sitePublication{Details: &siteProfileDetails{}, Available: true, GroupWorks: []string{}}
 	if len(items) > 0 {
 		result = items[0]
 	}
@@ -43,13 +59,28 @@ func (a *Application) sitePublication(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"settings": result, "approvedSpecialties": eligible, "approvedGroup": approvedGroup})
+	var approvedGeneral bool
+	if err = a.db.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM profile_import_records WHERE profile_id=$1 AND specialty_id IS NULL AND original_status='تایید شده')", userID(r)).Scan(&approvedGeneral); err != nil {
+		a.failure(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"settings": result, "approvedSpecialties": eligible, "approvedGeneral": approvedGeneral, "approvedGroup": approvedGroup})
 }
 
 func (a *Application) saveSitePublication(w http.ResponseWriter, r *http.Request) {
 	var in sitePublication
 	if !decodeJSON(w, r, &in) {
 		return
+	}
+	if d := in.Details; d != nil {
+		if utf8.RuneCountInString(d.Name) > 200 || utf8.RuneCountInString(d.Organization) > 256 || utf8.RuneCountInString(d.ProfileType) > 200 || utf8.RuneCountInString(d.Specialty) > 4000 || !oneOf(d.Entity, "", "شخص", "سازمان") {
+			apiError(w, 422, "مشخصات عمومی نامعتبر است")
+			return
+		}
+		d.Name = safePublicText(d.Name)
+		d.Organization = safePublicText(d.Organization)
+		d.ProfileType = safePublicText(d.ProfileType)
+		d.Specialty = safePublicText(d.Specialty)
 	}
 	if utf8.RuneCountInString(in.Headline) > 160 || utf8.RuneCountInString(in.GroupBio) > 3000 || len(in.GroupWorks) > 20 || in.Version < 0 {
 		apiError(w, 422, "اطلاعات انتشار نامعتبر است")
@@ -98,6 +129,16 @@ func (a *Application) saveSitePublication(w http.ResponseWriter, r *http.Request
 		a.failure(w, err)
 		return
 	}
+	if d := in.Details; d != nil {
+		_, err = tx.Exec(r.Context(), `UPDATE site_publication SET display_name_custom=display_name_custom OR display_name IS DISTINCT FROM $2,display_name=$2,entity=$3,organization=$4,profile_type=$5,specialty_text=$6,availability_known=true WHERE profile_id=$1`, userID(r), d.Name, d.Entity, d.Organization, d.ProfileType, d.Specialty)
+		if err != nil {
+			a.failure(w, err)
+			return
+		}
+	} else if _, err = tx.Exec(r.Context(), "UPDATE site_publication SET availability_known=true WHERE profile_id=$1", userID(r)); err != nil {
+		a.failure(w, err)
+		return
+	}
 	if err = tx.Commit(r.Context()); err != nil {
 		a.failure(w, err)
 		return
@@ -106,7 +147,50 @@ func (a *Application) saveSitePublication(w http.ResponseWriter, r *http.Request
 }
 
 func (a *Application) siteBookmarks(w http.ResponseWriter, r *http.Request) {
-	items, err := siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('kind',kind,'target',target,'createdAt',created_at) FROM site_bookmarks WHERE profile_id=$1 ORDER BY created_at DESC LIMIT 300`, userID(r))
+	page, size, err := sitePaging(r)
+	if err != nil {
+		a.siteError(w, err)
+		return
+	}
+	var total int
+	if err = a.db.QueryRow(r.Context(), "SELECT count(*) FROM site_bookmarks WHERE profile_id=$1", userID(r)).Scan(&total); err != nil {
+		a.failure(w, err)
+		return
+	}
+	items, err := siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('kind',b.kind,'target',b.target,'createdAt',b.created_at,'title',CASE b.kind
+ WHEN 'talent' THEN (SELECT COALESCE(NULLIF(v.display_name,''),btrim(pa.first_name||' '||pa.last_name)) FROM profiles p JOIN profile_accounts pa ON pa.profile_id=p.id JOIN site_publication v ON v.profile_id=p.id WHERE p.handle=b.target AND `+siteTalentWhere+`)
+ WHEN 'group' THEN (SELECT g.name FROM profiles p JOIN art_groups g ON g.profile_id=p.id JOIN site_publication v ON v.profile_id=p.id WHERE p.handle=b.target AND `+siteGroupVisible+`)
+ WHEN 'call' THEN (SELECT j.title FROM job_calls j JOIN projects p ON p.id=j.project_id JOIN profiles owner ON owner.id=p.profile_id WHERE j.id::text=b.target AND `+siteCallVisible+`)
+ ELSE (SELECT c.title FROM site_content c WHERE c.kind=b.kind AND c.slug=b.target AND c.published AND NOT c.is_example) END)
+ FROM site_bookmarks b WHERE b.profile_id=$1 ORDER BY b.created_at DESC,b.kind,b.target LIMIT $2 OFFSET $3`, userID(r), size, (page-1)*size)
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	writeJSON(w, 200, sitePage{Items: items, Total: total, Page: page, PageSize: size})
+}
+func (a *Application) siteBookmarkStatus(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Targets []struct {
+			Kind   string `json:"kind"`
+			Target string `json:"target"`
+		} `json:"targets"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if len(in.Targets) > 100 {
+		apiError(w, 422, "Too many bookmark targets")
+		return
+	}
+	for _, t := range in.Targets {
+		if !oneOf(t.Kind, "talent", "call", "group", "workshop", "article") || len(t.Target) > 100 || t.Target == "" {
+			apiError(w, 422, "Invalid bookmark target")
+			return
+		}
+	}
+	encoded, _ := json.Marshal(in.Targets)
+	items, err := siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('kind',t.kind,'target',t.target,'saved',EXISTS(SELECT 1 FROM site_bookmarks b WHERE b.profile_id=$1 AND b.kind=t.kind AND b.target=t.target)) FROM jsonb_to_recordset($2::jsonb) AS t(kind text,target text)`, userID(r), encoded)
 	if err != nil {
 		a.failure(w, err)
 		return
@@ -274,12 +358,22 @@ func (a *Application) registerSiteWorkshop(w http.ResponseWriter, r *http.Reques
 }
 
 func (a *Application) siteRegistrations(w http.ResponseWriter, r *http.Request) {
-	items, err := siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('id',r.id,'slug',c.slug,'title',c.title,'status',r.status,'startsAt',c.starts_at,'createdAt',r.created_at) FROM site_registrations r JOIN site_content c ON c.id=r.content_id WHERE r.profile_id=$1 ORDER BY r.created_at DESC LIMIT 200`, userID(r))
+	page, size, err := sitePaging(r)
+	if err != nil {
+		a.siteError(w, err)
+		return
+	}
+	var total int
+	if err = a.db.QueryRow(r.Context(), "SELECT count(*) FROM site_registrations WHERE profile_id=$1", userID(r)).Scan(&total); err != nil {
+		a.failure(w, err)
+		return
+	}
+	items, err := siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('id',r.id,'slug',c.slug,'title',c.title,'status',r.status,'startsAt',c.starts_at,'createdAt',r.created_at) FROM site_registrations r JOIN site_content c ON c.id=r.content_id WHERE r.profile_id=$1 ORDER BY r.created_at DESC,r.id DESC LIMIT $2 OFFSET $3`, userID(r), size, (page-1)*size)
 	if err != nil {
 		a.failure(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"items": items})
+	writeJSON(w, 200, sitePage{Items: items, Total: total, Page: page, PageSize: size})
 }
 
 func (a *Application) siteSupport(w http.ResponseWriter, r *http.Request) {

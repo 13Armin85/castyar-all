@@ -1,3 +1,4 @@
+import { SitePager as Pager } from "./site-pager";
 import { ReferenceWorkshop } from "./reference-workshop";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -77,32 +78,6 @@ function QueryTabs({
     </div>
   );
 }
-function Pager({
-  path,
-  query,
-  page,
-}: {
-  path: string;
-  query: SiteSearchParams;
-  page: SitePage<unknown>;
-}) {
-  const total = Math.ceil(page.total / page.pageSize);
-  return total > 1 ? (
-    <div className="pager">
-      {Array.from({ length: total }, (_, i) => (
-        <Link
-          prefetch={false}
-          key={i}
-          href={path + "?" + siteQuery({ ...query, page: String(i + 1) })}
-          className={i + 1 === page.page ? "on" : ""}
-          aria-current={i + 1 === page.page ? "page" : undefined}
-        >
-          {siteNumber(i + 1)}
-        </Link>
-      ))}
-    </div>
-  ) : null;
-}
 function Talent({
   t,
   config,
@@ -148,7 +123,7 @@ function Talent({
                 config.groups.find((g) => g.id === spec?.group)?.name}
             </small>
             <span className="t-experience">
-              {spec?.level === "experienced" ? "باتجربه" : "علاقمند"}
+              {spec?.level === "experienced" ? "باتجربه" : spec?.level === "interested" ? "علاقمند" : "ثبت نشده"}
             </span>
             {extra > 0 && (
               <small className="t-extra">

@@ -94,7 +94,11 @@ func siteDisplayGroups() []map[string]any {
 
 func (a *Application) siteProfileLabels(ctx context.Context) (map[string]string, error) {
 	labels := map[string]string{}
-	if err := json.Unmarshal(profileLabelsJSON, &labels); err != nil {
+	var saved []byte
+	if err := a.db.QueryRow(ctx, "SELECT data FROM site_settings WHERE key='profile_labels'").Scan(&saved); err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(saved, &labels); err != nil {
 		return nil, err
 	}
 	var raw []byte
@@ -231,6 +235,24 @@ func (a *Application) siteProfilePresentation(ctx context.Context, item map[stri
 		return nil, err
 	}
 	presentation["similar"] = similar
+	var designRaw []byte
+	if err = a.db.QueryRow(ctx, "SELECT data->'GROUPS' FROM site_settings WHERE key='public_design'").Scan(&designRaw); err != nil {
+		return nil, err
+	}
+	var definitions []map[string]any
+	if err = json.Unmarshal(designRaw, &definitions); err != nil {
+		return nil, err
+	}
+	for _, definition := range definitions {
+		if siteGroupID(profileText(definition["id"])) == presentation["group"] {
+			if presentation["roleLabel"] == presentation["groupName"] || presentation["roleLabel"] == presentation["group"] {
+				presentation["roleLabel"] = definition["name"]
+			}
+			presentation["groupName"] = definition["name"]
+			presentation["groupIcon"] = definition["icon"]
+			break
+		}
+	}
 	return presentation, nil
 }
 
@@ -299,8 +321,17 @@ func buildSiteProfilePresentation(item map[string]any, p *referencePortfolio, re
 			rows = append(rows, []string{"سازمان", organization})
 		}
 	}
-	if len(rows) == 0 {
-		rows = [][]string{{"نقش", role}, {"شهر فعالیت", profileText(item["city"])}, {"سطح تجربه", level}}
+	if item["importedProfile"] == nil {
+		if details, ok := item["publicDetails"].(map[string]any); ok {
+			for _, pair := range [][2]string{{"profileType", "نوع پروفایل"}, {"specialty", "تخصص ثبت‌شده"}, {"organization", "سازمان"}} {
+				if text := profileText(details[pair[0]]); text != "" {
+					rows = append(rows, []string{pair[1], text})
+				}
+			}
+		}
+	}
+	if len(rows) == 0 || p == nil {
+		rows = append(rows, []string{"نقش", role}, []string{"شهر فعالیت", profileText(item["city"])}, []string{"سطح تجربه", level})
 		if group == "acting" {
 			appearance, _ := item["appearance"].(map[string]any)
 			height := profileText(appearance["height"])
@@ -421,7 +452,7 @@ func buildSiteProfilePresentation(item map[string]any, p *referencePortfolio, re
 			galleries[index]["images"] = append(galleries[index]["images"].([]map[string]any), m)
 		}
 	}
-	awards := []string{}
+	awards := profileStrings(selected["awards"])
 	if p != nil && !beginner && group == siteGroupID(p.Group) && len(p.Awards) > 0 {
 		awards = p.Awards
 	}

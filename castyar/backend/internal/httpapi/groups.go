@@ -70,7 +70,7 @@ func readArtGroup(ctx context.Context, q queryer, owner int64) (*artGroup, error
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.Query(ctx, `SELECT COALESCE((SELECT ir.display_name FROM profile_import_records ir WHERE ir.profile_id=p.id),NULLIF(btrim(a.first_name || ' ' || a.last_name),''),m.name),COALESCE(p.handle,m.pid),COALESCE(m.member_profile_id,0) FROM art_group_members m LEFT JOIN profiles p ON p.id=m.member_profile_id LEFT JOIN profile_accounts a ON a.profile_id=p.id WHERE m.profile_id=$1 ORDER BY m.position`, owner)
+	rows, err := q.Query(ctx, `SELECT COALESCE((SELECT NULLIF(vp.display_name,'') FROM site_publication vp WHERE vp.profile_id=p.id),NULLIF(btrim(a.first_name || ' ' || a.last_name),''),m.name),COALESCE(p.handle,m.pid),COALESCE(m.member_profile_id,0) FROM art_group_members m LEFT JOIN profiles p ON p.id=m.member_profile_id LEFT JOIN profile_accounts a ON a.profile_id=p.id WHERE m.profile_id=$1 ORDER BY m.position`, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -248,11 +248,22 @@ func (a *Application) saveArtGroup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Application) accountHistory(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.db.Query(r.Context(), `SELECT id,title,description,icon,created_at FROM (
+	page, size, err := sitePaging(r)
+	if err != nil {
+		a.siteError(w, err)
+		return
+	}
+	base := ` FROM (
  SELECT id,title,description,icon,created_at FROM account_events WHERE profile_id=$1
  UNION ALL SELECT -id,'ثبت تخصص',group_key,'sparkles',created_at FROM specialties WHERE profile_id=$1
  UNION ALL SELECT 0,'اتمام اعتبار پلن','امکانات پولی تا تمدید پلن غیرفعال است. اطلاعات قبلی شما حفظ شده است.','lock',plan_expires_at FROM profiles WHERE id=$1 AND plan <> 'free' AND plan_expires_at <= now()
- ) e ORDER BY created_at DESC,id DESC LIMIT 100`, userID(r))
+ ) e `
+	var total int
+	if err = a.db.QueryRow(r.Context(), "SELECT count(*)"+base, userID(r)).Scan(&total); err != nil {
+		a.failure(w, err)
+		return
+	}
+	rows, err := a.db.Query(r.Context(), "SELECT id,title,description,icon,created_at"+base+" ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3", userID(r), size, (page-1)*size)
 	if err != nil {
 		a.failure(w, err)
 		return
@@ -273,7 +284,7 @@ func (a *Application) accountHistory(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, err)
 		return
 	}
-	writeJSON(w, 200, items)
+	collectionResult(w, r, items, total, page, size, nil)
 }
 
 func (a *Application) dashboard(w http.ResponseWriter, r *http.Request) {

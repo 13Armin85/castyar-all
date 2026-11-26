@@ -11,6 +11,9 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { request } from "@/lib/api";
+import {CollectionPager} from "../collection-pager";
+import {useCollection} from "@/lib/use-collection";
+import type {Page} from "@/lib/pagination";
 import {
   safeSiteNext,
   siteDate,
@@ -49,11 +52,13 @@ export function SitePhoto({
 }
 
 const Actions = createContext<{
+  register: (kind:string,target:string)=>()=>void;
   saved: Set<string>;
   save: (kind: string, target: string) => Promise<void>;
   notify: (message: string) => void;
   showGate: (gate: ProfileGate) => void;
 }>({
+  register:()=>()=>{},
   saved: new Set(),
   save: async () => {},
   notify: () => {},
@@ -74,23 +79,34 @@ export function SiteActionsProvider({
     path = usePathname();
   const [saved, setSaved] = useState(new Set<string>()),
     [message, setMessage] = useState("");
-  const generation = useRef(0);
+  const generation = useRef(0),known=useRef(new Set<string>()),targets=useRef(new Map<string,{kind:string;target:string;count:number}>());
+  const [targetRevision,setTargetRevision]=useState(0);
+  const register=useCallback((kind:string,target:string)=>{
+    const key=kind+':'+target,previous=targets.current.get(key);
+    targets.current.set(key,{kind,target,count:(previous?.count||0)+1});setTargetRevision(n=>n+1);
+    return ()=>{const value=targets.current.get(key);if(value&&value.count>1)value.count--;else targets.current.delete(key);setTargetRevision(n=>n+1)};
+  },[]);
   const [gate, setGate] = useState<ProfileGate | null>(null);
   useEffect(() => {
     const id = ++generation.current;
     if (app.phase !== "ready") {
+      known.current.clear();setSaved(new Set());
       return;
     }
-    request<{ items: { kind: string; target: string }[] }>("/site/bookmarks")
+    const timer=setTimeout(()=>{const visible=[...targets.current.values()];
+    Promise.all(Array.from({length:Math.ceil(visible.length/100)},(_,i)=>request<{items:{kind:string;target:string;saved:boolean}[]}>("/site/bookmarks/status",{method:"POST",body:{targets:visible.slice(i*100,i*100+100).map(({kind,target})=>({kind,target}))}})))
       .then((data) => {
-        if (generation.current === id)
-          setSaved(new Set(data.items.map((x) => x.kind + ":" + x.target)));
+        if (generation.current === id) {
+          known.current=new Set(data.flatMap(d=>d.items).map(x=>x.kind+':'+x.target));
+          setSaved(new Set(data.flatMap(d=>d.items).filter(x=>x.saved).map((x) => x.kind + ":" + x.target)));
+        }
       })
-      .catch(() => {});
+      .catch(() => {});},50);
     return () => {
+      clearTimeout(timer);
       generation.current = id + 1;
     };
-  }, [app.phase]);
+  }, [app.phase,app.me?.profileId,targetRevision]);
   useEffect(() => {
     if (!message) return;
     const t = setTimeout(() => setMessage(""), 6000);
@@ -105,8 +121,15 @@ export function SiteActionsProvider({
       router.push("/login?next=" + encodeURIComponent(path));
       return;
     }
-    const key = kind + ":" + target,
-      next = !saved.has(key);
+    const key = kind + ":" + target;
+    let current=saved.has(key);
+    if(!known.current.has(key)) {
+      const state=await request<{items:{saved:boolean}[]}>("/site/bookmarks/status",{method:"POST",body:{targets:[{kind,target}]}});
+      if(!state.items?.length)throw new Error('دریافت وضعیت ذخیره‌سازی ممکن نشد');
+      current=state.items[0].saved;known.current.add(key);
+    }
+    generation.current++;
+    const next=!current;
     const result = await request<{ saved: boolean }>("/site/bookmarks", {
       method: "PUT",
       body: { kind, target, saved: next },
@@ -124,6 +147,7 @@ export function SiteActionsProvider({
   return (
     <Actions.Provider
       value={{
+        register,
         saved: app.phase === "ready" ? saved : new Set(),
         save,
         notify: setMessage,
@@ -169,7 +193,8 @@ export function SaveButton({
   onLabel?: string;
   icon?: string;
 }) {
-  const { saved, save, notify } = useContext(Actions);
+  const { saved, save, notify,register } = useContext(Actions);
+  useEffect(()=>register(kind,String(target)),[register,kind,target]);
   const [busy, setBusy] = useState(false);
   const active = saved.has(kind + ":" + target);
   return (
@@ -224,6 +249,7 @@ type InvitationCall = {
   projectId: number;
   projectName: string;
   image: string;
+  projectCoverId?:number;
 };
 export function InviteButton({
   handle,
@@ -243,35 +269,9 @@ export function InviteButton({
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const allowed = app.entitlements.canManageProjects;
-  const load = useCallback(async () => {
-    setError("");
-    setCalls(null);
-    setMessage("");
-    try {
-      const [all, projects] = await Promise.all([
-        request<InvitationCall[]>("/calls"),
-        request<{ id: number; name: string; coverId: number }[]>("/projects"),
-      ]);
-      const active = all
-        .filter((c) => c.status === "open" && c.daysLeft > 0)
-        .map((c) => {
-          const project = projects.find((p) => p.id === c.projectId);
-          return {
-            ...c,
-            projectName: project?.name || "",
-            image: project?.coverId
-              ? "/api/v1/media/" + project.coverId
-              : "/site/img/hero.webp",
-          };
-        });
-      setCalls(active);
-      setSelected(active[0]?.id || 0);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "دریافت فراخوان‌ها ممکن نشد",
-      );
-    }
-  }, []);
+  const paging=useCollection<InvitationCall>('/calls?status=open&invitable=true',open&&allowed);
+  const load=async()=>paging.refresh();
+  useEffect(()=>{if(!open||!allowed)return;setError(paging.error);setCalls(paging.loading?null:(paging.data?.items||[]).map(c=>({...c,image:c.projectCoverId?'/api/v1/media/'+c.projectCoverId:'/site/img/hero.webp'})));if(paging.data)setSelected(paging.data.items[0]?.id||0)},[open,allowed,paging.data,paging.error,paging.loading]);
   return (
     <>
       <button
@@ -283,7 +283,7 @@ export function InviteButton({
           }
           if (!authenticate()) return;
           setOpen(true);
-          if (allowed) void load();
+          paging.setPage(1);setMessage('');
         }}
       >
         <Icon name="send" />
@@ -362,6 +362,7 @@ export function InviteButton({
                       </button>
                     ))}
                   </div>
+                  <CollectionPager data={paging.data} onPage={paging.setPage} busy={busy||paging.loading}/>
                   <div className="f-field">
                     <label htmlFor={`invite-message-${handle}`}>
                       پیام شما (اختیاری)

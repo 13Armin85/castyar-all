@@ -51,7 +51,7 @@ func (a *Application) selectedProfile(ctx context.Context, r *http.Request, owne
 }
 
 func (a *Application) ownedProfiles(ctx context.Context, owner int64) ([]map[string]any, error) {
-	return siteJSONRows(ctx, a.db, `SELECT jsonb_build_object('id',p.id,'handle',p.handle,'name',COALESCE(NULLIF(i.display_name,''),NULLIF(btrim(pa.first_name||' '||pa.last_name),''),p.handle),'primary',p.id=$1,'profileType',COALESCE(i.profile_type,''),'status',COALESCE(i.original_status,'')) FROM profiles p JOIN profile_accounts pa ON pa.profile_id=p.id LEFT JOIN profile_import_records i ON i.profile_id=p.id WHERE p.id=$1 OR p.owner_profile_id=$1 ORDER BY (p.id=$1) DESC,p.id`, owner)
+	return siteJSONRows(ctx, a.db, `SELECT jsonb_build_object('id',p.id,'handle',p.handle,'name',COALESCE(NULLIF((SELECT display_name FROM site_publication v WHERE v.profile_id=p.id),''),NULLIF(btrim(pa.first_name||' '||pa.last_name),''),p.handle),'primary',p.id=$1,'profileType',COALESCE((SELECT profile_type FROM site_publication v WHERE v.profile_id=p.id),''),'status',COALESCE(i.original_status,'')) FROM profiles p JOIN profile_accounts pa ON pa.profile_id=p.id LEFT JOIN profile_import_records i ON i.profile_id=p.id WHERE p.id=$1 OR p.owner_profile_id=$1 ORDER BY (p.id=$1) DESC,p.id`, owner)
 }
 
 func (a *Application) selectOwnedProfile(w http.ResponseWriter, r *http.Request) {

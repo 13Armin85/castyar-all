@@ -1240,3 +1240,6 @@ body:has(#skillSheet.open) .save-toast,body:has(#skillSheet.open) .toasts{bottom
 
 .user-panel{background:#fff}
 [data-theme="dark"] .user-panel{background:var(--bg-2)}
+
+.collection-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:24px 0}.collection-pager small{color:var(--muted)}
+.publication-settings label.public-detail-field{display:grid;align-items:stretch;gap:8px}.public-detail-field .input,.public-detail-field .textarea{width:100%;min-width:0}

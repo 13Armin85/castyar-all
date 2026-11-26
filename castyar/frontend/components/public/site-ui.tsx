@@ -131,7 +131,7 @@ export function TalentCard({
               {spec?.role || group?.name || t.headline}
             </small>
             <span className="t-experience">
-              {spec?.level === "experienced" ? "باتجربه" : "علاقمند"}
+              {spec?.level === "experienced" ? "باتجربه" : spec?.level === "interested" ? "علاقمند" : "ثبت نشده"}
             </span>
             {t.specialties.length > 1 && (
               <small className="t-extra">

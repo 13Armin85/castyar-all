@@ -100,7 +100,7 @@ export function LiveSiteSearch({
       setError("");
       try {
         const response = await fetch(
-          "/api/v1/public/search?q=" + encodeURIComponent(q.trim()),
+          "/api/v1/public/search?limit=6&q=" + encodeURIComponent(q.trim()),
           {
             credentials: "same-origin",
             cache: "no-store",

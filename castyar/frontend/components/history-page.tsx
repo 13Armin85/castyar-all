@@ -4,6 +4,8 @@ import { useApp } from "./app-provider";
 import { Icon } from "./icon";
 import { ExpiredBanner } from "./expired-banner";
 import { request } from "@/lib/api";
+import {CollectionPager} from './collection-pager';
+import type {Page} from '@/lib/pagination';
 interface Event {
   id: number;
   title: string;
@@ -15,12 +17,14 @@ export function HistoryPage() {
   const app = useApp(),
     [items, setItems] = useState<Event[] | null>(null),
     [error, setError] = useState(false);
+  const [page,setPage]=useState(1),[data,setData]=useState<Page<Event>|null>(null);
   useEffect(() => {
     if (app.phase !== "ready") return;
     let active = true;
-    request<Event[]>("/history")
+    setItems(null);setError(false);
+    request<Page<Event>>(`/history?page=${page}&limit=24`)
       .then((data) => {
-        if (active) setItems(data);
+        if (active) {setItems(data.items);setData(data)}
       })
       .catch(() => {
         if (active) setError(true);
@@ -28,7 +32,7 @@ export function HistoryPage() {
     return () => {
       active = false;
     };
-  }, [app.phase]);
+  }, [app.phase,app.me?.profileId,page]);
   return (
     <div className="page">
       <div className="page-head">
@@ -78,6 +82,7 @@ export function HistoryPage() {
           </ol>
         )}
       </section>
+      <CollectionPager data={data} onPage={setPage} busy={items===null}/>
     </div>
   );
 }

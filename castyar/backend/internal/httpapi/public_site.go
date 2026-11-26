@@ -90,12 +90,12 @@ func siteGroupID(raw string) string {
 // preference and an approved specialty. Existing private records stay private.
 const siteTalentWhere = ` v.profile_visible AND (EXISTS(SELECT 1 FROM specialties approved WHERE approved.profile_id=p.id AND approved.status='submitted' AND approved.review_status='active') OR EXISTS(SELECT 1 FROM profile_import_records ir WHERE ir.profile_id=p.id AND ir.specialty_id IS NULL AND ir.original_status='تایید شده')) `
 const siteTalentJSON = `jsonb_build_object(
- 'id',p.handle,'publicHandle',COALESCE(` + siteArtistReference + `->>'id',p.handle),'name',COALESCE((SELECT display_name FROM profile_import_records ir WHERE ir.profile_id=p.id),` + siteArtistReference + `->>'name',btrim(pa.first_name||' '||pa.last_name)),'city',pa.city,'gender',pa.gender,
+ 'id',p.handle,'publicHandle',COALESCE(` + siteArtistReference + `->>'id',p.handle),'name',COALESCE(NULLIF(v.display_name,''),` + siteArtistReference + `->>'name',btrim(pa.first_name||' '||pa.last_name)),'city',pa.city,'gender',pa.gender,
  'age',CASE WHEN pa.birth_year IS NULL THEN NULL ELSE GREATEST(0,$1::integer-pa.birth_year) END,
  'plan',CASE WHEN castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') THEN p.plan ELSE 'free' END,
- 'available',v.available,'headline',v.headline,'joined',COALESCE((SELECT registered_at FROM profile_import_records ir WHERE ir.profile_id=p.id),p.created_at),
+ 'available',v.available,'availabilityKnown',v.availability_known,'headline',v.headline,'joined',COALESCE((SELECT registered_at FROM profile_import_records ir WHERE ir.profile_id=p.id),p.created_at),
  'verified',EXISTS(SELECT 1 FROM profile_identity_verifications iv JOIN profile_details pd ON pd.profile_id=iv.profile_id WHERE iv.profile_id=p.id AND iv.national_id=pd.national_id AND iv.phone=v.contact_phone) OR EXISTS(SELECT 1 FROM profile_import_records ir WHERE ir.profile_id=p.id AND ir.legacy_blue_badge),
- 'importedProfile',(SELECT jsonb_build_object('profileType',ir.profile_type,'entity',ir.entity,'organization',ir.organization,'specialty',ir.specialty_text,'legacyBlueBadge',ir.legacy_blue_badge) FROM profile_import_records ir WHERE ir.profile_id=p.id),
+ 'publicDetails',jsonb_build_object('profileType',v.profile_type,'entity',v.entity,'organization',v.organization,'specialty',v.specialty_text),'importedProfile',(SELECT jsonb_build_object('profileType',v.profile_type,'entity',v.entity,'organization',v.organization,'specialty',v.specialty_text,'legacyBlueBadge',ir.legacy_blue_badge) FROM profile_import_records ir WHERE ir.profile_id=p.id),
  'img',COALESCE((SELECT c.data->'portfolio'->>'img' FROM site_content c WHERE c.kind='config' AND c.slug='mock-profile-'||p.handle AND c.published AND NOT c.is_example AND p.handle LIKE 'mock_artist_%' AND c.data->>'identityId'=p.identity_user_id::text),(SELECT '/api/v1/public/media/'||m.id FROM media m WHERE m.profile_id=p.id AND m.content_type LIKE 'image/%' AND (EXISTS(SELECT 1 FROM central_profile_avatars av WHERE av.profile_id=p.id AND av.media_id=m.id) OR EXISTS(SELECT 1 FROM specialty_media sm JOIN specialties s ON s.id=sm.specialty_id WHERE sm.media_id=m.id AND s.status='submitted' AND s.review_status='active' AND sm.kind IN('actor_avatar','images') AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')))) ORDER BY m.id LIMIT 1),''),
  'specialties',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'group',s.group_key,'level',s.experience,'role',COALESCE((SELECT value FROM specialty_roles sr WHERE sr.specialty_id=s.id ORDER BY position LIMIT 1),s.group_key))) FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active' AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active'))),'[]'::jsonb),
  'views',COALESCE((` + siteArtistReference + `->'metrics'->>'views')::bigint,(SELECT count(*) FROM site_daily_views sv WHERE sv.kind='talent' AND sv.target=p.handle AND sv.day>=current_date-30))
@@ -140,7 +140,7 @@ func (a *Application) siteTalents(ctx context.Context, r *http.Request, producer
 	if ageMin > ageMax {
 		return out, errors.New("age: invalid")
 	}
-	where := siteTalentWhere + ` AND ($2='' OR (COALESCE((SELECT ir.display_name FROM profile_import_records ir WHERE ir.profile_id=p.id),pa.first_name||' '||pa.last_name)||' '||v.headline) ILIKE '%'||$2||'%') AND ($3='' OR pa.city=$3) AND ($4='' OR pa.gender=$4) AND ($5='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.group_key=$5 AND s.status='submitted' AND s.review_status='active' AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')))) AND ($6='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active' AND s.experience=$6)) AND ($7='' OR castyar_effective_plan(p.plan,p.plan_expires_at)=$7) AND ($8::boolean=false OR v.available) AND ($9::boolean=false OR ($1::integer-pa.birth_year BETWEEN $10 AND $11))`
+	where := siteTalentWhere + ` AND ($2='' OR (COALESCE(NULLIF(v.display_name,''),pa.first_name||' '||pa.last_name)||' '||v.headline||' '||v.specialty_text||' '||v.profile_type) ILIKE '%'||$2||'%') AND ($3='' OR pa.city=$3) AND ($4='' OR pa.gender=$4) AND ($5='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.group_key=$5 AND s.status='submitted' AND s.review_status='active' AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')))) AND ($6='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active' AND s.experience=$6)) AND ($7='' OR castyar_effective_plan(p.plan,p.plan_expires_at)=$7) AND ($8::boolean=false OR v.available) AND ($9::boolean=false OR ($1::integer-pa.birth_year BETWEEN $10 AND $11))`
 	if q.Get("verified") == "true" {
 		where += ` AND (EXISTS(SELECT 1 FROM profile_identity_verifications iv JOIN profile_details pd ON pd.profile_id=iv.profile_id WHERE iv.profile_id=p.id AND iv.national_id=pd.national_id AND iv.phone=v.contact_phone) OR EXISTS(SELECT 1 FROM profile_import_records ir WHERE ir.profile_id=p.id AND ir.legacy_blue_badge))`
 	}
@@ -157,7 +157,7 @@ func (a *Application) siteTalents(ctx context.Context, r *http.Request, producer
 	case "popular":
 		order = "(SELECT count(*) FROM site_daily_views sv WHERE sv.kind='talent' AND sv.target=p.handle AND sv.day>=current_date-30) DESC,p.id DESC"
 	case "name":
-		order = "pa.last_name,pa.first_name,p.id"
+		order = "COALESCE(NULLIF(v.display_name,''),btrim(pa.first_name||' '||pa.last_name)),p.id"
 	case "", "recommended":
 		order = "CASE castyar_effective_plan(p.plan,p.plan_expires_at) WHEN 'gold' THEN 0 WHEN 'silver' THEN 1 ELSE 2 END,(SELECT count(*) FROM site_daily_views sv WHERE sv.kind='talent' AND sv.target=p.handle AND sv.day>=current_date-30) DESC,p.id"
 	case "newest":
@@ -215,11 +215,12 @@ func (a *Application) publicTalent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item["gallery"] = gallery
-	specs, err := siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('id',s.id,'group',s.group_key,'level',s.experience,'resume',s.resume,'bio',COALESCE((SELECT biography FROM specialty_details WHERE specialty_id=s.id),''),'languages',COALESCE((SELECT jsonb_agg(value ORDER BY position) FROM specialty_languages WHERE specialty_id=s.id),'[]'::jsonb),'skills',COALESCE((SELECT jsonb_agg(value ORDER BY position) FROM specialty_personal_skills WHERE specialty_id=s.id),'[]'::jsonb),'credits',COALESCE((SELECT jsonb_agg(value ORDER BY position) FROM specialty_experiences WHERE specialty_id=s.id),'[]'::jsonb),'filters',s.filters,'roles',COALESCE((SELECT jsonb_agg(value ORDER BY position) FROM specialty_roles WHERE specialty_id=s.id),'[]'::jsonb)) FROM specialties s JOIN profiles p ON p.id=s.profile_id WHERE p.handle=$1 AND s.status='submitted' AND s.review_status='active' AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')) ORDER BY s.id`, handle)
+	specs, err := siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('catalog',s.catalog,'id',s.id,'group',s.group_key,'level',s.experience,'resume',s.resume,'bio',COALESCE((SELECT biography FROM specialty_details WHERE specialty_id=s.id),''),'languages',COALESCE((SELECT jsonb_agg(value ORDER BY position) FROM specialty_languages WHERE specialty_id=s.id),'[]'::jsonb),'skills',COALESCE((SELECT jsonb_agg(value ORDER BY position) FROM specialty_personal_skills WHERE specialty_id=s.id),'[]'::jsonb),'credits',COALESCE((SELECT jsonb_agg(value ORDER BY position) FROM specialty_experiences WHERE specialty_id=s.id),'[]'::jsonb),'filters',s.filters,'roles',COALESCE((SELECT jsonb_agg(value ORDER BY position) FROM specialty_roles WHERE specialty_id=s.id),'[]'::jsonb)) FROM specialties s JOIN profiles p ON p.id=s.profile_id WHERE p.handle=$1 AND s.status='submitted' AND s.review_status='active' AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')) ORDER BY s.id`, handle)
 	if err != nil {
 		a.siteError(w, err)
 		return
 	}
+	for _,specialty:=range specs {addPublicCatalogFields(specialty)}
 	item["specialties"] = specs
 	importedProfileSummary(item)
 	groups, err := siteJSONRows(r.Context(), a.db, `SELECT `+siteGroupJSON+` FROM art_groups g JOIN profiles p ON p.id=g.profile_id JOIN site_publication v ON v.profile_id=p.id WHERE `+siteGroupVisible+` AND (p.handle=$1 OR EXISTS(SELECT 1 FROM art_group_members m JOIN profiles member ON member.id=m.member_profile_id WHERE m.profile_id=p.id AND member.handle=$1)) ORDER BY p.id`, handle)
@@ -272,19 +273,44 @@ func (a *Application) siteError(w http.ResponseWriter, err error) {
 
 func (a *Application) publicSiteConfig(w http.ResponseWriter, r *http.Request) {
 	var design map[string]any
-	if err := json.Unmarshal(publicSiteDesign, &design); err != nil {
+	var raw []byte
+	if err := a.db.QueryRow(r.Context(), "SELECT data FROM site_settings WHERE key='public_design'").Scan(&raw); err != nil {
+		a.failure(w, err)
+		return
+	}
+	if err := json.Unmarshal(raw, &design); err != nil {
 		a.failure(w, err)
 		return
 	}
 	groups := []map[string]any{}
-	for _, display := range siteDisplayGroups() {
-		g := catalog.FindGroup(profileText(display["id"]))
+	counts := map[string]int{}
+	rows, err := a.db.Query(r.Context(), `SELECT s.group_key,count(DISTINCT p.id) FROM profiles p JOIN site_publication v ON v.profile_id=p.id JOIN specialties s ON s.profile_id=p.id WHERE v.profile_visible AND s.status='submitted' AND s.review_status='active' GROUP BY s.group_key`)
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	for rows.Next() {
+		var key string
 		var count int
-		if err := a.db.QueryRow(r.Context(), `SELECT count(DISTINCT p.id) FROM profiles p JOIN site_publication v ON v.profile_id=p.id JOIN specialties s ON s.profile_id=p.id WHERE v.profile_visible AND s.status='submitted' AND s.review_status='active' AND s.group_key=$1`, g.ID).Scan(&count); err != nil {
+		if err = rows.Scan(&key, &count); err != nil {
+			rows.Close()
 			a.failure(w, err)
 			return
 		}
-		groups = append(groups, map[string]any{"id": g.ID, "name": display["name"], "icon": display["icon"], "count": count, "roles": g.Jobs})
+		counts[key] = count
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	for _, display := range profileMaps(design["GROUPS"]) {
+		g := catalog.FindGroup(profileText(display["id"]))
+		if g == nil {
+			continue
+		}
+		groups = append(groups, map[string]any{"id": g.ID, "name": display["name"], "icon": display["icon"], "count": counts[g.ID], "roles": g.Jobs})
 	}
 	prices := design["PLAN_DATA"].([]any)
 	design["profileGates"] = siteProfileGates()
@@ -295,7 +321,7 @@ func (a *Application) publicSiteConfig(w http.ResponseWriter, r *http.Request) {
 		plans = append(plans, p)
 	}
 	var overrides []byte
-	err := a.db.QueryRow(r.Context(), `SELECT data FROM site_content WHERE kind='config' AND slug='main' AND published AND NOT is_example`).Scan(&overrides)
+	err = a.db.QueryRow(r.Context(), `SELECT data FROM site_content WHERE kind='config' AND slug='main' AND published AND NOT is_example`).Scan(&overrides)
 	settings := map[string]any{}
 	if err == nil {
 		if err = json.Unmarshal(overrides, &settings); err != nil {

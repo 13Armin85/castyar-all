@@ -115,7 +115,7 @@ BEGIN
    END IF;
    INSERT INTO profile_import_records(batch_id,source_profile_id,source_row,source_user_id,account_id,profile_id,specialty_id,entity,organization,profile_type,specialty_text,display_name,original_status,legacy_blue_badge,registered_at,original_cells)
     VALUES(source_batch,(r->>'sourceProfileId')::bigint,(r->>'sourceRow')::int,r->>'sourceUserId',a->>'id',pid,sid,r->>'entity',r->>'organization',r->>'profileType',r->>'specialtyText',r->>'displayName',r->>'originalStatus',(r->>'blueBadge')::boolean,(r->>'registeredAt')::timestamptz,r->'originalCells');
-   INSERT INTO site_publication(profile_id,profile_visible,group_visible,share_contact,available,headline) VALUES(pid,r->>'reviewStatus'='active',false,false,false,CASE WHEN length(r->>'specialtyText')<=160 THEN r->>'specialtyText' ELSE '' END);
+   INSERT INTO site_publication(profile_id,profile_visible,group_visible,share_contact,available,headline,display_name,display_name_custom,entity,organization,profile_type,specialty_text,availability_known) VALUES(pid,r->>'reviewStatus'='active',false,false,false,CASE WHEN length(r->>'specialtyText')<=160 THEN r->>'specialtyText' ELSE '' END,r->>'displayName',COALESCE(r->'originalCells'->>('I'||(r->>'sourceRow')),'') NOT IN('','—','-') OR r->>'entity'='سازمان',r->>'entity',r->>'organization',r->>'profileType',r->>'specialtyText',false);
   END LOOP;
  END LOOP;
 END $$;

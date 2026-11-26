@@ -86,6 +86,7 @@ export interface SiteSpecialty {
   filters?: Record<string, string[]>;
 }
 export interface SiteTalent {
+  availabilityKnown?: boolean;
   importedProfile?: { profileType: string; entity: string; organization: string; specialty: string } | null;
   profile: SiteTalentProfile;
   displayRole?: string;

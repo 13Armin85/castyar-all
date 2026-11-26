@@ -101,7 +101,12 @@ type castingData struct {
 	AutoMessage string                    `json:"autoMsg"`
 	Status      string                    `json:"status"`
 }
+
+const managedStatusSQL = `CASE WHEN j.casting_config->>'status'='draft' THEN 'draft' WHEN NOT j.published OR j.closes_on<(now() AT TIME ZONE 'Asia/Tehran')::date THEN 'closed' ELSE COALESCE(j.casting_config->>'status','closed') END`
+
 type managedCall struct {
+	ProjectName    string `json:"projectName"`
+	ProjectCoverID int64  `json:"projectCoverId"`
 	castingData
 	ID               int64 `json:"id"`
 	Version          int64 `json:"version"`
@@ -131,7 +136,37 @@ func (a *Application) listProjects(w http.ResponseWriter, r *http.Request) {
 	if !a.projectAccess(w, r) {
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT p.id,p.data,p.version,p.created_at,(SELECT count(*) FROM job_calls j WHERE j.project_id=p.id),(SELECT count(*) FROM job_applications x JOIN job_calls j ON j.id=x.call_id WHERE j.project_id=p.id) FROM projects p WHERE p.profile_id=$1 ORDER BY p.id DESC LIMIT 500`, userID(r))
+	page, size, err := sitePaging(r)
+	if err != nil {
+		a.siteError(w, err)
+		return
+	}
+	status := r.URL.Query().Get("status")
+	if !oneOf(status, "", "all", "active", "draft", "archived") {
+		apiError(w, 422, "Invalid project status")
+		return
+	}
+	if status == "all" {
+		status = ""
+	}
+	id, err := collectionID(r, "id")
+	if err != nil {
+		apiError(w, 422, err.Error())
+		return
+	}
+	base := ` FROM projects p WHERE p.profile_id=$1 AND ($2='' OR p.data->>'status'=$2) AND ($3::bigint=0 OR p.id=$3) AND ($4='' OR p.data->>'name' ILIKE '%'||$4||'%')`
+	args := []any{userID(r), status, id, siteSearch(r.URL.Query().Get("q"))}
+	var total int
+	if err = a.db.QueryRow(r.Context(), "SELECT count(*)"+base, args...).Scan(&total); err != nil {
+		a.failure(w, err)
+		return
+	}
+	counts, err := a.collectionCounts(r.Context(), "SELECT COALESCE(data->>'status','draft'),count(*) FROM projects WHERE profile_id=$1 GROUP BY 1", userID(r))
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	rows, err := a.db.Query(r.Context(), `SELECT p.id,p.data,p.version,p.created_at,(SELECT count(*) FROM job_calls j WHERE j.project_id=p.id),(SELECT count(*) FROM job_applications x JOIN job_calls j ON j.id=x.call_id WHERE j.project_id=p.id)`+base+` ORDER BY p.id DESC LIMIT $5 OFFSET $6`, append(args, size, (page-1)*size)...)
 	if err != nil {
 		a.failure(w, err)
 		return
@@ -155,7 +190,15 @@ func (a *Application) listProjects(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, err)
 		return
 	}
-	writeJSON(w, 200, out)
+	if chi.URLParam(r, "id") != "" {
+		if len(out) == 0 {
+			apiError(w, 404, "Project not found")
+			return
+		}
+		writeJSON(w, 200, out[0])
+		return
+	}
+	collectionResult(w, r, out, total, page, size, counts)
 }
 func validProject(p projectData) error {
 	// Older projects did not store a province. Validate a supplied province and
@@ -453,7 +496,45 @@ func (a *Application) listManagedCalls(w http.ResponseWriter, r *http.Request) {
 	if !a.projectAccess(w, r) {
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT j.id,j.casting_config,j.version,GREATEST(0,j.closes_on-(now() AT TIME ZONE 'Asia/Tehran')::date+1),j.views,(SELECT count(*) FROM job_applications x WHERE x.call_id=j.id),j.published FROM job_calls j JOIN projects p ON p.id=j.project_id WHERE p.profile_id=$1 ORDER BY j.id DESC LIMIT 500`, userID(r))
+	page, size, err := sitePaging(r)
+	if err != nil {
+		a.siteError(w, err)
+		return
+	}
+	status := r.URL.Query().Get("status")
+	if !oneOf(status, "", "all", "open", "closed", "draft") {
+		apiError(w, 422, "Invalid call status")
+		return
+	}
+	if status == "all" {
+		status = ""
+	}
+	id, err := collectionID(r, "id")
+	if err != nil {
+		apiError(w, 422, err.Error())
+		return
+	}
+	project, err := collectionID(r, "project")
+	if err != nil {
+		apiError(w, 422, err.Error())
+		return
+	}
+	base := ` FROM job_calls j JOIN projects p ON p.id=j.project_id WHERE p.profile_id=$1 AND ($2='' OR (` + managedStatusSQL + `)=$2) AND ($3::bigint=0 OR j.id=$3) AND ($4::bigint=0 OR p.id=$4) AND ($5='' OR j.title ILIKE '%'||$5||'%')`
+	if r.URL.Query().Get("invitable") == "true" {
+		base += ` AND p.data->>'status'='active' AND p.data->>'type'='casting' AND (` + managedStatusSQL + `)='open'`
+	}
+	args := []any{userID(r), status, id, project, siteSearch(r.URL.Query().Get("q"))}
+	var total int
+	if err = a.db.QueryRow(r.Context(), "SELECT count(*)"+base, args...).Scan(&total); err != nil {
+		a.failure(w, err)
+		return
+	}
+	counts, err := a.collectionCounts(r.Context(), `SELECT `+managedStatusSQL+`,count(*) FROM job_calls j JOIN projects p ON p.id=j.project_id WHERE p.profile_id=$1 GROUP BY 1`, userID(r))
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	rows, err := a.db.Query(r.Context(), `SELECT j.id,j.casting_config,j.version,GREATEST(0,j.closes_on-(now() AT TIME ZONE 'Asia/Tehran')::date+1),j.views,(SELECT count(*) FROM job_applications x WHERE x.call_id=j.id),j.published,COALESCE(p.data->>'name',''),COALESCE((p.data->>'coverId')::bigint,0)`+base+` ORDER BY j.id DESC LIMIT $6 OFFSET $7`, append(args, size, (page-1)*size)...)
 	if err != nil {
 		a.failure(w, err)
 		return
@@ -464,7 +545,7 @@ func (a *Application) listManagedCalls(w http.ResponseWriter, r *http.Request) {
 		var c managedCall
 		var raw []byte
 		var pub bool
-		if err = rows.Scan(&c.ID, &raw, &c.Version, &c.DaysLeft, &c.Views, &c.ApplicationCount, &pub); err != nil {
+		if err = rows.Scan(&c.ID, &raw, &c.Version, &c.DaysLeft, &c.Views, &c.ApplicationCount, &pub, &c.ProjectName, &c.ProjectCoverID); err != nil {
 			a.failure(w, err)
 			return
 		}
@@ -481,7 +562,15 @@ func (a *Application) listManagedCalls(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, err)
 		return
 	}
-	writeJSON(w, 200, out)
+	if chi.URLParam(r, "id") != "" {
+		if len(out) == 0 {
+			apiError(w, 404, "Call not found")
+			return
+		}
+		writeJSON(w, 200, out[0])
+		return
+	}
+	collectionResult(w, r, out, total, page, size, counts)
 }
 func (a *Application) saveManagedCall(w http.ResponseWriter, r *http.Request) {
 	if !a.projectAccess(w, r) {

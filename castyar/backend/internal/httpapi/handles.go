@@ -29,7 +29,7 @@ func resolveGroupMembers(ctx context.Context, tx pgx.Tx, owner int64, members []
 		}
 		seen[m.ProfileID] = true
 		handle := normalizeHandle(m.PID)
-		err := tx.QueryRow(ctx, `SELECT p.handle,COALESCE((SELECT ir.display_name FROM profile_import_records ir WHERE ir.profile_id=p.id),NULLIF(btrim(a.first_name || ' ' || a.last_name),''),'کاربر کست‌یار') FROM profiles p LEFT JOIN profile_accounts a ON a.profile_id=p.id WHERE p.id=$1 AND p.handle=$2`, m.ProfileID, handle).Scan(&m.PID, &m.Name)
+		err := tx.QueryRow(ctx, `SELECT p.handle,COALESCE((SELECT NULLIF(vp.display_name,'') FROM site_publication vp WHERE vp.profile_id=p.id),NULLIF(btrim(a.first_name || ' ' || a.last_name),''),'کاربر کست‌یار') FROM profiles p LEFT JOIN profile_accounts a ON a.profile_id=p.id WHERE p.id=$1 AND p.handle=$2`, m.ProfileID, handle).Scan(&m.PID, &m.Name)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return &invalidGroupMember{"آیدی یکی از اعضا تغییر کرده یا معتبر نیست؛ عضو را دوباره جست‌وجو کنید"}
 		}
@@ -59,7 +59,7 @@ func (a *Application) lookupMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var result memberIdentity
-	err := a.db.QueryRow(r.Context(), `SELECT p.id,p.handle,COALESCE((SELECT ir.display_name FROM profile_import_records ir WHERE ir.profile_id=p.id),NULLIF(btrim(a.first_name || ' ' || a.last_name),''),'کاربر کست‌یار') FROM profiles p LEFT JOIN profile_accounts a ON a.profile_id=p.id WHERE p.handle=$1`, handle).Scan(&result.ProfileID, &result.Handle, &result.Name)
+	err := a.db.QueryRow(r.Context(), `SELECT p.id,p.handle,COALESCE((SELECT NULLIF(vp.display_name,'') FROM site_publication vp WHERE vp.profile_id=p.id),NULLIF(btrim(a.first_name || ' ' || a.last_name),''),'کاربر کست‌یار') FROM profiles p LEFT JOIN profile_accounts a ON a.profile_id=p.id WHERE p.handle=$1`, handle).Scan(&result.ProfileID, &result.Handle, &result.Name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		apiError(w, 404, "کاربری با این آیدی پیدا نشد")
 		return

@@ -5,7 +5,9 @@ import { request } from "@/lib/api";
 import { siteDate, siteDetailLink } from "@/lib/public-site";
 import { useApp } from "../app-provider";
 import { SaveButton } from "./site-actions";
-type Bookmark = { kind: string; target: string };
+import { CollectionPager } from '../collection-pager';
+import type {Page} from '@/lib/pagination';
+type Bookmark = { kind: string; target: string; title?:string };
 type Registration = {
   id: number;
   status: string;
@@ -20,17 +22,20 @@ export function PublicSaved() {
     [registrations, setRegistrations] = useState<Registration[]>([]),
     [busy, setBusy] = useState(true),
     [error, setError] = useState("");
+  const [savedPage,setSavedPage]=useState(1),[registrationPage,setRegistrationPage]=useState(1),[savedData,setSavedData]=useState<Page<Bookmark>|null>(null),[registrationData,setRegistrationData]=useState<Page<Registration>|null>(null);
   useEffect(() => {
     if (app.phase !== "ready") return;
     let live = true;
+    setBusy(true);setError('');
     Promise.all([
-      request<{ items: Bookmark[] }>("/site/bookmarks"),
-      request<{ items: Registration[] }>("/site/registrations"),
+      request<Page<Bookmark>>(`/site/bookmarks?page=${savedPage}&limit=12`),
+      request<Page<Registration>>(`/site/registrations?page=${registrationPage}&limit=12`),
     ])
       .then(([a, b]) => {
         if (live) {
           setSaved(a.items);
           setRegistrations(b.items);
+          setSavedData(a);setRegistrationData(b);
         }
       })
       .catch((e) => {
@@ -42,7 +47,7 @@ export function PublicSaved() {
     return () => {
       live = false;
     };
-  }, [app.phase]);
+  }, [app.phase,app.me?.profileId,savedPage,registrationPage]);
   return (
     <div className="s-wrap">
       <div className="pg-head">
@@ -85,7 +90,7 @@ export function PublicSaved() {
                         article: "مطلب مجله",
                       }[s.kind]
                     }{" "}
-                    — {s.target}
+                    — {s.title || s.target}
                   </Link>
                   <SaveButton
                     kind={s.kind}
@@ -96,6 +101,7 @@ export function PublicSaved() {
                 </div>
               ))
             )}
+            <CollectionPager data={savedData} onPage={setSavedPage} busy={busy}/>
           </section>
           <section className="card site-text">
             <h2>ثبت‌نام‌های من</h2>
@@ -121,6 +127,7 @@ export function PublicSaved() {
                 </div>
               ))
             )}
+            <CollectionPager data={registrationData} onPage={setRegistrationPage} busy={busy}/>
           </section>
         </>
       )}

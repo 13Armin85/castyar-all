@@ -527,7 +527,7 @@ export function ReferenceProfile({
                 {v.labels.available}
               </span>
             ) : (
-              !beginner && !t.importedProfile && <span className="chip">{v.labels.busy}</span>
+              !beginner && (!t.importedProfile || t.availabilityKnown) && <span className="chip">{v.labels.busy}</span>
             )}
           </div>
           <h1>{t.name}</h1>

@@ -1,3 +1,4 @@
+import {SitePager} from "./site-pager";
 import { ReferenceProfile } from "./reference-profile";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -8,6 +9,7 @@ import {
 } from "@/lib/public-site-server";
 import {
   SITE_FAQ,
+  siteQuery,
   siteNumber,
   type SiteHome,
   type SitePage,
@@ -443,13 +445,15 @@ export async function PublicSearch({ query }: { query: SiteSearchParams }) {
     name?: string;
     city?: string;
   }[] = [];
+  let pagination={total:0,page:1,pageSize:12};
   let failed = false;
   try {
     if (q.length >= 2) {
-      const data = await publicSiteGet<{ results: typeof results }>(
-        "/search?q=" + encodeURIComponent(q),
+      const data = await publicSiteGet<{ results: typeof results;total:number;page:number;pageSize:number }>(
+        "/search?" + siteQuery({...query,limit:"12"}),
       );
       results = data.results;
+      pagination=data;
     }
   } catch {
     failed = true;
@@ -495,6 +499,7 @@ export async function PublicSearch({ query }: { query: SiteSearchParams }) {
           description="عبارت کوتاه‌تر یا تخصص دیگری را امتحان کنید."
         />
       )}
+      {!failed && <SitePager path="/search" query={query} page={pagination} />}
     </div>
   );
 }

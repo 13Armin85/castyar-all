@@ -364,6 +364,7 @@ html[data-site="public"] .filters .f-field {
 html[data-site="public"] .filters input {
   width: 100%;
 }
+html[data-site="public"] .pager { flex-wrap: wrap; align-items: center; }
 html[data-site="public"] .pager a {
   display: inline-flex;
   align-items: center;

@@ -1,4 +1,7 @@
 "use client";
+import {useCollection} from "@/lib/use-collection";
+import {CollectionPager} from "./collection-pager";
+import type {Page} from "@/lib/pagination";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -40,6 +43,9 @@ const date = (v: string) =>
     timeStyle: "short",
   });
 const stagger = (i: number) => ({ "--i": i }) as CSSProperties;
+function CollectionStatus({paging}:{paging:{data:Page<unknown>|null;loading:boolean;error:string;refresh:()=>void;setPage:(page:number)=>void}}) {
+ return <>{paging.loading&&<p role="status">در حال دریافت…</p>}{paging.error&&<p role="alert">{paging.error}<button className="btn" onClick={paging.refresh}>تلاش دوباره</button></p>}<CollectionPager data={paging.data} onPage={paging.setPage} busy={paging.loading}/></>;
+}
 const PW = [
   ["نوع پروژه", "دسته اصلی را انتخاب کنید"],
   ["حالت پروژه", "شخصی یا گروه هنری خودتان"],
@@ -264,42 +270,21 @@ export function ProjectWorkspace() {
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
     [revision, setRevision] = useState(0);
-  const report = app.report;
-  const refresh = useCallback(async () => {
-    const [ps, cs] = await Promise.all([
-      request<Project[]>("/projects"),
-      request<CastingCall[]>("/calls"),
-    ]);
-    setProjects(ps);
-    setCalls(cs);
-  }, []);
-  useEffect(() => {
-    if (app.phase !== "ready" || !app.entitlements.canManageProjects) return;
-    let active = true;
-    Promise.all([
-      request<ProjectConfig>("/projects/config"),
-      request<Project[]>("/projects"),
-      request<CastingCall[]>("/calls"),
-    ])
-      .then(([cfg, ps, cs]) => {
-        if (active) {
-          setConfig(cfg);
-          setProjects(ps);
-          setCalls(cs);
-          setError("");
-          setLoading(false);
-        }
-      })
-      .catch((e) => {
-        if (active) {
-          setError(e.message);
-          setLoading(false);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [app.phase, app.entitlements.canManageProjects, revision]);
+  const routeSearch=useSearchParams(),routeQuery=routeSearch.toString();
+  const report=app.report;
+  const fetchWorkspace=useCallback(async()=>{
+    const [section,sub]=pathname.slice(1).split('/');let ps:Project[]=[],cs:CastingCall[]=[];
+    if(section==='projects'&&/^\d+$/.test(sub||''))ps=[await request<Project>('/projects/'+sub)];
+    else if(section==='calls'&&/^\d+$/.test(sub||'')){const call=await request<CastingCall>('/calls/'+sub);cs=[call];ps=[await request<Project>('/projects/'+call.projectId)]}
+    else if(section==='calls'&&sub==='new'){const pid=new URLSearchParams(routeQuery).get('project');if(pid&&/^\d+$/.test(pid))ps=[await request<Project>('/projects/'+pid)]}
+    return {ps,cs};
+  },[pathname,routeQuery]);
+  const refresh=useCallback(async()=>{const {ps,cs}=await fetchWorkspace();setProjects(ps);setCalls(cs)},[fetchWorkspace]);
+  useEffect(()=>{
+    if(app.phase!=='ready'||!app.entitlements.canManageProjects)return;let active=true;setLoading(true);
+    Promise.all([request<ProjectConfig>('/projects/config'),fetchWorkspace()]).then(([cfg,{ps,cs}])=>{if(active){setConfig(cfg);setProjects(ps);setCalls(cs);setError('');setLoading(false)}}).catch(e=>{if(active){setError(e.message);setLoading(false)}});
+    return ()=>{active=false};
+  },[app.phase,app.entitlements.canManageProjects,revision,fetchWorkspace]);
   if (app.me?.plan === "expired")
     return (
       <div className="page">
@@ -380,8 +365,9 @@ function Chip({ status, config }: { status: string; config: ProjectConfig }) {
     <span className={`chip ${st?.chip || ""}`}>{st?.title || status}</span>
   );
 }
-function ProjectsList({ config, projects }: Shared) {
+function ProjectsList({ config }: Shared) {
   const [filter, setFilter] = useState("all");
+  const paging=useCollection<Project>('/projects?status='+filter),projects=paging.data?.items||[];
   return (
     <>
       <Heading
@@ -411,7 +397,7 @@ function ProjectsList({ config, projects }: Shared) {
               {l}
               <small>
                 {fa(
-                  projects.filter((p) => v === "all" || p.status === v).length,
+                  paging.data?.counts?.[v] || 0,
                 )}
               </small>
             </button>
@@ -419,9 +405,7 @@ function ProjectsList({ config, projects }: Shared) {
         </div>
       </div>
       <div className="grid g-3">
-        {projects
-          .filter((p) => filter === "all" || p.status === filter)
-          .map((p, i) => (
+        {projects.map((p, i) => (
             <Link
               href={`/projects/${p.id}`}
               className="card p-card rise"
@@ -470,6 +454,7 @@ function ProjectsList({ config, projects }: Shared) {
           </div>
         </Link>
       </div>
+      <CollectionStatus paging={paging}/>
     </>
   );
 }
@@ -529,17 +514,8 @@ function CallRow({
     </Link>
   );
 }
-function CallsList({ config, projects, calls }: Shared) {
-  const [filter, setFilter] = useState("all");
-  const list = calls.filter(
-    (c) =>
-      filter === "all" ||
-      (filter === "draft"
-        ? c.status === "draft"
-        : filter === "open"
-          ? c.status === "open" && c.daysLeft > 0
-          : c.status !== "draft" && (c.status !== "open" || c.daysLeft === 0)),
-  );
+function CallsList({ config, projects }: Shared) {
+  const [filter,setFilter]=useState("all"),paging=useCollection<CastingCall>('/calls?status='+filter),list=paging.data?.items||[];
   return (
     <>
       <Heading
@@ -584,6 +560,7 @@ function CallsList({ config, projects, calls }: Shared) {
           text="برای یک نقش یا نیاز پروژه، فراخوان تازه بسازید."
         />
       )}
+      <CollectionStatus paging={paging}/>
     </>
   );
 }
@@ -593,8 +570,7 @@ function ProjectDetail({
   projects,
   calls,
 }: Shared & { project: Project }) {
-  const list = calls.filter((c) => c.projectId === p.id),
-    t = config.types.find((t) => t.id === p.type);
+  const paging=useCollection<CastingCall>('/calls?project='+p.id),list=paging.data?.items||[],t=config.types.find(t=>t.id===p.type);
   return (
     <>
       <section className="call-hero rise">
@@ -661,6 +637,7 @@ function ProjectDetail({
           }
         />
       )}
+      <CollectionStatus paging={paging}/>
     </>
   );
 }
@@ -1143,7 +1120,7 @@ function ProjectWizard({
 }
 function CallWizard({
   config,
-  projects,
+  projects: initialProjects,
   existing,
   refresh,
   report,
@@ -1159,6 +1136,9 @@ function CallWizard({
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState(0),
     [error, setError] = useState("");
+  const [projectSearch,setProjectSearch]=useState(''),[chosenProject,setChosenProject]=useState<Project|null>(null);
+  const choices=useCollection<Project>('/projects?status=active&q='+encodeURIComponent(projectSearch));
+  const projects=[...initialProjects,...(chosenProject?[chosenProject]:[]),...(choices.data?.items||[])];
   const patch = (v: Partial<CastingData>) => setC((old) => ({ ...old, ...v })),
     rules = (key: string, v: Partial<SubmissionRule>) =>
       setC((old) => ({
@@ -1322,15 +1302,17 @@ function CallWizard({
             <p className="lead">
               پروژه کستینگ فعال موردنظر را برای ثبت فراخوان انتخاب کنید.
             </p>
+            <input className="input" aria-label="جست‌وجوی پروژه" placeholder="نام پروژه را جست‌وجو کنید" value={projectSearch} onChange={e=>setProjectSearch(e.target.value)}/>
+            <CollectionStatus paging={choices}/>
             <div className="opts">
-              {projects
+              {(choices.data?.items||[])
                 .filter((p) => p.type === "casting" && p.status === "active")
                 .map((p) => (
                   <button
                     key={p.id}
                     className={`opt ${c.projectId === p.id ? "sel" : ""}`}
                     data-proj={p.id}
-                    onClick={() => patch({ projectId: p.id })}
+                    onClick={() => {setChosenProject(p);patch({ projectId: p.id })}}
                   >
                     <span className="o-ico">
                       <Icon
@@ -1797,6 +1779,8 @@ function CallReview({
   const app = useApp(),
     search = useSearchParams(),
     [items, setItems] = useState<Applicant[]>([]),
+    [page,setPage]=useState(1),
+    [pageData,setPageData]=useState<Page<Applicant>|null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [filter, setFilter] = useState("all"),
@@ -1819,35 +1803,15 @@ function CallReview({
     subKeys = Object.entries(c.subs)
       .filter(([, v]) => v.on)
       .map(([k]) => k);
-  const load = useCallback(async () => {
-    const data = await request<Applicant[]>(`/calls/${c.id}/applications`);
-    setItems(data);
-    return data;
-  }, [c.id]);
-  useEffect(() => {
-    let active = true;
-    request<Applicant[]>(`/calls/${c.id}/applications`)
-      .then((data) => {
-        if (!active) return;
-        setItems(data);
-        setLoading(false);
-        const id = Number(search.get("app"));
-        const found = data.find((a) => a.id === id);
-        if (found) {
-          setSelected(found);
-          selectedRef.current = found;
-        }
-      })
-      .catch((e) => {
-        if (active) {
-          setError(e.message);
-          setLoading(false);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [c.id, search]);
+  const listGeneration=useRef(0),appId=search.get('app');
+  const load=useCallback(async()=>{
+    const generation=++listGeneration.current;
+    const data=await request<Page<Applicant>>(`/calls/${c.id}/applications?page=${page}&limit=12&status=${filter}&sort=${sort}`);
+    if(generation===listGeneration.current){setItems(data.items);setPageData(data)}
+    return data.items;
+  },[c.id,page,filter,sort]);
+  useEffect(()=>{let active=true;setLoading(true);setError('');load().then(()=>{if(active)setLoading(false)}).catch(e=>{if(active){setError(e.message);setLoading(false)}});return ()=>{active=false;listGeneration.current++}},[load]);
+  useEffect(()=>{if(!appId||!/^\d+$/.test(appId))return;let active=true;request<Applicant>(`/calls/${c.id}/applications/${appId}`).then(found=>{if(active){setSelected(found);selectedRef.current=found}}).catch(e=>{if(active)setError(e.message)});return ()=>{active=false}},[c.id,appId]);
   useEffect(() => {
     if (selected) return;
     const timer = setInterval(() => {
@@ -1930,8 +1894,8 @@ function CallReview({
           version: selectedRef.current!.version,
         },
       });
-      const data = await load();
-      choose(data.find((v) => v.id === a.id) || null);
+      await load();
+      choose(await request<Applicant>(`/calls/${c.id}/applications/${a.id}`));
       setRequestOpen(false);
       app.refreshNotices();
       app.toast("درخواست برای متقاضی ارسال شد", "send");
@@ -1951,9 +1915,7 @@ function CallReview({
       report(e);
     }
   };
-  const list = items
-    .filter((a) => filter === "all" || a.status === filter)
-    .sort((a, b) => (sort === "rating" ? b.rating - a.rating : b.id - a.id));
+  const list = items;
   return (
     <>
       <section className="call-hero rise">
@@ -1983,7 +1945,7 @@ function CallReview({
         <div className="project-hero-bottom">
           <div className="stats">
             {[
-              [items.length, "درخواست"],
+              [pageData?.counts?.all || 0, "درخواست"],
               [c.views, "بازدید"],
               [c.daysLeft, "روز مانده"],
               [c.capacity, "ظرفیت"],
@@ -2046,14 +2008,14 @@ function CallReview({
                 "--tone-soft": config.statuses[k]?.soft || "var(--surface-2)",
               } as CSSProperties
             }
-            onClick={() => setFilter(k)}
+            onClick={() => {setFilter(k);setPage(1)}}
           >
             <small>
               <i />
               {k === "all" ? "همه" : config.statuses[k].title}
             </small>
             <b className="num">
-              {fa(items.filter((a) => k === "all" || a.status === k).length)}
+              {fa(pageData?.counts?.[k] || 0)}
             </b>
           </button>
         ))}
@@ -2064,7 +2026,7 @@ function CallReview({
             className="select"
             aria-label="مرتب‌سازی متقاضیان"
             value={sort}
-            onChange={(e) => setSort(e.target.value)}
+            onChange={(e) => {setSort(e.target.value);setPage(1)}}
           >
             <option value="new">جدیدترین</option>
             <option value="rating">بیشترین امتیاز</option>
@@ -2076,7 +2038,7 @@ function CallReview({
             className="select"
             aria-label="وضعیت متقاضیان"
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => {setFilter(e.target.value);setPage(1)}}
           >
             <option value="all">همه وضعیت‌ها</option>
             {Object.entries(config.statuses).map(([k, s]) => (
@@ -2170,6 +2132,7 @@ function CallReview({
           ))}
         </div>
       )}
+      <CollectionPager data={pageData} onPage={setPage} busy={loading||busy}/>
       <Dialog
         id="applicantReview"
         open={!!selected}

@@ -59,6 +59,8 @@ export interface CastingData {
   status: string;
 }
 export interface CastingCall extends CastingData {
+  projectName?:string;
+  projectCoverId?:number;
   id: number;
   version: number;
   daysLeft: number;

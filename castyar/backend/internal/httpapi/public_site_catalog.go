@@ -114,7 +114,7 @@ func (a *Application) publicGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item := items[0]
-	item["members"], err = siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('id',member.handle,'publicHandle',COALESCE(ref.data->>'id',member.handle),'name',COALESCE((SELECT ir.display_name FROM profile_import_records ir WHERE ir.profile_id=member.id),ref.data->>'name',btrim(pa.first_name||' '||pa.last_name)),'city',pa.city,'img',COALESCE(ref.data->>'img',(SELECT '/api/v1/public/media/'||sm.media_id FROM specialty_media sm JOIN specialties spec ON spec.id=sm.specialty_id WHERE spec.profile_id=member.id AND spec.status='submitted' AND spec.review_status='active' AND sm.kind='images' AND (castyar_effective_plan(member.plan,member.plan_expires_at) IN('silver','gold') OR spec.id=(SELECT min(id) FROM specialties WHERE profile_id=member.id AND status='submitted' AND review_status='active')) ORDER BY sm.position LIMIT 1),''),'role',CASE WHEN member.id=owner.id THEN 'سرپرست گروه' ELSE 'عضو گروه' END) FROM profiles owner JOIN profiles member ON member.id=owner.id OR EXISTS(SELECT 1 FROM art_group_members gm WHERE gm.profile_id=owner.id AND gm.member_profile_id=member.id) JOIN profile_accounts pa ON pa.profile_id=member.id JOIN site_publication mv ON mv.profile_id=member.id LEFT JOIN LATERAL(SELECT c.data->'portfolio' AS data FROM site_content c WHERE c.kind='config' AND c.slug='mock-profile-'||member.handle AND c.published AND NOT c.is_example AND member.handle LIKE 'mock_artist_%' AND c.data->>'identityId'=member.identity_user_id::text) ref ON true WHERE owner.handle=$1 AND mv.profile_visible AND EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=member.id AND s.status='submitted' AND s.review_status='active') ORDER BY member.id`, handle)
+	item["members"], err = siteJSONRows(r.Context(), a.db, `SELECT jsonb_build_object('id',member.handle,'publicHandle',COALESCE(ref.data->>'id',member.handle),'name',COALESCE((SELECT NULLIF(vp.display_name,'') FROM site_publication vp WHERE vp.profile_id=member.id),ref.data->>'name',btrim(pa.first_name||' '||pa.last_name)),'city',pa.city,'img',COALESCE(ref.data->>'img',(SELECT '/api/v1/public/media/'||sm.media_id FROM specialty_media sm JOIN specialties spec ON spec.id=sm.specialty_id WHERE spec.profile_id=member.id AND spec.status='submitted' AND spec.review_status='active' AND sm.kind='images' AND (castyar_effective_plan(member.plan,member.plan_expires_at) IN('silver','gold') OR spec.id=(SELECT min(id) FROM specialties WHERE profile_id=member.id AND status='submitted' AND review_status='active')) ORDER BY sm.position LIMIT 1),''),'role',CASE WHEN member.id=owner.id THEN 'سرپرست گروه' ELSE 'عضو گروه' END) FROM profiles owner JOIN profiles member ON member.id=owner.id OR EXISTS(SELECT 1 FROM art_group_members gm WHERE gm.profile_id=owner.id AND gm.member_profile_id=member.id) JOIN profile_accounts pa ON pa.profile_id=member.id JOIN site_publication mv ON mv.profile_id=member.id LEFT JOIN LATERAL(SELECT c.data->'portfolio' AS data FROM site_content c WHERE c.kind='config' AND c.slug='mock-profile-'||member.handle AND c.published AND NOT c.is_example AND member.handle LIKE 'mock_artist_%' AND c.data->>'identityId'=member.identity_user_id::text) ref ON true WHERE owner.handle=$1 AND mv.profile_visible AND EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=member.id AND s.status='submitted' AND s.review_status='active') ORDER BY member.id`, handle)
 	if err != nil {
 		a.siteError(w, err)
 		return
@@ -234,46 +234,44 @@ func (a *Application) publicHome(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Application) publicSearch(w http.ResponseWriter, r *http.Request) {
-	if _, _, err := sitePaging(r); err != nil {
+	page, size, err := sitePaging(r)
+	if err != nil {
 		a.siteError(w, err)
 		return
 	}
-	if len(strings.TrimSpace(r.URL.Query().Get("q"))) < 2 {
-		writeJSON(w, 200, map[string]any{"results": []any{}, "total": 0})
+	result := map[string]any{"results": []map[string]any{}, "total": 0, "page": page, "pageSize": size}
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if len([]rune(query)) < 2 {
+		writeJSON(w, 200, result)
 		return
 	}
-	request := r.Clone(r.Context())
-	u := *r.URL
-	query := u.Query()
-	query.Set("limit", "6")
-	u.RawQuery = query.Encode()
-	request.URL = &u
-	items := []map[string]any{}
-	total := 0
-	for _, kind := range []string{"talent", "call", "group", "workshop", "article"} {
-		var page sitePage
-		var err error
-		switch kind {
-		case "talent":
-			page, err = a.siteTalents(r.Context(), request, false)
-		case "call":
-			page, err = a.siteCalls(r.Context(), request)
-		case "group":
-			page, err = a.siteGroups(r.Context(), request)
-		default:
-			page, err = a.siteContent(r.Context(), request, kind)
-		}
-		if err != nil {
-			a.siteError(w, err)
-			return
-		}
-		total += page.Total
-		for _, item := range page.Items {
-			item["kind"] = kind
-			items = append(items, item)
-		}
+	kind := r.URL.Query().Get("kind")
+	if !oneOf(kind, "", "talent", "call", "group", "workshop", "article") {
+		apiError(w, 422, "Invalid search category")
+		return
 	}
-	writeJSON(w, 200, map[string]any{"results": items, "total": total})
+	base := `WITH results AS (
+ SELECT 'talent' AS kind,p.handle AS id,COALESCE(NULLIF(v.display_name,''),btrim(pa.first_name||' '||pa.last_name)) AS title,pa.city,p.created_at
+ FROM profiles p JOIN profile_accounts pa ON pa.profile_id=p.id JOIN site_publication v ON v.profile_id=p.id
+ WHERE ` + siteTalentWhere + ` AND (COALESCE(NULLIF(v.display_name,''),pa.first_name||' '||pa.last_name)||' '||v.headline||' '||v.specialty_text||' '||v.profile_type) ILIKE '%'||$1||'%'
+ UNION ALL SELECT 'call',j.id::text,j.title,j.city,j.created_at FROM job_calls j JOIN projects p ON p.id=j.project_id JOIN profiles owner ON owner.id=p.profile_id WHERE ` + siteCallVisible + ` AND j.visibility='public' AND (j.title||' '||j.description) ILIKE '%'||$1||'%'
+ UNION ALL SELECT 'group',p.handle,g.name,g.city,g.updated_at FROM art_groups g JOIN profiles p ON p.id=g.profile_id JOIN site_publication v ON v.profile_id=p.id WHERE ` + siteGroupVisible + ` AND g.name ILIKE '%'||$1||'%'
+ UNION ALL SELECT c.kind,c.slug,c.title,COALESCE(c.data->>'city',''),c.created_at FROM site_content c WHERE c.kind IN('workshop','article') AND c.published AND NOT c.is_example AND (c.title||' '||c.summary) ILIKE '%'||$1||'%'
+ ) `
+	params := []any{siteSearch(query), kind}
+	var total int
+	if err = a.db.QueryRow(r.Context(), base+"SELECT count(*) FROM results WHERE ($2='' OR kind=$2)", params...).Scan(&total); err != nil {
+		a.failure(w, err)
+		return
+	}
+	items, err := siteJSONRows(r.Context(), a.db, base+`SELECT jsonb_build_object('kind',kind,'id',id,'title',title,'name',title,'city',city) FROM results WHERE ($2='' OR kind=$2) ORDER BY created_at DESC,kind,id LIMIT $3 OFFSET $4`, append(params, size, (page-1)*size)...)
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	result["results"] = items
+	result["total"] = total
+	writeJSON(w, 200, result)
 }
 
 func (a *Application) publicTalentContact(w http.ResponseWriter, r *http.Request) {
@@ -287,7 +285,7 @@ func (a *Application) publicTalentContact(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var phone, email string
-	err := a.db.QueryRow(r.Context(), `SELECT v.contact_phone,pa.contact_email FROM profiles p JOIN site_publication v ON v.profile_id=p.id JOIN profile_accounts pa ON pa.profile_id=p.id WHERE p.handle=$1 AND v.share_contact AND ((v.profile_visible AND EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active')) OR (v.group_visible AND castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') AND EXISTS(SELECT 1 FROM art_groups g WHERE g.profile_id=p.id AND g.status='approved')))`, normalizeHandle(chi.URLParam(r, "handle"))).Scan(&phone, &email)
+	err := a.db.QueryRow(r.Context(), `SELECT v.contact_phone,pa.contact_email FROM profiles p JOIN site_publication v ON v.profile_id=p.id JOIN profile_accounts pa ON pa.profile_id=p.id WHERE p.handle=$1 AND v.share_contact AND ((`+siteTalentWhere+`) OR (v.group_visible AND castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') AND EXISTS(SELECT 1 FROM art_groups g WHERE g.profile_id=p.id AND g.status='approved')))`, normalizeHandle(chi.URLParam(r, "handle"))).Scan(&phone, &email)
 	if err != nil {
 		a.siteError(w, err)
 		return
@@ -297,7 +295,7 @@ func (a *Application) publicTalentContact(w http.ResponseWriter, r *http.Request
 
 func (a *Application) publicSiteStats(w http.ResponseWriter, r *http.Request) {
 	var profiles, calls, groups int
-	err := a.db.QueryRow(r.Context(), `SELECT (SELECT count(*) FROM site_publication v WHERE v.profile_visible AND EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=v.profile_id AND s.status='submitted' AND s.review_status='active')),(SELECT count(*) FROM job_calls j JOIN projects p ON p.id=j.project_id JOIN profiles owner ON owner.id=p.profile_id WHERE `+siteCallVisible+` AND j.visibility='public'),(SELECT count(*) FROM art_groups g JOIN profiles p ON p.id=g.profile_id JOIN site_publication v ON v.profile_id=p.id WHERE `+siteGroupVisible+`)`).Scan(&profiles, &calls, &groups)
+	err := a.db.QueryRow(r.Context(), `SELECT (SELECT count(*) FROM profiles p JOIN site_publication v ON v.profile_id=p.id WHERE `+siteTalentWhere+`),(SELECT count(*) FROM job_calls j JOIN projects p ON p.id=j.project_id JOIN profiles owner ON owner.id=p.profile_id WHERE `+siteCallVisible+` AND j.visibility='public'),(SELECT count(*) FROM art_groups g JOIN profiles p ON p.id=g.profile_id JOIN site_publication v ON v.profile_id=p.id WHERE `+siteGroupVisible+`)`).Scan(&profiles, &calls, &groups)
 	if err != nil {
 		a.failure(w, err)
 		return

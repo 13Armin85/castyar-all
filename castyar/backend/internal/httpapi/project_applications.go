@@ -27,8 +27,49 @@ func (a *Application) managedApplications(w http.ResponseWriter, r *http.Request
 		apiError(w, 404, "فراخوان در دسترس نیست")
 		return
 	}
-	// Internal notes and rating are only served through this owner-authorized endpoint.
-	rows, err := a.db.Query(r.Context(), `SELECT x.id,x.profile_id,x.review_status,x.rating,x.internal_note,x.version,x.created_at,x.payload,pa.first_name,pa.last_name,pa.city,pa.birth_year,COALESCE(d.biography,''),COALESCE(ap.height,'') FROM job_applications x JOIN profile_accounts pa ON pa.profile_id=x.profile_id LEFT JOIN profile_details d ON d.profile_id=x.profile_id LEFT JOIN profile_appearance ap ON ap.profile_id=x.profile_id WHERE x.call_id=$1 ORDER BY x.id DESC LIMIT 500`, call)
+	page, size, err := sitePaging(r)
+	if err != nil {
+		a.siteError(w, err)
+		return
+	}
+	status := r.URL.Query().Get("status")
+	if !oneOf(status, "", "all", "new", "review", "pending", "short", "rejected", "accepted") {
+		apiError(w, 422, "Invalid application status")
+		return
+	}
+	if status == "all" {
+		status = ""
+	}
+	id, err := collectionID(r, "application")
+	if err != nil {
+		apiError(w, 422, err.Error())
+		return
+	}
+	base := ` FROM job_applications x JOIN profile_accounts pa ON pa.profile_id=x.profile_id LEFT JOIN profile_details d ON d.profile_id=x.profile_id LEFT JOIN profile_appearance ap ON ap.profile_id=x.profile_id WHERE x.call_id=$1 AND ($2='' OR x.review_status=$2) AND ($3::bigint=0 OR x.id=$3)`
+	args := []any{call, status, id}
+	var total int
+	if err = a.db.QueryRow(r.Context(), "SELECT count(*)"+base, args...).Scan(&total); err != nil {
+		a.failure(w, err)
+		return
+	}
+	counts, err := a.collectionCounts(r.Context(), "SELECT review_status,count(*) FROM job_applications WHERE call_id=$1 GROUP BY review_status", call)
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	order := "x.id DESC"
+	switch r.URL.Query().Get("sort") {
+	case "", "new":
+	case "rating":
+		order = "x.rating DESC,x.id DESC"
+	default:
+		apiError(w, 422, "Invalid sort")
+		return
+	}
+	// Private notes, events and requests remain under the call owner's access check.
+	rows, err := a.db.Query(r.Context(), `SELECT x.id,x.profile_id,x.review_status,x.rating,x.internal_note,x.version,x.created_at,x.payload,pa.first_name,pa.last_name,pa.city,pa.birth_year,COALESCE(d.biography,''),COALESCE(ap.height,''),
+ COALESCE((SELECT jsonb_agg(jsonb_build_object('id',e.id,'kind',e.kind,'message',e.message,'actor',e.actor,'createdAt',e.created_at) ORDER BY e.id) FROM job_application_events e WHERE e.application_id=x.id),'[]'::jsonb),
+ COALESCE((SELECT jsonb_agg(jsonb_build_object('id',r.id,'type',r.request_type,'message',r.message,'fieldKey',r.field_key,'deadline',r.deadline,'createdAt',r.created_at,'completedAt',r.completed_at) ORDER BY r.id) FROM application_requests r WHERE r.application_id=x.id),'[]'::jsonb)`+base+` ORDER BY `+order+` LIMIT $4 OFFSET $5`, append(args, size, (page-1)*size)...)
 	if err != nil {
 		a.failure(w, err)
 		return
@@ -40,8 +81,8 @@ func (a *Application) managedApplications(w http.ResponseWriter, r *http.Request
 		var status, note, first, last, city, bio, height string
 		var birth *int
 		var created time.Time
-		var raw []byte
-		if err = rows.Scan(&id, &profile, &status, &rating, &note, &version, &created, &raw, &first, &last, &city, &birth, &bio, &height); err != nil {
+		var raw, events, requests []byte
+		if err = rows.Scan(&id, &profile, &status, &rating, &note, &version, &created, &raw, &first, &last, &city, &birth, &bio, &height, &events, &requests); err != nil {
 			rows.Close()
 			a.failure(w, err)
 			return
@@ -56,7 +97,7 @@ func (a *Application) managedApplications(w http.ResponseWriter, r *http.Request
 		if birth != nil {
 			age = persianYear(time.Now()) - *birth
 		}
-		items = append(items, map[string]any{"id": id, "callId": call, "profileId": profile, "name": strings.TrimSpace(first + " " + last), "city": city, "age": age, "height": height, "bio": bio, "status": status, "rating": rating, "note": note, "version": version, "createdAt": created, "payload": payload, "requests": []any{}, "events": []any{}})
+		items = append(items, map[string]any{"id": id, "callId": call, "profileId": profile, "name": strings.TrimSpace(first + " " + last), "city": city, "age": age, "height": height, "bio": bio, "status": status, "rating": rating, "note": note, "version": version, "createdAt": created, "payload": payload, "requests": json.RawMessage(requests), "events": json.RawMessage(events)})
 	}
 	err = rows.Err()
 	rows.Close()
@@ -64,56 +105,15 @@ func (a *Application) managedApplications(w http.ResponseWriter, r *http.Request
 		a.failure(w, err)
 		return
 	}
-	for _, item := range items {
-		events := []callEvent{}
-		rs, e := a.db.Query(r.Context(), "SELECT id,kind,message,actor,created_at FROM job_application_events WHERE application_id=$1 ORDER BY id", item["id"])
-		if e != nil {
-			a.failure(w, e)
+	if chi.URLParam(r, "application") != "" {
+		if len(items) == 0 {
+			apiError(w, 404, "Application not found")
 			return
 		}
-		for rs.Next() {
-			var event callEvent
-			if e = rs.Scan(&event.ID, &event.Kind, &event.Message, &event.Actor, &event.CreatedAt); e != nil {
-				rs.Close()
-				a.failure(w, e)
-				return
-			}
-			events = append(events, event)
-		}
-		e = rs.Err()
-		rs.Close()
-		if e != nil {
-			a.failure(w, e)
-			return
-		}
-		item["events"] = events
-		rs, e = a.db.Query(r.Context(), "SELECT id,request_type,message,field_key,deadline,created_at,completed_at FROM application_requests WHERE application_id=$1 ORDER BY id", item["id"])
-		if e != nil {
-			a.failure(w, e)
-			return
-		}
-		requests := []map[string]any{}
-		for rs.Next() {
-			var id int64
-			var kind, msg, key string
-			var deadline, at time.Time
-			var completed *time.Time
-			if e = rs.Scan(&id, &kind, &msg, &key, &deadline, &at, &completed); e != nil {
-				rs.Close()
-				a.failure(w, e)
-				return
-			}
-			requests = append(requests, map[string]any{"id": id, "type": kind, "message": msg, "fieldKey": key, "deadline": deadline, "createdAt": at, "completedAt": completed})
-		}
-		e = rs.Err()
-		rs.Close()
-		if e != nil {
-			a.failure(w, e)
-			return
-		}
-		item["requests"] = requests
+		writeJSON(w, 200, items[0])
+		return
 	}
-	writeJSON(w, 200, items)
+	collectionResult(w, r, items, total, page, size, counts)
 }
 
 func (a *Application) reviewApplication(w http.ResponseWriter, r *http.Request) {
