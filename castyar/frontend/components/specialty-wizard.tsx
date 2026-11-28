@@ -61,6 +61,15 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
     if (!editing) app.setSpecialtyDraft(d);
     onClose();
   }
+  function back() {
+    if (busy) return;
+    if (step === 1) {
+      close();
+      return;
+    }
+    patch({ step: step - 1 });
+    document.getElementById("skillBody")?.scrollTo(0, 0);
+  }
   async function next() {
     if (!ready || !d) return;
     setBusy(true);
@@ -168,6 +177,7 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
         {STEPS.map((name, i) => (
           <li
             key={name}
+            aria-label={`مرحلهٔ ${fa(i + 1)}: ${name}`}
             className={i + 1 === step ? "current" : i + 1 < step ? "done" : ""}
             aria-current={i + 1 === step ? "step" : undefined}
           >
@@ -322,9 +332,11 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
             type="button"
             className="btn"
             id="skillBack"
-            hidden={step === 1}
             disabled={busy}
-            onClick={() => patch({ step: step - 1 })}
+            aria-label={
+              step === 1 ? "بازگشت به تخصص‌ها" : "بازگشت به مرحلهٔ قبل"
+            }
+            onClick={back}
           >
             <Icon name="arrow-right" />
             بازگشت

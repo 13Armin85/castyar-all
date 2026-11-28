@@ -1,0 +1,238 @@
+/* Mobile layout uses real available space, including the on-screen keyboard. */
+@media (max-width: 1024px) {
+  .modal-wrap.open {
+    top: var(--dialog-viewport-top, 0px);
+    bottom: auto;
+    height: var(--dialog-viewport-height, 100dvh);
+  }
+  .modal-wrap .modal {
+    max-width: calc(
+      100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px
+    );
+    max-height: calc(var(--dialog-viewport-height, 100dvh) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .modal-wrap :is(.drawer, .call-sheet, .project-applicant-drawer) {
+    max-height: calc(var(--dialog-viewport-height, 100dvh) - 8px);
+  }
+}
+
+@media (max-width: 640px) {
+  html[data-site="public"] .s-header {
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  .topbar {
+    padding-top: calc(12px + env(safe-area-inset-top));
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+  .sidebar {
+    padding-top: calc(18px + env(safe-area-inset-top));
+  }
+  .s-drawer-panel {
+    padding-top: max(20px, env(safe-area-inset-top));
+  }
+  html[data-site="public"] .m-title {
+    grid-template-columns: minmax(0, 1fr);
+    block-size: auto;
+    min-block-size: 2.72em;
+    white-space: normal;
+  }
+  html[data-site="public"] .m-title-text {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    text-wrap: balance;
+  }
+  html[data-site="public"] .m-lead {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  :is(.app, .public-site, .modal-wrap)
+    :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    font-size: 16px;
+  }
+  :is(.app, .public-site) :is(.form, .field, .full, .panel-box, .p-section) {
+    min-width: 0;
+  }
+  :is(.app, .public-site) :is(.input, .select, .textarea) {
+    max-width: 100%;
+  }
+  .view {
+    padding-bottom: max(32px, env(safe-area-inset-bottom));
+  }
+  .project-workspace .steps {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+    overflow: visible;
+    padding: 8px;
+  }
+  .project-workspace .step {
+    min-width: 0;
+    padding: 5px 2px;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+  .project-workspace .step b {
+    font-size: 11px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+  .profile-save-bar {
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .skill-sheet {
+    height: calc(100% - max(8px, env(safe-area-inset-top)));
+    max-height: calc(100% - max(8px, env(safe-area-inset-top)));
+  }
+  .skill-sheet-header {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .skill-sheet-header .icon-btn {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+  .skill-header-mark {
+    width: 34px;
+    height: 34px;
+  }
+  .skill-sheet-header p {
+    font-size: 11px;
+  }
+  .skill-stepper {
+    padding-block: 8px 12px;
+  }
+  .skill-sheet-body {
+    padding: 14px;
+    scroll-padding-block: 16px;
+  }
+  .wizard-stage-head {
+    margin-bottom: 12px;
+  }
+  .wizard-stage-head h3 {
+    font-size: 15px;
+  }
+  .job-group-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .job-group-card {
+    min-height: 74px;
+    padding: 12px 10px;
+    gap: 8px;
+  }
+  .job-group-card b {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .job-group-icon {
+    font-size: 19px;
+    height: 20px;
+    align-items: center;
+  }
+  .job-group-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+  .job-radio {
+    top: 12px;
+    inset-inline-end: 10px;
+  }
+  .skill-sheet-footer {
+    min-height: 0;
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  .skill-footer-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 0.6fr);
+  }
+  .skill-footer-actions .btn {
+    min-width: 0;
+    min-height: 44px;
+  }
+  .skill-next-hint {
+    width: 100%;
+  }
+  .skill-tag {
+    min-height: 44px;
+    max-width: 100%;
+    text-align: start;
+  }
+  .skill-tag svg {
+    flex-shrink: 0;
+  }
+  .taxonomy-link-row {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 10px;
+  }
+  .taxonomy-link-row .field {
+    grid-column: 1;
+  }
+  .taxonomy-link-row > .icon-btn {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: 44px;
+    height: 44px;
+    align-self: center;
+  }
+  .skill-sheet :is(.textarea, .input) {
+    font-size: 16px;
+  }
+  .modal-wrap :is(.modal-foot, .drawer-foot, .cf-footer) {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Landscape phones and a keyboard-open viewport retain the navigation footer. */
+@media (max-width: 640px) and (max-height: 650px) {
+  .skill-sheet :is(.sheet-grip, .skill-sheet-header p, .skill-step > b) {
+    display: none;
+  }
+}
+@media (max-width: 1024px) {
+  .skill-sheet-wrap[data-compact-viewport] .skill-sheet {
+    top: auto;
+    bottom: 0;
+    width: calc(
+      100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px
+    );
+    height: calc(100% - 8px);
+    max-height: calc(100% - 8px);
+  }
+  .skill-sheet-wrap.open[data-compact-viewport] .skill-sheet {
+    transform: none;
+  }
+  .skill-sheet-wrap[data-compact-viewport]
+    :is(
+      .sheet-grip,
+      .skill-header-mark,
+      .skill-sheet-header p,
+      .skill-step > b,
+      .skill-next-hint
+    ) {
+    display: none;
+  }
+  .skill-sheet-wrap[data-compact-viewport] .skill-sheet-header {
+    padding: 6px 14px;
+  }
+  .skill-sheet-wrap[data-compact-viewport] .skill-stepper {
+    padding: 5px 14px 8px;
+  }
+  .skill-sheet-wrap[data-compact-viewport] .skill-sheet-footer {
+    min-height: 0;
+    padding-block: 8px;
+  }
+  .skill-sheet-wrap[data-compact-viewport] .wizard-stage-head {
+    margin-bottom: 8px;
+  }
+}

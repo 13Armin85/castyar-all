@@ -68,7 +68,10 @@ export function GroupsPage() {
     [maxStep, setMaxStep] = useState(1),
     [busy, setBusy] = useState(false),
     [uploading, setUploading] = useState(false),
-    [pendingUpload, setPendingUpload] = useState<{ key: string; file: File } | null>(null),
+    [pendingUpload, setPendingUpload] = useState<{
+      key: string;
+      file: File;
+    } | null>(null),
     [member, setMember] = useState<Member | null>(null),
     [memberIndex, setMemberIndex] = useState<number | null>(null);
   const fileBusy = useRef(false),
@@ -262,7 +265,9 @@ export function GroupsPage() {
               </button>
             </div>
           ))}
-          {pendingUpload?.key === key && <PendingUpload file={pendingUpload.file} />}
+          {pendingUpload?.key === key && (
+            <PendingUpload file={pendingUpload.file} />
+          )}
         </div>
       </section>
     );
@@ -408,6 +413,7 @@ export function GroupsPage() {
                 >
                   <button
                     className="skill-step"
+                    aria-label={`مرحلهٔ ${fa(i + 1)}: ${label}`}
                     disabled={
                       busy ||
                       uploading ||
@@ -733,9 +739,10 @@ export function GroupsPage() {
               </button>
               <button
                 className="btn"
-                hidden={step === 1}
                 disabled={busy || uploading}
-                onClick={() => setStep(step - 1)}
+                onClick={() =>
+                  step === 1 ? setDraft(null) : setStep(step - 1)
+                }
               >
                 <Icon name="arrow-right" />
                 بازگشت

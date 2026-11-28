@@ -153,18 +153,26 @@ export function SpecialtyCategoryPicker({
             }}
           >
             <span className="job-group-icon" aria-hidden="true">
-              {app.catalog?.groups.find((g) => g.id === c.group)?.icon || (
+              {c.group === "cinematography" || c.group === "writing" ? (
                 <Icon
                   name={
-                    c.group === "acting"
-                      ? "drama"
-                      : c.group === "directing"
-                        ? "clapperboard"
-                        : c.group === "production"
-                          ? "film"
-                          : "layout-grid"
+                    c.group === "cinematography" ? "video" : "file-pen-line"
                   }
                 />
+              ) : (
+                app.catalog?.groups.find((g) => g.id === c.group)?.icon || (
+                  <Icon
+                    name={
+                      c.group === "acting"
+                        ? "drama"
+                        : c.group === "directing"
+                          ? "clapperboard"
+                          : c.group === "production"
+                            ? "film"
+                            : "layout-grid"
+                    }
+                  />
+                )
               )}
             </span>
             <b>{c.nameFa}</b>

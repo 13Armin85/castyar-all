@@ -36,12 +36,38 @@ export function Dialog({
       () => false,
     ),
     ref = useRef<HTMLElement | null>(null),
+    wrap = useRef<HTMLDivElement | null>(null),
     close = useRef(onClose),
     isBusy = useRef(busy);
   useEffect(() => {
     close.current = onClose;
     isBusy.current = busy;
   }, [onClose, busy]);
+  useEffect(() => {
+    if (!open || !mounted) return;
+    const viewport = window.visualViewport;
+    const update = () => {
+      const height = viewport?.height || window.innerHeight;
+      wrap.current?.style.setProperty(
+        "--dialog-viewport-height",
+        `${height}px`,
+      );
+      wrap.current?.style.setProperty(
+        "--dialog-viewport-top",
+        `${viewport?.offsetTop || 0}px`,
+      );
+      wrap.current?.toggleAttribute("data-compact-viewport", height < 500);
+    };
+    update();
+    viewport?.addEventListener("resize", update);
+    viewport?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      viewport?.removeEventListener("resize", update);
+      viewport?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [open, mounted]);
   useEffect(() => {
     if (!open || !mounted) return;
     const token = Symbol(id),
@@ -114,6 +140,7 @@ export function Dialog({
   const Element = as;
   return createPortal(
     <div
+      ref={wrap}
       className={`modal-wrap ${wrapClass}${open ? " open" : ""}`}
       id={id}
       aria-hidden={!open}

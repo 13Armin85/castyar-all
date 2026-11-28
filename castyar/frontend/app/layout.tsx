@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { AppProvider } from "@/components/app-provider";
 import { SiteOrPanel } from "@/components/site-or-panel";
@@ -18,6 +18,13 @@ import "../public-site-reference.css";
 import "../public-site-overrides.css";
 import "../public-site-parity.css";
 import "../membership-emblem.css";
+import "../mobile.css";
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+};
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.PUBLIC_ORIGIN || "https://185.26.32.132"),
