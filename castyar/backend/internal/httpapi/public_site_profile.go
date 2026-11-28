@@ -506,12 +506,25 @@ func buildSiteProfilePresentation(item map[string]any, p *referencePortfolio, re
 	if bio == "" {
 		bio = labels["emptyBio"]
 	}
+	if selected["taxonomy"] != nil {
+		groupName = profileText(selected["taxonomyGroupName"])
+		copied := make(map[string]string, len(labels))
+		for k, v := range labels {
+			copied[k] = v
+		}
+		labels = copied
+		labels["credits"] = "پورتفولیو پروژه‌ها"
+		labels["awards"] = "جوایز و افتخارات"
+	}
 	first := strings.Fields(profileText(item["name"]))
 	about := labels["about"]
 	if len(first) > 0 {
 		about += " " + first[0]
 	}
-	return map[string]any{"specialtyId": selected["id"], "group": group, "groupName": groupName, "groupIcon": groupIcon, "beginner": beginner, "levelLabel": level, "roleLabel": role, "isDemo": p != nil, "aboutTitle": about, "bio": bio, "facts": facts, "labels": labels, "galleries": galleries, "specifications": rows, "languages": languages, "skills": skills, "credits": credits, "awards": awards, "awardMedia": awarded, "reels": reels, "audio": audio, "metrics": metrics, "weeklyMessage": strings.ReplaceAll(labels["weeklyViews"], "{count}", profileFA(weekly)), "memberOf": groups, "similar": similar}, nil
+	if selected["taxonomy"] != nil {
+		about = "بیوگرافی هنری"
+	}
+	return map[string]any{"directingStyle": selected["directingStyle"], "workLinks": selected["workLinks"], "specialtyId": selected["id"], "group": group, "groupName": groupName, "groupIcon": groupIcon, "beginner": beginner, "levelLabel": level, "roleLabel": role, "isDemo": p != nil, "aboutTitle": about, "bio": bio, "facts": facts, "labels": labels, "galleries": galleries, "specifications": rows, "languages": languages, "skills": skills, "credits": credits, "awards": awards, "awardMedia": awarded, "reels": reels, "audio": audio, "metrics": metrics, "weeklyMessage": strings.ReplaceAll(labels["weeklyViews"], "{count}", profileFA(weekly)), "memberOf": groups, "similar": similar}, nil
 }
 
 func siteReferenceReel(p *referencePortfolio, handle, group string) map[string]any {

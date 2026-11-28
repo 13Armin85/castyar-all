@@ -8,7 +8,8 @@ import { Dialog } from "./dialog";
 import { Icon } from "./icon";
 import { SpecialtyWizard } from "./specialty-wizard";
 import { DEFAULT_AVATAR, PLANS, fa } from "@/lib/content";
-import { emptyCatalogProfile, catalogMedia } from "@/lib/catalog";
+import { catalogMedia } from "@/lib/catalog";
+import { emptyTaxonomy } from "@/lib/specialty-taxonomy";
 import { normaliseProfile, type Specialty } from "@/lib/types";
 export function SkillsPage() {
   const app = useApp(),
@@ -63,35 +64,17 @@ export function SkillsPage() {
           videos: [],
           status: "draft" as const,
         };
-    const definition = app.catalog?.types.find(
-      (t) =>
-        t.slug === groups.find((g) => g.id === draft.group)?.profile_type_slug,
-    );
-    if (definition && !draft.catalog) {
-      const previous = app.profile.catalog;
-      draft.catalog =
-        previous?.typeId === definition.id
-          ? {
-              ...structuredClone(previous),
-              groupId: draft.group,
-              jobs: draft.roles,
-              filters: draft.filters,
-            }
-          : {
-              ...emptyCatalogProfile(),
-              typeId: definition.id,
-              groupId: draft.group,
-            };
-      for (const [key, value] of [
-        ["first_name", app.account.first],
-        ["last_name", app.account.last],
-      ])
-        if (
-          value &&
-          definition.fields.some((f) => f.key === key) &&
-          !draft.catalog.fields[key]
-        )
-          draft.catalog.fields[key] = value;
+    if (!draft.taxonomy) {
+      const fields = draft.catalog?.fields || {};
+      const text = (key: string, fallback = "") =>
+        typeof fields[key] === "string" ? (fields[key] as string) : fallback;
+      draft.taxonomy = {
+        ...emptyTaxonomy(),
+        artisticBio: text("artistic_bio", draft.actor.biography),
+        directingStyle: text("directing_style"),
+        portfolio: text("portfolio", draft.resume),
+        awards: text("awards"),
+      };
     }
     app.setSpecialtyEditor(draft);
     setWizardOpen(true);
@@ -156,6 +139,16 @@ export function SkillsPage() {
           <div className="specialty-grid">
             {visible.map((entry) => {
               const g = groups.find((g) => g.id === entry.group);
+              const rootLabels = entry.taxonomy
+                ? [
+                    ...new Set(entry.taxonomy.categories.map((c) => c.path[0])),
+                  ].join("، ")
+                : g?.label;
+              const roleLabels = entry.taxonomy
+                ? entry.taxonomy.categories
+                    .map((c) => c.path.slice(1).join(" ← "))
+                    .join("، ")
+                : entry.roles.join("، ");
               return (
                 <article
                   key={entry.id}
@@ -171,7 +164,7 @@ export function SkillsPage() {
                         entry.images[0]?.url ||
                         DEFAULT_AVATAR
                       }
-                      alt={"کاور " + (g?.label || "")}
+                      alt={"کاور " + (rootLabels || "")}
                     />
                     <span className="specialty-review">
                       <Icon name="clock-3" />
@@ -179,9 +172,9 @@ export function SkillsPage() {
                         ? "فعال"
                         : entry.reviewStatus === "rejected"
                           ? "رد شده"
-                        : entry.reviewStatus === "revision"
-                          ? "نیازمند ویرایش"
-                          : "در حال بررسی کارشناسان"}
+                          : entry.reviewStatus === "revision"
+                            ? "نیازمند ویرایش"
+                            : "در حال بررسی کارشناسان"}
                     </span>
                   </div>
                   {locked(entry) && (
@@ -197,14 +190,14 @@ export function SkillsPage() {
                           "کاربر کست‌یار"}
                       </span>
                       <span className="specialty-kind">
-                        {entry.catalog
-                          ? entry.roles.join("، ")
+                        {entry.taxonomy || entry.catalog
+                          ? roleLabels
                           : entry.experience === "experienced"
                             ? "دارای سابقه"
                             : "علاقمند"}
                       </span>
                     </div>
-                    <h2>{g?.label}</h2>
+                    <h2>{rootLabels}</h2>
                     <div className="specialty-card-foot">
                       <button
                         type="button"
@@ -218,11 +211,17 @@ export function SkillsPage() {
                       </button>
                       <span className="specialty-image-count">
                         {fa(
-                          entry.catalog
-                            ? catalogMedia(entry.catalog).length
-                            : entry.images.length,
+                          entry.taxonomy
+                            ? entry.taxonomy.categoryIds.length
+                            : entry.catalog
+                              ? catalogMedia(entry.catalog).length
+                              : entry.images.length,
                         )}{" "}
-                        {entry.catalog ? "فایل" : "تصویر"}
+                        {entry.taxonomy
+                          ? "مسیر تخصصی"
+                          : entry.catalog
+                            ? "فایل"
+                            : "تصویر"}
                       </span>
                     </div>
                   </div>

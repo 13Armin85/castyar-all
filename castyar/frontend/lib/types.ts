@@ -1,5 +1,6 @@
 import { normaliseCatalogProfile, type CatalogProfile } from "./catalog";
 import type { Entitlements, PlanID } from "./membership";
+import type { SpecialtyTaxonomy } from "./specialty-taxonomy";
 export type Theme = "light" | "dark";
 export interface Birth {
   y: number;
@@ -53,6 +54,8 @@ export interface Profile {
   catalog?: CatalogProfile;
 }
 export interface Specialty {
+  version?: number;
+  taxonomy?: SpecialtyTaxonomy;
   /** Per-specialty answers from the catalog APIs, independent of public profile. */
   catalog?: CatalogProfile;
   reviewStatus?: "review" | "active" | "revision" | "rejected";
@@ -87,7 +90,14 @@ export interface Notice {
 export interface Me {
   profileId?: number;
   ownerProfileId?: number;
-  profiles?: { id: number; handle: string; name: string; primary: boolean; profileType: string; status: string }[];
+  profiles?: {
+    id: number;
+    handle: string;
+    name: string;
+    primary: boolean;
+    profileType: string;
+    status: string;
+  }[];
   handle?: string;
   account: Account;
   profile: Profile;

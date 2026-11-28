@@ -10,7 +10,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -59,6 +58,10 @@ func (a *Application) Routes() http.Handler {
 	r.Use(a.centralCSRF)
 	r.Get("/catalog/profile-types", serveCatalog(catalog.ProfileTypesJSON))
 	r.Get("/catalog/specialty-groups", serveCatalog(catalog.SpecialtyGroupsJSON))
+	r.Get("/catalog/categories", a.specialtyCategories)
+	r.Get("/catalog/categories/{view:roots|tree}", a.specialtyCategories)
+	r.Get("/catalog/categories/{id:[0-9]+}", a.specialtyCategories)
+	r.Get("/catalog/categories/{id:[0-9]+}/{view:children|descendants|path}", a.specialtyCategories)
 	r.Get("/plans", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, membership.All())
 	})
@@ -398,7 +401,7 @@ func (a *Application) listSpecialties(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = tx.Rollback(r.Context()) }()
-	rows, err := tx.Query(r.Context(), "SELECT id,status,group_key,step,experience,resume,resume_saved,travel_available,filters,review_status,catalog FROM specialties WHERE profile_id=$1 ORDER BY id", userID(r))
+	rows, err := tx.Query(r.Context(), "SELECT id,status,group_key,step,experience,resume,resume_saved,travel_available,filters,review_status,catalog,version FROM specialties WHERE profile_id=$1 ORDER BY id", userID(r))
 	if err != nil {
 		a.failure(w, err)
 		return
@@ -410,7 +413,7 @@ func (a *Application) listSpecialties(w http.ResponseWriter, r *http.Request) {
 		var travel *bool
 		var filters []byte
 		var answers []byte
-		if err := rows.Scan(&s.ID, &s.Status, &s.Group, &s.Step, &s.Experience, &s.Resume, &s.ResumeSaved, &travel, &filters, &s.ReviewStatus, &answers); err != nil {
+		if err := rows.Scan(&s.ID, &s.Status, &s.Group, &s.Step, &s.Experience, &s.Resume, &s.ResumeSaved, &travel, &filters, &s.ReviewStatus, &answers, &s.Version); err != nil {
 			a.failure(w, err)
 			return
 		}
@@ -439,6 +442,10 @@ func (a *Application) listSpecialties(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 	for i := range items {
+		if items[i].Taxonomy, err = readSpecialtyTaxonomy(r.Context(), tx, items[i].ID); err != nil {
+			a.failure(w, err)
+			return
+		}
 		if err := readSpecialtyChildren(r.Context(), tx, &items[i]); err != nil {
 			a.failure(w, err)
 			return
@@ -459,153 +466,11 @@ func (a *Application) saveSpecialty(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &s) {
 		return
 	}
-	submit := r.URL.Query().Get("submit") == "true"
-	var id int64
-	if raw := chi.URLParam(r, "id"); raw != "" {
-		var err error
-		id, err = strconv.ParseInt(raw, 10, 64)
-		if err != nil || id < 1 {
-			apiError(w, 400, "شناسه نامعتبر است")
-			return
-		}
-	}
-	tx, err := a.db.Begin(r.Context())
-	if err != nil {
-		a.failure(w, err)
+	if s.Taxonomy != nil {
+		a.saveTaxonomySpecialty(w, r, s)
 		return
 	}
-	defer func() { _ = tx.Rollback(r.Context()) }()
-	var plan string
-	if err := tx.QueryRow(r.Context(), "SELECT castyar_effective_plan(plan,plan_expires_at) FROM profiles WHERE id=$1 FOR UPDATE", userID(r)).Scan(&plan); err != nil {
-		a.failure(w, err)
-		return
-	}
-	var oldStatus string
-	if id != 0 {
-		var storedCatalog []byte
-		err = tx.QueryRow(r.Context(), "SELECT status,catalog FROM specialties WHERE id=$1 AND profile_id=$2", id, userID(r)).Scan(&oldStatus, &storedCatalog)
-		if errors.Is(err, pgx.ErrNoRows) {
-			apiError(w, 404, "تخصص یافت نشد")
-			return
-		}
-		if err != nil {
-			a.failure(w, err)
-			return
-		}
-		// Older clients cannot silently remove API answers or bypass their validation.
-		if s.Catalog == nil && len(storedCatalog) > 0 {
-			if err := json.Unmarshal(storedCatalog, &s.Catalog); err != nil {
-				a.failure(w, err)
-				return
-			}
-		}
-		if !submit && oldStatus == "submitted" {
-			apiError(w, 409, "برای ویرایش تخصص ثبت\u200cشده، همه مراحل را تکمیل و ارسال کنید")
-			return
-		}
-	}
-	if id != 0 && !membership.For(plan).CanApply {
-		var first int64
-		if err := tx.QueryRow(r.Context(), "SELECT id FROM specialties WHERE profile_id=$1 ORDER BY (status='submitted') DESC,id LIMIT 1", userID(r)).Scan(&first); err != nil {
-			a.failure(w, err)
-			return
-		}
-		if id != first {
-			apiError(w, 403, "این تخصص تا تمدید پلن قفل است")
-			return
-		}
-	}
-	if s.Catalog != nil {
-		s.Catalog.GroupID, s.Catalog.Jobs, s.Catalog.Filters = s.Group, s.Roles, s.Filters
-	}
-	if err := validateSpecialty(s, submit, plan); err != nil {
-		apiError(w, 422, err.Error())
-		return
-	}
-	// Titles must come from the group's catalog jobs; titles already saved on
-	// this specialty stay valid so older records remain editable.
-	allowedRoles := append([]string{}, catalog.FindGroup(s.Group).Jobs...)
-	if id != 0 {
-		oldRoles, e := readStrings(r.Context(), tx, "specialty_roles", id)
-		if e != nil {
-			a.failure(w, e)
-			return
-		}
-		allowedRoles = append(allowedRoles, oldRoles...)
-	}
-	for _, role := range s.Roles {
-		if !catalog.Contains(allowedRoles, role) {
-			apiError(w, 422, "عنوان «"+role+"» برای این گروه شغلی معتبر نیست")
-			return
-		}
-	}
-	if s.Filters == nil {
-		s.Filters = map[string][]string{}
-	}
-	filtersJSON, err := json.Marshal(s.Filters)
-	if err != nil {
-		a.failure(w, err)
-		return
-	}
-	if err := a.checkProfileMedia(r.Context(), tx, userID(r), s.Actor); err != nil {
-		apiError(w, 422, err.Error())
-		return
-	}
-	if s.Catalog != nil {
-		if err := a.checkCatalogMedia(r.Context(), tx, userID(r), s.Catalog); err != nil {
-			apiError(w, 422, err.Error())
-			return
-		}
-	}
-	for kind, items := range map[string][]Media{"images": s.Images, "videos": s.Videos} {
-		for _, m := range items {
-			if err := a.checkMedia(r.Context(), tx, userID(r), m, kind); err != nil {
-				apiError(w, 422, err.Error())
-				return
-			}
-		}
-	}
-	status := "draft"
-	if submit {
-		status = "submitted"
-	}
-	s.ID = id
-	s.Status = status
-	s.Saved = true
-	s.ReviewStatus = "review"
-	var travel *bool
-	if s.Travel != "" {
-		value := s.Travel == "yes"
-		travel = &value
-	}
-	if id == 0 {
-		var count int
-		if err := tx.QueryRow(r.Context(), "SELECT count(*) FROM specialties WHERE profile_id=$1", userID(r)).Scan(&count); err != nil {
-			a.failure(w, err)
-			return
-		}
-		if membership.Exceeded(membership.For(plan).Specialties, count+1) {
-			apiError(w, 403, "سقف تخصص\u200cهای پلن شما پر شده است")
-			return
-		}
-		err = tx.QueryRow(r.Context(), "INSERT INTO specialties(profile_id,status,group_key,step,experience,resume,resume_saved,travel_available,filters) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id", userID(r), status, s.Group, s.Step, s.Experience, s.Resume, s.ResumeSaved, travel, filtersJSON).Scan(&s.ID)
-	} else {
-		_, err = tx.Exec(r.Context(), "UPDATE specialties SET status=$1,group_key=$2,step=$3,experience=$4,resume=$5,resume_saved=$6,travel_available=$7,filters=$10,review_status='review',updated_at=now() WHERE id=$8 AND profile_id=$9", status, s.Group, s.Step, s.Experience, s.Resume, s.ResumeSaved, travel, id, userID(r), filtersJSON)
-	}
-	if err != nil {
-		a.failure(w, err)
-		return
-	}
-	if err := writeSpecialtyChildren(r.Context(), tx, userID(r), s); err != nil {
-		a.failure(w, err)
-		return
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		a.failure(w, err)
-		return
-	}
-	s.Actor.Avatar = avatarURL(r.Context().Value(identityKey{}).(*pb.User).Avatar)
-	writeJSON(w, 200, s)
+	apiError(w, 422, "برای ثبت یا ویرایش تخصص از دسته‌بندی جدید استفاده کنید")
 }
 
 func (a *Application) notifications(w http.ResponseWriter, r *http.Request) {

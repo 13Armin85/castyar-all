@@ -67,22 +67,24 @@ type Profile struct {
 }
 
 type Specialty struct {
-	ReviewStatus string   `json:"reviewStatus,omitempty"`
-	ID           int64    `json:"id"`
-	Group        string   `json:"group"`
-	Roles        []string `json:"roles"`
-	Step         int      `json:"step"`
-	Saved        bool     `json:"saved"`
-	Actor        Profile  `json:"actor"`
-	Abilities    []string `json:"abilities"`
-	Experience   string   `json:"experience"`
-	Experiences  []string `json:"experiences"`
-	Resume       string   `json:"resume"`
-	ResumeSaved  bool     `json:"resumeSaved"`
-	Travel       string   `json:"travel"`
-	Images       []Media  `json:"images"`
-	Videos       []Media  `json:"videos"`
-	Status       string   `json:"status"`
+	Version      int64              `json:"version"`
+	Taxonomy     *SpecialtyTaxonomy `json:"taxonomy,omitempty"`
+	ReviewStatus string             `json:"reviewStatus,omitempty"`
+	ID           int64              `json:"id"`
+	Group        string             `json:"group"`
+	Roles        []string           `json:"roles"`
+	Step         int                `json:"step"`
+	Saved        bool               `json:"saved"`
+	Actor        Profile            `json:"actor"`
+	Abilities    []string           `json:"abilities"`
+	Experience   string             `json:"experience"`
+	Experiences  []string           `json:"experiences"`
+	Resume       string             `json:"resume"`
+	ResumeSaved  bool               `json:"resumeSaved"`
+	Travel       string             `json:"travel"`
+	Images       []Media            `json:"images"`
+	Videos       []Media            `json:"videos"`
+	Status       string             `json:"status"`
 	// Filters are schema choices of the group, keyed by section position.
 	Filters map[string][]string `json:"filters"`
 	// Catalog stores the profile-type/subtype answers for this specialty only.

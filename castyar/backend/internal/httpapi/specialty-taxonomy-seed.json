@@ -1,0 +1,1662 @@
+[
+  {
+    "id": 10001,
+    "name_fa": "انواع ژانر",
+    "name_en": "Genres",
+    "slug": "genres",
+    "parent_id": null,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": "genres"
+  },
+  {
+    "id": 10002,
+    "name_fa": "اکشن",
+    "name_en": "Action",
+    "slug": "action",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10003,
+    "name_fa": "ابرقهرمانی",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10002,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10004,
+    "name_fa": "فاجعه",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10002,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10005,
+    "name_fa": "خون‌ریزی قهرمانانه",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10002,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10006,
+    "name_fa": "رزمی",
+    "name_en": "",
+    "slug": "item-4",
+    "parent_id": 10002,
+    "root_id": 10001,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10007,
+    "name_fa": "جاسوسی",
+    "name_en": "",
+    "slug": "item-5",
+    "parent_id": 10002,
+    "root_id": 10001,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10008,
+    "name_fa": "ماجراجویی",
+    "name_en": "Adventure",
+    "slug": "adventure",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10009,
+    "name_fa": "مهیج",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10008,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10010,
+    "name_fa": "دزدان دریایی",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10008,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10011,
+    "name_fa": "شمشیر به دستان",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10008,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10012,
+    "name_fa": "جادوگری",
+    "name_en": "",
+    "slug": "item-4",
+    "parent_id": 10008,
+    "root_id": 10001,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10013,
+    "name_fa": "تخیلی",
+    "name_en": "",
+    "slug": "item-5",
+    "parent_id": 10008,
+    "root_id": 10001,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10014,
+    "name_fa": "سامورایی",
+    "name_en": "",
+    "slug": "item-6",
+    "parent_id": 10008,
+    "root_id": 10001,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10015,
+    "name_fa": "پویانمایی",
+    "name_en": "Animation",
+    "slug": "animation",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10016,
+    "name_fa": "پویانمایی رایانه‌ای",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10015,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10017,
+    "name_fa": "کات اوت",
+    "name_en": "Cut-out",
+    "slug": "item-2",
+    "parent_id": 10015,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10018,
+    "name_fa": "لایو اکشن",
+    "name_en": "Live Action",
+    "slug": "item-3",
+    "parent_id": 10015,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10019,
+    "name_fa": "استاپ موشن",
+    "name_en": "Stop Motion",
+    "slug": "item-4",
+    "parent_id": 10015,
+    "root_id": 10001,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10020,
+    "name_fa": "خمیری",
+    "name_en": "Clay Animation",
+    "slug": "item-5",
+    "parent_id": 10015,
+    "root_id": 10001,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10021,
+    "name_fa": "سل انیمیشن",
+    "name_en": "Cel Animation",
+    "slug": "item-6",
+    "parent_id": 10015,
+    "root_id": 10001,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10022,
+    "name_fa": "کمدی",
+    "name_en": "Comedy",
+    "slug": "comedy",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10023,
+    "name_fa": "کمدی اکشن",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10022,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10024,
+    "name_fa": "کمدی",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10022,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10025,
+    "name_fa": "کمدی سیاه",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10022,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10026,
+    "name_fa": "مستندنما",
+    "name_en": "",
+    "slug": "item-4",
+    "parent_id": 10022,
+    "root_id": 10001,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10027,
+    "name_fa": "نقیضه (ریشخند و هجو)",
+    "name_en": "",
+    "slug": "item-5",
+    "parent_id": 10022,
+    "root_id": 10001,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10028,
+    "name_fa": "کمدی رمانتیک",
+    "name_en": "",
+    "slug": "item-6",
+    "parent_id": 10022,
+    "root_id": 10001,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10029,
+    "name_fa": "بزن‌بکوب",
+    "name_en": "Slapstick",
+    "slug": "item-7",
+    "parent_id": 10022,
+    "root_id": 10001,
+    "sort_order": 6,
+    "group_key": ""
+  },
+  {
+    "id": 10030,
+    "name_fa": "درام",
+    "name_en": "Drama",
+    "slug": "drama",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10031,
+    "name_fa": "درام حقیقی",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10030,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10032,
+    "name_fa": "درام پزشکی",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10030,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10033,
+    "name_fa": "ملودرام",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10030,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10034,
+    "name_fa": "درام سیاسی",
+    "name_en": "",
+    "slug": "item-4",
+    "parent_id": 10030,
+    "root_id": 10001,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10035,
+    "name_fa": "مستند درام",
+    "name_en": "",
+    "slug": "item-5",
+    "parent_id": 10030,
+    "root_id": 10001,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10036,
+    "name_fa": "درام نوجوان",
+    "name_en": "",
+    "slug": "item-6",
+    "parent_id": 10030,
+    "root_id": 10001,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10037,
+    "name_fa": "فانتزی",
+    "name_en": "Fantasy",
+    "slug": "fantasy",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10038,
+    "name_fa": "خیال‌پردازی معاصر",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10037,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10039,
+    "name_fa": "خیال‌پردازی تاریخی",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10037,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10040,
+    "name_fa": "خیال‌پردازی والا",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10037,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10041,
+    "name_fa": "خیال‌پردازی شهری",
+    "name_en": "",
+    "slug": "item-4",
+    "parent_id": 10037,
+    "root_id": 10001,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10042,
+    "name_fa": "تاریخی",
+    "name_en": "Historical",
+    "slug": "historical",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 6,
+    "group_key": ""
+  },
+  {
+    "id": 10043,
+    "name_fa": "تاریخ جایگزین",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10042,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10044,
+    "name_fa": "زندگی‌نامه",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10042,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10045,
+    "name_fa": "حماسی",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10042,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10046,
+    "name_fa": "رویداد",
+    "name_en": "",
+    "slug": "item-4",
+    "parent_id": 10042,
+    "root_id": 10001,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10047,
+    "name_fa": "داستانی",
+    "name_en": "",
+    "slug": "item-5",
+    "parent_id": 10042,
+    "root_id": 10001,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10048,
+    "name_fa": "درام تاریخی",
+    "name_en": "",
+    "slug": "item-6",
+    "parent_id": 10042,
+    "root_id": 10001,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10049,
+    "name_fa": "ترسناک",
+    "name_en": "Horror",
+    "slug": "horror",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 7,
+    "group_key": ""
+  },
+  {
+    "id": 10050,
+    "name_fa": "هیولایی",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10049,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10051,
+    "name_fa": "خون‌آشامی",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10049,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10052,
+    "name_fa": "گرگینه",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10049,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10053,
+    "name_fa": "اسلشر",
+    "name_en": "Slasher",
+    "slug": "item-4",
+    "parent_id": 10049,
+    "root_id": 10001,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10054,
+    "name_fa": "اسپلتر",
+    "name_en": "Splatter",
+    "slug": "item-5",
+    "parent_id": 10049,
+    "root_id": 10001,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10055,
+    "name_fa": "زامبی",
+    "name_en": "",
+    "slug": "item-6",
+    "parent_id": 10049,
+    "root_id": 10001,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10056,
+    "name_fa": "ارواح",
+    "name_en": "",
+    "slug": "item-7",
+    "parent_id": 10049,
+    "root_id": 10001,
+    "sort_order": 6,
+    "group_key": ""
+  },
+  {
+    "id": 10057,
+    "name_fa": "علمی‌تخیلی",
+    "name_en": "Science Fiction",
+    "slug": "science-fiction",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 8,
+    "group_key": ""
+  },
+  {
+    "id": 10058,
+    "name_fa": "آرمان‌شهر",
+    "name_en": "Utopia",
+    "slug": "item-1",
+    "parent_id": 10057,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10059,
+    "name_fa": "دیستوپی",
+    "name_en": "Dystopia",
+    "slug": "item-2",
+    "parent_id": 10057,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10060,
+    "name_fa": "آخرالزمانی",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10057,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10061,
+    "name_fa": "نظامی‌گری",
+    "name_en": "",
+    "slug": "item-4",
+    "parent_id": 10057,
+    "root_id": 10001,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10062,
+    "name_fa": "استیم‌پانک",
+    "name_en": "Steampunk",
+    "slug": "item-5",
+    "parent_id": 10057,
+    "root_id": 10001,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10063,
+    "name_fa": "نوآر",
+    "name_en": "",
+    "slug": "item-6",
+    "parent_id": 10057,
+    "root_id": 10001,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10064,
+    "name_fa": "اپرای فضایی",
+    "name_en": "Space Opera",
+    "slug": "item-7",
+    "parent_id": 10057,
+    "root_id": 10001,
+    "sort_order": 6,
+    "group_key": ""
+  },
+  {
+    "id": 10065,
+    "name_fa": "دلهره‌آور",
+    "name_en": "Thriller",
+    "slug": "thriller",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 9,
+    "group_key": ""
+  },
+  {
+    "id": 10066,
+    "name_fa": "روان‌شناختی",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10065,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10067,
+    "name_fa": "معمایی",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10065,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10068,
+    "name_fa": "تکنو تریلر",
+    "name_en": "Techno Thriller",
+    "slug": "item-3",
+    "parent_id": 10065,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10069,
+    "name_fa": "وسترن",
+    "name_en": "Western",
+    "slug": "western",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 10,
+    "group_key": ""
+  },
+  {
+    "id": 10070,
+    "name_fa": "وسترن",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10069,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10071,
+    "name_fa": "ضد وسترن",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10069,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10072,
+    "name_fa": "وسترن اسپاگتی",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10069,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10073,
+    "name_fa": "مستند",
+    "name_en": "Documentary",
+    "slug": "documentary",
+    "parent_id": 10001,
+    "root_id": 10001,
+    "sort_order": 11,
+    "group_key": ""
+  },
+  {
+    "id": 10074,
+    "name_fa": "سفرنامه",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10075,
+    "name_fa": "تاریخی",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10076,
+    "name_fa": "مشاهیر",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10077,
+    "name_fa": "محیط و حیات وحش",
+    "name_en": "",
+    "slug": "item-4",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10078,
+    "name_fa": "سیاسی",
+    "name_en": "",
+    "slug": "item-5",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10079,
+    "name_fa": "اجتماعی",
+    "name_en": "",
+    "slug": "item-6",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10080,
+    "name_fa": "فضایی",
+    "name_en": "",
+    "slug": "item-7",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 6,
+    "group_key": ""
+  },
+  {
+    "id": 10081,
+    "name_fa": "هنری و فرهنگی",
+    "name_en": "",
+    "slug": "item-8",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 7,
+    "group_key": ""
+  },
+  {
+    "id": 10082,
+    "name_fa": "ورزشی",
+    "name_en": "",
+    "slug": "item-9",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 8,
+    "group_key": ""
+  },
+  {
+    "id": 10083,
+    "name_fa": "پزشکی",
+    "name_en": "",
+    "slug": "item-10",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 9,
+    "group_key": ""
+  },
+  {
+    "id": 10084,
+    "name_fa": "روان‌شناسی",
+    "name_en": "",
+    "slug": "item-11",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 10,
+    "group_key": ""
+  },
+  {
+    "id": 10085,
+    "name_fa": "غذایی",
+    "name_en": "",
+    "slug": "item-12",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 11,
+    "group_key": ""
+  },
+  {
+    "id": 10086,
+    "name_fa": "موسیقی",
+    "name_en": "",
+    "slug": "item-13",
+    "parent_id": 10073,
+    "root_id": 10001,
+    "sort_order": 12,
+    "group_key": ""
+  },
+  {
+    "id": 10087,
+    "name_fa": "گروه کارگردانی",
+    "name_en": "Directing Department",
+    "slug": "directing",
+    "parent_id": null,
+    "root_id": 10087,
+    "sort_order": 1,
+    "group_key": "directing"
+  },
+  {
+    "id": 10088,
+    "name_fa": "کارگردان",
+    "name_en": "Director",
+    "slug": "director",
+    "parent_id": 10087,
+    "root_id": 10087,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10089,
+    "name_fa": "فیلم",
+    "name_en": "Film",
+    "slug": "film",
+    "parent_id": 10088,
+    "root_id": 10087,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10090,
+    "name_fa": "فیلم بلند",
+    "name_en": "",
+    "slug": "feature-film",
+    "parent_id": 10089,
+    "root_id": 10087,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10091,
+    "name_fa": "کمدی",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10090,
+    "root_id": 10087,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10092,
+    "name_fa": "درام",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10090,
+    "root_id": 10087,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10093,
+    "name_fa": "معمایی",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10090,
+    "root_id": 10087,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10094,
+    "name_fa": "کودک و نوجوان",
+    "name_en": "",
+    "slug": "item-4",
+    "parent_id": 10090,
+    "root_id": 10087,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10095,
+    "name_fa": "ملودرام",
+    "name_en": "",
+    "slug": "item-5",
+    "parent_id": 10090,
+    "root_id": 10087,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10096,
+    "name_fa": "جنایی",
+    "name_en": "",
+    "slug": "item-6",
+    "parent_id": 10090,
+    "root_id": 10087,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10097,
+    "name_fa": "معناگرا",
+    "name_en": "",
+    "slug": "item-7",
+    "parent_id": 10090,
+    "root_id": 10087,
+    "sort_order": 6,
+    "group_key": ""
+  },
+  {
+    "id": 10098,
+    "name_fa": "فیلم کوتاه",
+    "name_en": "",
+    "slug": "short-film",
+    "parent_id": 10089,
+    "root_id": 10087,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10099,
+    "name_fa": "مستند",
+    "name_en": "",
+    "slug": "documentary",
+    "parent_id": 10089,
+    "root_id": 10087,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10100,
+    "name_fa": "شاعرانه",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10099,
+    "root_id": 10087,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10101,
+    "name_fa": "توضیحی",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10099,
+    "root_id": 10087,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10102,
+    "name_fa": "انعکاسی",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10099,
+    "root_id": 10087,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10103,
+    "name_fa": "مشاهده‌ای",
+    "name_en": "",
+    "slug": "item-4",
+    "parent_id": 10099,
+    "root_id": 10087,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10104,
+    "name_fa": "اجرایی",
+    "name_en": "",
+    "slug": "item-5",
+    "parent_id": 10099,
+    "root_id": 10087,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10105,
+    "name_fa": "انیمیشن",
+    "name_en": "",
+    "slug": "animation",
+    "parent_id": 10089,
+    "root_id": 10087,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10106,
+    "name_fa": "تله‌تئاتر",
+    "name_en": "",
+    "slug": "tele-theatre",
+    "parent_id": 10089,
+    "root_id": 10087,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10107,
+    "name_fa": "سریال",
+    "name_en": "",
+    "slug": "series",
+    "parent_id": 10088,
+    "root_id": 10087,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10108,
+    "name_fa": "تلویزیون",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10107,
+    "root_id": 10087,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10109,
+    "name_fa": "پلتفرم",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10107,
+    "root_id": 10087,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10110,
+    "name_fa": "تئاتر",
+    "name_en": "",
+    "slug": "theatre",
+    "parent_id": 10088,
+    "root_id": 10087,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10111,
+    "name_fa": "اکسپرسیونیسم",
+    "name_en": "Expressionism",
+    "slug": "item-1",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10112,
+    "name_fa": "پوچی یا ابزورد",
+    "name_en": "Absurd",
+    "slug": "item-2",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10113,
+    "name_fa": "دادائیسم",
+    "name_en": "Dadaism",
+    "slug": "item-3",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10114,
+    "name_fa": "رمانتیسم",
+    "name_en": "Romanticism",
+    "slug": "item-4",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10115,
+    "name_fa": "رئالیسم",
+    "name_en": "Realism",
+    "slug": "item-5",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10116,
+    "name_fa": "سمبولیسم",
+    "name_en": "Symbolism",
+    "slug": "item-6",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10117,
+    "name_fa": "سوررئالیسم",
+    "name_en": "Surrealism",
+    "slug": "item-7",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 6,
+    "group_key": ""
+  },
+  {
+    "id": 10118,
+    "name_fa": "امپرسیونیسم",
+    "name_en": "Impressionism",
+    "slug": "item-8",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 7,
+    "group_key": ""
+  },
+  {
+    "id": 10119,
+    "name_fa": "فرمالیسم",
+    "name_en": "Formalism",
+    "slug": "item-9",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 8,
+    "group_key": ""
+  },
+  {
+    "id": 10120,
+    "name_fa": "اپیک یا روایی",
+    "name_en": "Epic Theatre",
+    "slug": "item-10",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 9,
+    "group_key": ""
+  },
+  {
+    "id": 10121,
+    "name_fa": "ناتورالیسم",
+    "name_en": "Naturalism",
+    "slug": "item-11",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 10,
+    "group_key": ""
+  },
+  {
+    "id": 10122,
+    "name_fa": "مدرنیسم",
+    "name_en": "Modernism",
+    "slug": "item-12",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 11,
+    "group_key": ""
+  },
+  {
+    "id": 10123,
+    "name_fa": "کمدی کلاسیک",
+    "name_en": "",
+    "slug": "item-13",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 12,
+    "group_key": ""
+  },
+  {
+    "id": 10124,
+    "name_fa": "کمدی رمانتیک",
+    "name_en": "",
+    "slug": "item-14",
+    "parent_id": 10110,
+    "root_id": 10087,
+    "sort_order": 13,
+    "group_key": ""
+  },
+  {
+    "id": 10125,
+    "name_fa": "تبلیغاتی",
+    "name_en": "",
+    "slug": "advertising",
+    "parent_id": 10088,
+    "root_id": 10087,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10126,
+    "name_fa": "تیزر",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10125,
+    "root_id": 10087,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10127,
+    "name_fa": "انیمیشن",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10125,
+    "root_id": 10087,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10128,
+    "name_fa": "موشن گرافیک",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10125,
+    "root_id": 10087,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10129,
+    "name_fa": "رئالیتی شو",
+    "name_en": "Reality Show",
+    "slug": "reality-show",
+    "parent_id": 10088,
+    "root_id": 10087,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10130,
+    "name_fa": "کارگردان هنری",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10129,
+    "root_id": 10087,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10131,
+    "name_fa": "کارگردان تلویزیونی",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10129,
+    "root_id": 10087,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10132,
+    "name_fa": "دستیار اول کارگردان",
+    "name_en": "",
+    "slug": "first-assistant",
+    "parent_id": 10087,
+    "root_id": 10087,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10133,
+    "name_fa": "دستیار دوم کارگردان",
+    "name_en": "",
+    "slug": "second-assistant",
+    "parent_id": 10087,
+    "root_id": 10087,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10134,
+    "name_fa": "منشی صحنه",
+    "name_en": "",
+    "slug": "script-supervisor",
+    "parent_id": 10087,
+    "root_id": 10087,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10135,
+    "name_fa": "برنامه‌ریز",
+    "name_en": "",
+    "slug": "scheduler",
+    "parent_id": 10087,
+    "root_id": 10087,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10136,
+    "name_fa": "تیم تهیه و تولید",
+    "name_en": "Production Department",
+    "slug": "production",
+    "parent_id": null,
+    "root_id": 10136,
+    "sort_order": 2,
+    "group_key": "production"
+  },
+  {
+    "id": 10137,
+    "name_fa": "تهیه‌کننده",
+    "name_en": "Producer",
+    "slug": "producer",
+    "parent_id": 10136,
+    "root_id": 10136,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10138,
+    "name_fa": "تهیه‌کننده سینمایی",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10137,
+    "root_id": 10136,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10139,
+    "name_fa": "تهیه‌کننده تلویزیونی",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10137,
+    "root_id": 10136,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10140,
+    "name_fa": "تهیه‌کننده تئاتر",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10137,
+    "root_id": 10136,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10141,
+    "name_fa": "تهیه‌کننده فیلم کوتاه",
+    "name_en": "",
+    "slug": "item-4",
+    "parent_id": 10137,
+    "root_id": 10136,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10142,
+    "name_fa": "تهیه‌کننده پلتفرم",
+    "name_en": "",
+    "slug": "item-5",
+    "parent_id": 10137,
+    "root_id": 10136,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10143,
+    "name_fa": "تهیه‌کننده رئالیتی شو",
+    "name_en": "",
+    "slug": "item-6",
+    "parent_id": 10137,
+    "root_id": 10136,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10144,
+    "name_fa": "سرمایه‌گذار",
+    "name_en": "Investor",
+    "slug": "investor",
+    "parent_id": 10136,
+    "root_id": 10136,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10145,
+    "name_fa": "شرکت‌های سرمایه‌گذار",
+    "name_en": "Investment Companies",
+    "slug": "investment-companies",
+    "parent_id": 10136,
+    "root_id": 10136,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10146,
+    "name_fa": "مدیر تولید",
+    "name_en": "Production Manager",
+    "slug": "production-manager",
+    "parent_id": 10136,
+    "root_id": 10136,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10147,
+    "name_fa": "مدیر مالی",
+    "name_en": "",
+    "slug": "item-1",
+    "parent_id": 10146,
+    "root_id": 10136,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10148,
+    "name_fa": "مدیر پخش داخلی",
+    "name_en": "",
+    "slug": "item-2",
+    "parent_id": 10146,
+    "root_id": 10136,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10149,
+    "name_fa": "مدیر پخش بین‌المللی",
+    "name_en": "",
+    "slug": "item-3",
+    "parent_id": 10146,
+    "root_id": 10136,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10150,
+    "name_fa": "مجری طرح",
+    "name_en": "",
+    "slug": "executive-producer",
+    "parent_id": 10136,
+    "root_id": 10136,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10151,
+    "name_fa": "دستیار و جانشین",
+    "name_en": "",
+    "slug": "assistant",
+    "parent_id": 10136,
+    "root_id": 10136,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10152,
+    "name_fa": "تدارکات",
+    "name_en": "",
+    "slug": "logistics",
+    "parent_id": 10136,
+    "root_id": 10136,
+    "sort_order": 6,
+    "group_key": ""
+  },
+  {
+    "id": 10153,
+    "name_fa": "حمل‌ونقل",
+    "name_en": "",
+    "slug": "transport",
+    "parent_id": 10136,
+    "root_id": 10136,
+    "sort_order": 7,
+    "group_key": ""
+  },
+  {
+    "id": 10154,
+    "name_fa": "بازیگر",
+    "name_en": "Actor & Performer",
+    "slug": "acting",
+    "parent_id": null,
+    "root_id": 10154,
+    "sort_order": 3,
+    "group_key": "acting"
+  },
+  {
+    "id": 10155,
+    "name_fa": "صداپیشه",
+    "name_en": "",
+    "slug": "voice-actor",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 0,
+    "group_key": ""
+  },
+  {
+    "id": 10156,
+    "name_fa": "بازیگر سینما",
+    "name_en": "",
+    "slug": "film-actor",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 1,
+    "group_key": ""
+  },
+  {
+    "id": 10157,
+    "name_fa": "بازیگر تئاتر",
+    "name_en": "",
+    "slug": "theatre-actor",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 2,
+    "group_key": ""
+  },
+  {
+    "id": 10158,
+    "name_fa": "بازیگر سریال",
+    "name_en": "",
+    "slug": "series-actor",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 3,
+    "group_key": ""
+  },
+  {
+    "id": 10159,
+    "name_fa": "مجری بازیگر",
+    "name_en": "",
+    "slug": "presenter-actor",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 4,
+    "group_key": ""
+  },
+  {
+    "id": 10160,
+    "name_fa": "بازیگر کودک",
+    "name_en": "",
+    "slug": "child-actor",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 5,
+    "group_key": ""
+  },
+  {
+    "id": 10161,
+    "name_fa": "بازیگر نوجوان",
+    "name_en": "",
+    "slug": "teen-actor",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 6,
+    "group_key": ""
+  },
+  {
+    "id": 10162,
+    "name_fa": "بازیگر تبلیغاتی",
+    "name_en": "",
+    "slug": "advertising-actor",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 7,
+    "group_key": ""
+  },
+  {
+    "id": 10163,
+    "name_fa": "هنرور",
+    "name_en": "",
+    "slug": "extra",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 8,
+    "group_key": ""
+  },
+  {
+    "id": 10164,
+    "name_fa": "مدل",
+    "name_en": "",
+    "slug": "model",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 9,
+    "group_key": ""
+  },
+  {
+    "id": 10165,
+    "name_fa": "پرفورمر",
+    "name_en": "Performer",
+    "slug": "performer",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 10,
+    "group_key": ""
+  },
+  {
+    "id": 10166,
+    "name_fa": "بدلکار",
+    "name_en": "Stunt Performer",
+    "slug": "stunt-performer",
+    "parent_id": 10154,
+    "root_id": 10154,
+    "sort_order": 11,
+    "group_key": ""
+  }
+]

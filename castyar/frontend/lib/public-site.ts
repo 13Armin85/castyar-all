@@ -87,7 +87,12 @@ export interface SiteSpecialty {
 }
 export interface SiteTalent {
   availabilityKnown?: boolean;
-  importedProfile?: { profileType: string; entity: string; organization: string; specialty: string } | null;
+  importedProfile?: {
+    profileType: string;
+    entity: string;
+    organization: string;
+    specialty: string;
+  } | null;
   profile: SiteTalentProfile;
   displayRole?: string;
   displayGroup?: string;
@@ -154,6 +159,8 @@ export interface SiteTalent {
   }[];
 }
 export interface SiteTalentProfile {
+  directingStyle?: string | null;
+  workLinks?: { title: string; url: string }[] | null;
   specialtyId: number;
   group: string;
   groupName: string;

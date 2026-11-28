@@ -1,4 +1,5 @@
 "use client";
+import { validWorkURL } from "@/lib/specialty-taxonomy";
 import Link from "next/link";
 import { request } from "@/lib/api";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
@@ -509,7 +510,12 @@ export function ReferenceProfile({
               هنرمندان
             </Link>
             <Icon name="chevron-left" />
-            <Link prefetch={false} href={s.group === "general" ? "/talents" : "/talents?group=" + s.group}>
+            <Link
+              prefetch={false}
+              href={
+                s.group === "general" ? "/talents" : "/talents?group=" + s.group
+              }
+            >
               {g?.name}
             </Link>
           </div>
@@ -527,7 +533,10 @@ export function ReferenceProfile({
                 {v.labels.available}
               </span>
             ) : (
-              !beginner && (!t.importedProfile || t.availabilityKnown) && <span className="chip">{v.labels.busy}</span>
+              !beginner &&
+              (!t.importedProfile || t.availabilityKnown) && (
+                <span className="chip">{v.labels.busy}</span>
+              )
             )}
           </div>
           <h1>{t.name}</h1>
@@ -608,6 +617,40 @@ export function ReferenceProfile({
             </h3>
             <p className="txt">{bio}</p>
           </section>
+          {v.directingStyle && (
+            <section className="card box reveal">
+              <h3>
+                <Icon name="clapperboard" />
+                سبک و رویکرد کارگردانی
+              </h3>
+              <p className="txt" style={{ whiteSpace: "pre-wrap" }}>
+                {v.directingStyle}
+              </p>
+            </section>
+          )}
+          {!!v.workLinks?.length && (
+            <section className="card box reveal">
+              <h3>
+                <Icon name="link" />
+                لینک نمونه‌کار و سایر لینک‌ها
+              </h3>
+              <div className="profile-work-links">
+                {v.workLinks
+                  .filter((l) => validWorkURL(l.url))
+                  .map((l) => (
+                    <a
+                      key={l.url}
+                      href={l.url}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                    >
+                      <Icon name="arrow-up-left" />
+                      {l.title || l.url}
+                    </a>
+                  ))}
+              </div>
+            </section>
+          )}
           <ProfileImages key={s.id} profile={v} />
           {v.reels.map((reel) => (
             <ProfileReel

@@ -109,7 +109,7 @@ func (a *Application) siteTalents(ctx context.Context, r *http.Request, producer
 	}
 	q := r.URL.Query()
 	group := siteGroupID(q.Get("group"))
-	if group != "" && catalog.FindGroup(group) == nil {
+	if group != "" && group != "genres" && catalog.FindGroup(group) == nil {
 		return out, errors.New("گروه شغلی نامعتبر است")
 	}
 	if !oneOf(q.Get("gender"), "", "male", "female") || !oneOf(q.Get("age"), "", "child", "teen", "young", "middle", "senior") || !oneOf(q.Get("experience"), "", "interested", "experienced") || !oneOf(q.Get("plan"), "", "free", "silver", "gold") {
@@ -140,7 +140,7 @@ func (a *Application) siteTalents(ctx context.Context, r *http.Request, producer
 	if ageMin > ageMax {
 		return out, errors.New("age: invalid")
 	}
-	where := siteTalentWhere + ` AND ($2='' OR (COALESCE(NULLIF(v.display_name,''),pa.first_name||' '||pa.last_name)||' '||v.headline||' '||v.specialty_text||' '||v.profile_type) ILIKE '%'||$2||'%') AND ($3='' OR castyar_city_key(pa.city)=castyar_city_key($3)) AND ($4='' OR pa.gender=$4) AND ($5='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.group_key=$5 AND s.status='submitted' AND s.review_status='active' AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')))) AND ($6='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active' AND s.experience=$6)) AND ($7='' OR castyar_effective_plan(p.plan,p.plan_expires_at)=$7) AND ($8::boolean=false OR v.available) AND ($9::boolean=false OR ($1::integer-pa.birth_year BETWEEN $10 AND $11))`
+	where := siteTalentWhere + ` AND ($2='' OR (COALESCE(NULLIF(v.display_name,''),pa.first_name||' '||pa.last_name)||' '||v.headline||' '||v.specialty_text||' '||v.profile_type) ILIKE '%'||$2||'%') AND ($3='' OR castyar_city_key(pa.city)=castyar_city_key($3)) AND ($4='' OR pa.gender=$4) AND ($5='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND (s.group_key=$5 OR EXISTS(SELECT 1 FROM specialty_category_links link JOIN specialty_categories cat ON cat.id=link.category_id JOIN specialty_categories root ON root.id=cat.root_id WHERE link.specialty_id=s.id AND cat.is_active AND root.is_active AND root.group_key=$5)) AND s.status='submitted' AND s.review_status='active' AND (castyar_effective_plan(p.plan,p.plan_expires_at) IN('silver','gold') OR s.id=(SELECT min(id) FROM specialties WHERE profile_id=p.id AND status='submitted' AND review_status='active')))) AND ($6='' OR EXISTS(SELECT 1 FROM specialties s WHERE s.profile_id=p.id AND s.status='submitted' AND s.review_status='active' AND s.experience=$6)) AND ($7='' OR castyar_effective_plan(p.plan,p.plan_expires_at)=$7) AND ($8::boolean=false OR v.available) AND ($9::boolean=false OR ($1::integer-pa.birth_year BETWEEN $10 AND $11))`
 	if q.Get("verified") == "true" {
 		where += ` AND (EXISTS(SELECT 1 FROM profile_identity_verifications iv JOIN profile_details pd ON pd.profile_id=iv.profile_id WHERE iv.profile_id=p.id AND iv.national_id=pd.national_id AND iv.phone=v.contact_phone) OR EXISTS(SELECT 1 FROM profile_import_records ir WHERE ir.profile_id=p.id AND ir.legacy_blue_badge))`
 	}
@@ -222,6 +222,10 @@ func (a *Application) publicTalent(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, specialty := range specs {
 		addPublicCatalogFields(specialty)
+		if err := a.addPublicTaxonomy(r.Context(), specialty, r.URL.Query().Get("group")); err != nil {
+			a.failure(w, err)
+			return
+		}
 	}
 	item["specialties"] = specs
 	importedProfileSummary(item)

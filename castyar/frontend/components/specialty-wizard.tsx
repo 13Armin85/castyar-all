@@ -1,113 +1,91 @@
-"use client";
+﻿"use client";
 import { useState } from "react";
 import { useApp } from "./app-provider";
 import { Dialog } from "./dialog";
 import { Icon } from "./icon";
-import { TypePicker, TypeFields, GroupSchema } from "./catalog-fields";
+import { SpecialtyCategoryPicker } from "./specialty-category-picker";
 import { request } from "@/lib/api";
 import { fa } from "@/lib/content";
-import { toggle } from "./profile-fields";
 import {
-  cleanCatalogProfile,
-  emptyCatalogProfile,
-  fieldsOf,
-  isMediaField,
-  missingRequired,
-  type CatalogProfile,
-} from "@/lib/catalog";
+  emptyTaxonomy,
+  validWorkURL,
+  categoryPath,
+  type SpecialtyTaxonomy,
+} from "@/lib/specialty-taxonomy";
 import { normaliseSpecialty, type Specialty } from "@/lib/types";
 
 const STEPS = [
-  "گروه و عنوان شغلی",
-  "اطلاعات تخصص",
-  "ویژگی‌ها و مهارت‌ها",
-  "فایل‌ها و ثبت نهایی",
+  "دسته‌بندی و تخصص",
+  "بیوگرافی و رویکرد",
+  "پورتفولیو و افتخارات",
+  "لینک‌ها و ثبت نهایی",
 ];
-
 export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
   const app = useApp(),
     [busy, setBusy] = useState(false);
-  const d = app.specialtyEditor,
-    catalog = app.catalog;
-  if (!d || !catalog) return null;
-  const group = catalog.groups.find((g) => g.id === d.group),
-    type = catalog.types.find((t) => t.slug === group?.profile_type_slug),
-    answers = d.catalog || emptyCatalogProfile(),
-    hasMedia = fieldsOf(type, answers.subtypeIds).some(isMediaField),
-    steps = hasMedia ? STEPS : STEPS.slice(0, 3),
-    step = hasMedia ? d.step : Math.min(d.step, 3),
-    isFinal = step === steps.length,
-    editing = app.specialties.some((s) => s.id === d.id),
-    free = app.entitlements.id === "free",
-    working = busy || app.catalogUploads > 0,
-    missing = missingRequired(catalog, answers),
-    stageMissing = missing.filter((f) =>
-      step === 2 ? !isMediaField(f) : true,
-    ),
-    ready =
-      !working &&
-      !!group &&
-      !!type &&
-      answers.typeId === type.id &&
-      !!d.roles.length &&
-      (!free || d.roles.length === 1) &&
-      (step === 1 || (step === 3 && !isFinal) || !stageMissing.length);
+  const d = app.specialtyEditor;
+  if (!d) return null;
+  const answers = d.taxonomy || emptyTaxonomy(),
+    step = Math.max(1, Math.min(4, d.step)),
+    isFinal = step === 4;
+  const editing = app.specialties.some((s) => s.id === d.id);
+  const linkError = answers.workLinks.some((l) => !validWorkURL(l.url.trim()))
+    ? "لینک کامل با http یا https وارد کنید، یا ردیف خالی را حذف کنید."
+    : new Set(answers.workLinks.map((l) => l.url.trim())).size !==
+        answers.workLinks.length
+      ? "لینک تکراری را حذف کنید."
+      : "";
+  const ready =
+    !busy && answers.categoryIds.length > 0 && (!isFinal || !linkError);
   function patch(update: Partial<Specialty>) {
     app.setSpecialtyEditor((prev) =>
       prev ? { ...prev, ...update, saved: false } : prev,
     );
   }
-  function patchCatalog(
-    update:
-      | Partial<CatalogProfile>
-      | ((prev: CatalogProfile) => Partial<CatalogProfile>),
-  ) {
-    app.setSpecialtyEditor((prev) => {
-      if (!prev) return prev;
-      const current = prev.catalog || emptyCatalogProfile();
-      return {
-        ...prev,
-        saved: false,
-        catalog: {
-          ...current,
-          ...(typeof update === "function" ? update(current) : update),
-        },
-      };
-    });
+  function patchTaxonomy(update: Partial<SpecialtyTaxonomy>) {
+    app.setSpecialtyEditor((prev) =>
+      prev
+        ? {
+            ...prev,
+            saved: false,
+            taxonomy: { ...(prev.taxonomy || emptyTaxonomy()), ...update },
+          }
+        : prev,
+    );
   }
   function close() {
-    if (working) return;
+    if (busy) return;
     if (!editing) app.setSpecialtyDraft(d);
     onClose();
   }
   async function next() {
     if (!ready || !d) return;
-    const submit = isFinal;
     setBusy(true);
     const snapshot = {
       ...d,
-      catalog: cleanCatalogProfile(catalog, {
+      taxonomy: {
         ...answers,
-        groupId: d.group,
-        jobs: d.roles,
-        filters: d.filters,
-      }),
-      step: submit ? 4 : step + 1,
-      actor: { ...d.actor, avatar: "", gallery: [], awards: [], nid: "" },
+        workLinks: answers.workLinks.map((l) => ({
+          title: l.title.trim(),
+          url: l.url.trim(),
+        })),
+      },
+      step: isFinal ? 4 : step + 1,
     };
     try {
+      // Submitted specialties are saved atomically after the final step.
       const saved =
-        submit || d.status !== "submitted"
+        isFinal || (d.status !== "submitted" && !linkError)
           ? normaliseSpecialty(
               await request<Specialty>(
                 "/specialties" +
                   (d.id ? "/" + d.id : "") +
-                  (submit ? "?submit=true" : ""),
+                  (isFinal ? "?submit=true" : ""),
                 { method: d.id ? "PUT" : "POST", body: snapshot },
               ),
             )
-          : { ...snapshot, saved: true };
-      if (submit) {
+          : snapshot;
+      if (isFinal) {
         app.rememberSpecialty(saved);
         app.toast("تخصص شما برای بررسی ثبت شد.", "circle-check-big");
         onClose();
@@ -122,12 +100,33 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
       setBusy(false);
     }
   }
+  function textField(
+    key: "artisticBio" | "directingStyle" | "portfolio" | "awards",
+    label: string,
+  ) {
+    return (
+      <label className="field full" key={key}>
+        <span>{label}</span>
+        <textarea
+          id={`specialty-${key}`}
+          className="textarea"
+          rows={6}
+          maxLength={20000}
+          value={answers[key]}
+          onChange={(e) => patchTaxonomy({ [key]: e.target.value })}
+        />
+        <small>
+          {fa(answers[key].length)} از {fa(20000)} حرف
+        </small>
+      </label>
+    );
+  }
   return (
     <Dialog
       id="skillSheet"
       open
       onClose={close}
-      busy={working}
+      busy={busy}
       as="section"
       step={step}
       wrapClass="skill-sheet-wrap"
@@ -147,7 +146,7 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
               {editing ? "ویرایش تخصص" : "ثبت تخصص یا علاقمندی"}
             </h2>
             <p id="skillSheetDescription">
-              اطلاعات تخصص خود را در {fa(steps.length)} مرحله تکمیل کنید.
+              اطلاعات تخصص خود را در ۴ مرحله تکمیل کنید.
             </p>
           </div>
         </div>
@@ -156,18 +155,14 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
           className="icon-btn"
           data-close-skill=""
           aria-label="بستن ثبت تخصص"
-          disabled={working}
+          disabled={busy}
           onClick={close}
         >
           <Icon name="x" />
         </button>
       </header>
-      <ol
-        className="skill-stepper"
-        aria-label="مراحل ثبت تخصص"
-        style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
-      >
-        {steps.map((name, i) => (
+      <ol className="skill-stepper" aria-label="مراحل ثبت تخصص">
+        {STEPS.map((name, i) => (
           <li
             key={name}
             className={i + 1 === step ? "current" : i + 1 < step ? "done" : ""}
@@ -180,159 +175,119 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
           </li>
         ))}
       </ol>
-      <div id="skillBody" className="skill-sheet-body" inert={working}>
+      <div id="skillBody" className="skill-sheet-body" inert={busy}>
         <div className="wizard-stage-head">
           <div>
             <h3>{STEPS[step - 1]}</h3>
-            <p>{group?.label || "گروه کاری خود را انتخاب کنید."}</p>
+            <p>
+              {step === 1
+                ? "یک یا چند مسیر تخصصی را از دسته‌بندی‌ها انتخاب کنید."
+                : "اطلاعات این بخش اختیاری است."}
+            </p>
           </div>
-          <span className="wizard-stage-index">
-            مرحلهٔ {fa(step)} از {fa(steps.length)}
-          </span>
+          <span className="wizard-stage-index">مرحلهٔ {fa(step)} از ۴</span>
         </div>
         {step === 1 && (
-          <>
-            <div
-              className="job-group-grid"
-              role="radiogroup"
-              aria-label="گروه شغلی"
-            >
-              {catalog.groups.map((g) => (
-                <button
-                  type="button"
-                  className="job-group-card"
-                  key={g.id}
-                  role="radio"
-                  aria-checked={d.group === g.id}
-                  data-job-group={g.id}
-                  onClick={() => {
-                    if (d.group === g.id) return;
-                    const selectedType = catalog.types.find(
-                      (t) => t.slug === g.profile_type_slug,
-                    );
-                    const fields: Record<string, unknown> = {};
-                    for (const [key, value] of [
-                      ["first_name", app.account.first],
-                      ["last_name", app.account.last],
-                      [
-                        "display_name",
-                        (app.account.first + " " + app.account.last).trim(),
-                      ],
-                    ])
-                      if (
-                        value &&
-                        selectedType?.fields.some((f) => f.key === key)
-                      )
-                        fields[key] = value;
-                    patch({
-                      group: g.id,
-                      roles: [],
-                      filters: {},
-                      catalog: {
-                        ...emptyCatalogProfile(),
-                        typeId: selectedType?.id || 0,
-                        fields,
-                        groupId: g.id,
-                      },
-                    });
-                  }}
-                >
-                  <span className="job-group-icon" aria-hidden="true">
-                    {g.icon}
-                  </span>
-                  <b>{g.label}</b>
-                  <span className="job-radio" aria-hidden="true">
-                    {d.group === g.id && <Icon name="check" />}
-                  </span>
-                </button>
-              ))}
-            </div>
-            {group && (
-              <div className="job-roles" id="jobRoles">
-                <h3>عنوان‌های مرتبط با {group.label}</h3>
-                {free && <p>در پلن رایگان فقط یک عنوان شغلی را انتخاب کنید.</p>}
-                <div
-                  className="skill-tags"
-                  role={free ? "radiogroup" : "group"}
-                  aria-label="عنوان‌های شغلی"
-                >
-                  {group.jobs.map((role) => (
-                    <button
-                      type="button"
-                      key={role}
-                      className={`skill-tag ${d.roles.includes(role) ? "selected" : ""}`}
-                      role={free ? "radio" : undefined}
-                      aria-checked={free ? d.roles.includes(role) : undefined}
-                      aria-pressed={free ? undefined : d.roles.includes(role)}
-                      data-role-tag={role}
-                      onClick={() =>
-                        patch({ roles: free ? [role] : toggle(d.roles, role) })
-                      }
-                    >
-                      {role}
-                      <Icon name={d.roles.includes(role) ? "check" : "plus"} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
+          <SpecialtyCategoryPicker value={answers} onChange={patchTaxonomy} />
         )}
-        {step === 2 && type && (
-          <section className="wizard-section">
-            <div className="appearance-grid">
-              <div className="field full">
-                <h3>{type.name}</h3>
-              </div>
-              <TypePicker
-                hideType
-                wizard
-                catalog={{ ...catalog, types: [type] }}
-                value={answers}
-                onChange={patchCatalog}
-                idPrefix="specialty"
-              />
-              <TypeFields
-                wizard
-                catalog={catalog}
-                value={answers}
-                onChange={patchCatalog}
-                onBusy={app.trackUpload}
-                idPrefix="specialty"
-                media={false}
-                empty={<p>برای این نوع تخصص فیلد دیگری تعریف نشده است.</p>}
-              />
-            </div>
+        {step === 2 && (
+          <section className="wizard-section taxonomy-text-fields">
+            {textField("artisticBio", "بیوگرافی هنری")}
+            {textField("directingStyle", "سبک و رویکرد کارگردانی")}
           </section>
         )}
-        {step === 3 && group && (
-          <section className="wizard-section">
-            <GroupSchema
-              wizard
-              group={group}
-              filters={d.filters}
-              onChange={(filters) => patch({ filters })}
-            />
-            {!group.schema.length && (
-              <p>برای این گروه ویژگی دیگری تعریف نشده است؛ ادامه دهید.</p>
-            )}
+        {step === 3 && (
+          <section className="wizard-section taxonomy-text-fields">
+            {textField("portfolio", "پورتفولیو پروژه‌ها")}
+            {textField("awards", "جوایز و افتخارات")}
           </section>
         )}
         {step === 4 && (
-          <section className="wizard-section">
-            <div className="appearance-grid">
-              <TypeFields
-                wizard
-                catalog={catalog}
-                value={answers}
-                onChange={patchCatalog}
-                onBusy={app.trackUpload}
-                idPrefix="specialty"
-                media
-              />
-            </div>
-            <p className="sheet-lead">{d.roles.join("، ")}</p>
-          </section>
+          <>
+            <section className="wizard-section taxonomy-links">
+              <h3>لینک نمونه‌کار و سایر لینک‌ها</h3>
+              <p className="sheet-lead">
+                تا ۲۰ لینک برای نمونه‌کار، وب‌سایت یا صفحهٔ کاری خود اضافه کنید.
+              </p>
+              {answers.workLinks.map((link, i) => (
+                <div className="taxonomy-link-row" key={i}>
+                  <label className="field">
+                    <span>عنوان لینک {fa(i + 1)}</span>
+                    <input
+                      className="input"
+                      maxLength={200}
+                      value={link.title}
+                      placeholder="مثلاً نمونه‌کار فیلم کوتاه"
+                      onChange={(e) =>
+                        patchTaxonomy({
+                          workLinks: answers.workLinks.map((l, n) =>
+                            n === i ? { ...l, title: e.target.value } : l,
+                          ),
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    <span>آدرس لینک</span>
+                    <input
+                      className="input"
+                      dir="ltr"
+                      type="url"
+                      maxLength={2000}
+                      value={link.url}
+                      placeholder="https://…"
+                      aria-invalid={!validWorkURL(link.url.trim())}
+                      onChange={(e) =>
+                        patchTaxonomy({
+                          workLinks: answers.workLinks.map((l, n) =>
+                            n === i ? { ...l, url: e.target.value } : l,
+                          ),
+                        })
+                      }
+                    />
+                  </label>
+                  <button
+                    className="icon-btn"
+                    type="button"
+                    aria-label={`حذف لینک ${fa(i + 1)}`}
+                    onClick={() =>
+                      patchTaxonomy({
+                        workLinks: answers.workLinks.filter((_, n) => n !== i),
+                      })
+                    }
+                  >
+                    <Icon name="trash-2" />
+                  </button>
+                </div>
+              ))}
+              <button
+                className="btn"
+                type="button"
+                disabled={answers.workLinks.length >= 20}
+                onClick={() =>
+                  patchTaxonomy({
+                    workLinks: [...answers.workLinks, { title: "", url: "" }],
+                  })
+                }
+              >
+                <Icon name="plus" />
+                افزودن لینک
+              </button>
+              {linkError && (
+                <p className="taxonomy-error" role="alert">
+                  {linkError}
+                </p>
+              )}
+            </section>
+            <section className="wizard-section">
+              <h3>تخصص‌های انتخاب‌شده</h3>
+              <ul className="taxonomy-review">
+                {answers.categories.map((c) => (
+                  <li key={c.id}>{categoryPath(c)}</li>
+                ))}
+              </ul>
+            </section>
+          </>
         )}
       </div>
       <footer className="skill-sheet-footer">
@@ -342,10 +297,10 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
             className="btn btn-accent skill-next"
             id="skillNext"
             disabled={!ready}
-            aria-busy={working}
+            aria-busy={busy}
             onClick={() => void next()}
           >
-            {working ? (
+            {busy ? (
               "در حال ذخیره…"
             ) : isFinal ? (
               "تکمیل و ارسال"
@@ -361,18 +316,18 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
             className="btn"
             id="skillBack"
             hidden={step === 1}
-            disabled={working}
-            onClick={() => patch({ step: Math.max(1, step - 1) })}
+            disabled={busy}
+            onClick={() => patch({ step: step - 1 })}
           >
             <Icon name="arrow-right" />
             بازگشت
           </button>
         </div>
         <span className="skill-next-hint" role="status">
-          {app.catalogUploads
-            ? "تا پایان بارگذاری فایل‌ها صبر کنید."
-            : stageMissing.length && (step === 2 || isFinal)
-              ? `تکمیل «${stageMissing[0].label}» الزامی است.`
+          {!answers.categoryIds.length
+            ? "حداقل یک مسیر تخصصی اضافه کنید."
+            : isFinal && linkError
+              ? linkError
               : "انتخاب‌ها را تأیید و ادامه دهید."}
         </span>
       </footer>
