@@ -88,7 +88,7 @@ func TestTaxonomyDatabase(t *testing.T) {
 	if err = json.Unmarshal(taxonomySeedJSON, &seed); err != nil {
 		t.Fatal(err)
 	}
-	if len(seed) != 166 || len(all) != len(seed) {
+	if len(seed) != 166 || len(all) != len(seed)+19 {
 		t.Fatal("missing or extra source categories", len(seed), len(all))
 	}
 	byID := map[int64]*SpecialtyCategory{}
@@ -104,7 +104,7 @@ func TestTaxonomyDatabase(t *testing.T) {
 			t.Fatal("confirmed category inactive", c)
 		}
 	}
-	if roots != 4 {
+	if roots != 6 {
 		t.Fatal("wrong roots", roots)
 	}
 	for _, s := range seed {
@@ -125,6 +125,62 @@ func TestTaxonomyDatabase(t *testing.T) {
 			t.Fatal("missing source path", p)
 		}
 	}
+	directingRoot := byPath["گروه کارگردانی"]
+	directChildren := 0
+	for _, c := range all {
+		if c.ParentID != nil && *c.ParentID == directingRoot.ID {
+			directChildren++
+		}
+	}
+	if directChildren != 7 {
+		t.Fatal("unexpected directing roles", directChildren)
+	}
+	for _, name := range []string{"عکاس پشت صحنه", "بازیگردان"} {
+		c := byPath["گروه کارگردانی/"+name]
+		if c == nil || c.ParentID == nil || *c.ParentID != directingRoot.ID || c.Group != "directing" || len(c.Path) != 2 {
+			t.Fatal("new role has wrong parent", name, c)
+		}
+		for _, other := range all {
+			if other.ParentID != nil && *other.ParentID == c.ID {
+				t.Fatal("new role unexpectedly has children", name)
+			}
+		}
+	}
+	newGroups := []struct {
+		name, group string
+		children    []string
+	}{
+		{"گروه تصویربرداری", "cinematography", []string{"مدیر فیلم برداری", "اپراتور دوربین", "فکوس پولر", "مدیر نورپردازی", "کی گریپ", "دالی گریپ", "گریپ"}},
+		{"گروه نویسندگی", "writing", []string{"فیلم نامه نویس", "نمایشنامه نویس", "نویسنده تیزر تبلیغاتی و سوشال مدیا", "بازنویس و ادیت", "دیالوگ نویس", "طراح اولیه پژوهشگر"}},
+	}
+	for _, group := range newGroups {
+		root := byPath[group.name]
+		if root == nil || root.ParentID != nil || root.Group != group.group || root.RootID != root.ID {
+			t.Fatal("new peer group missing", group.name)
+		}
+		var children []*SpecialtyCategory
+		for _, c := range all {
+			if c.ParentID != nil && *c.ParentID == root.ID {
+				children = append(children, c)
+			}
+		}
+		if len(children) != len(group.children) {
+			t.Fatal("incorrect new group children", group.name, children)
+		}
+		for i, name := range group.children {
+			c := children[i]
+			if c.NameFa != name || c.SortOrder != i || c.RootID != root.ID || c.Group != group.group || len(c.Path) != 2 {
+				t.Fatal("new role parent, order or label mismatch", name, c)
+			}
+		}
+	}
+	lighting := byPath["گروه تصویربرداری/مدیر نورپردازی"]
+	for i, name := range []string{"دستیار اول نور", "دستیار فنی نور"} {
+		c := byPath["گروه تصویربرداری/مدیر نورپردازی/"+name]
+		if c == nil || c.ParentID == nil || *c.ParentID != lighting.ID || c.SortOrder != i || c.Group != "cinematography" || len(c.Path) != 3 {
+			t.Fatal("lighting assistant hierarchy mismatch", name, c)
+		}
+	}
 	// Replay the actual seed statements, proving stable identities and no duplication.
 	migration, err := os.ReadFile("../../migrations/00020_specialty_taxonomy.sql")
 	if err != nil {
@@ -135,6 +191,17 @@ func TestTaxonomyDatabase(t *testing.T) {
 			exec(line)
 		}
 	}
+	additional, err := os.ReadFile("../../migrations/00021_directing_additional_roles.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	up := strings.Split(strings.Split(string(additional), "-- +goose Down")[0], "INSERT INTO specialty_categories")[1]
+	exec("INSERT INTO specialty_categories" + up)
+	newGroupMigration, err := os.ReadFile("../../migrations/00022_cinematography_and_writing_groups.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(strings.Split(string(newGroupMigration), "-- +goose Down")[0])
 	replay, err := readSpecialtyCategories(ctx, db)
 	if err != nil || !reflect.DeepEqual(all, replay) {
 		t.Fatal("non-idempotent seed", err)
@@ -160,7 +227,7 @@ func TestTaxonomyDatabase(t *testing.T) {
 	}
 	var rootDTO []SpecialtyCategory
 	_ = json.Unmarshal(w.Body.Bytes(), &rootDTO)
-	if len(rootDTO) != 4 {
+	if len(rootDTO) != 6 {
 		t.Fatal("roots API")
 	}
 	theatre := byPath["گروه کارگردانی/کارگردان/تئاتر"]
@@ -206,6 +273,25 @@ func TestTaxonomyDatabase(t *testing.T) {
 	other, err := app.ensureProfile(ctx, &pb.User{Id: uuid.NewString(), FirstName: "Other"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Both new groups save and reload through the same server-owned taxonomy.
+	for _, selectedPath := range []string{"گروه تصویربرداری/مدیر نورپردازی/دستیار اول نور", "گروه نویسندگی/فیلم نامه نویس"} {
+		newOwner, e := app.ensureProfile(ctx, &pb.User{Id: uuid.NewString(), FirstName: "New group"})
+		if e != nil {
+			t.Fatal(e)
+		}
+		chosen := byPath[selectedPath]
+		selection := Specialty{Step: 2, Taxonomy: &SpecialtyTaxonomy{CategoryIDs: []int64{chosen.ID}}}
+		w = call(app.saveSpecialty, "POST", "/?submit=true", selection, newOwner)
+		var savedSelection Specialty
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &savedSelection) != nil || savedSelection.Group != chosen.Group || savedSelection.Taxonomy == nil || len(savedSelection.Taxonomy.Categories) != 1 || savedSelection.Taxonomy.Categories[0].ID != chosen.ID {
+			t.Fatal("new group selection failed", selectedPath, w.Code, w.Body.String())
+		}
+		w = call(app.listSpecialties, "GET", "/", nil, newOwner)
+		var reloaded []Specialty
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &reloaded) != nil || len(reloaded) != 1 || !reflect.DeepEqual(reloaded[0].Taxonomy, savedSelection.Taxonomy) {
+			t.Fatal("new group reload failed", selectedPath, w.Body.String())
+		}
 	}
 	payload := Specialty{Step: 2, Taxonomy: &SpecialtyTaxonomy{CategoryIDs: []int64{poetic.ID, byPath["بازیگر/بازیگر کودک"].ID}, ArtisticBio: "زندگی هنری", DirectingStyle: "رویکرد", Portfolio: "پروژه‌ها", Awards: "افتخارات", WorkLinks: []WorkLink{{Title: "اثر", URL: "https://example.com/work"}}}}
 
