@@ -319,12 +319,16 @@ func (a *Application) publicSiteConfig(w http.ResponseWriter, r *http.Request) {
 		groups = append(groups, map[string]any{"id": g.ID, "name": display["name"], "icon": display["icon"], "count": counts[g.ID], "roles": g.Jobs})
 	}
 	design["profileGates"] = siteProfileGates()
-	priceData, err := json.Marshal(design["PLAN_DATA"])
-	if err != nil {
+	// Parse monetary values from their original JSON, without a float64
+	// round-trip through the presentation map.
+	var offerSource struct {
+		Plans json.RawMessage `json:"PLAN_DATA"`
+	}
+	if err = json.Unmarshal(raw, &offerSource); err != nil {
 		a.failure(w, err)
 		return
 	}
-	plans, err := membership.ParseOffers(priceData)
+	plans, err := membership.ParseOffers(offerSource.Plans)
 	if err != nil {
 		a.failure(w, err)
 		return

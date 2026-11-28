@@ -71,6 +71,17 @@ func TestMembershipDatabaseAuthority(t *testing.T) {
 	if profileMaps(cfg["plans"])[1]["discountPercent"] != float64(50) {
 		t.Fatal("public and dashboard prices diverged")
 	}
+	for _, invalidPrice := range []string{"0.5", "9007199254740990.5", "1000000.00000000000001"} {
+		if _, e = db.Exec(ctx, `UPDATE site_settings SET data=jsonb_set(data,'{PLAN_DATA,1,price}',$1::jsonb) WHERE key='public_design'`, invalidPrice); e != nil {
+			t.Fatal(e)
+		}
+		read(503)
+		w = httptest.NewRecorder()
+		app.publicSiteConfig(w, httptest.NewRequest("GET", "/public/config", nil))
+		if w.Code != 503 {
+			t.Fatal("fractional price rounded into a valid quote", invalidPrice, w.Code)
+		}
+	}
 	if _, e = db.Exec(ctx, `UPDATE site_settings SET data=jsonb_set(data,'{PLAN_DATA}','{"invalid":"private-operational-value"}') WHERE key='public_design'`); e != nil {
 		t.Fatal(e)
 	}
