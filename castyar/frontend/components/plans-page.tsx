@@ -81,6 +81,11 @@ export function PlansPage() {
       <div className="plans-grid">
         {plans.map((p, i) => {
           const isCurrent = p.key === current,
+            hasDiscount =
+              Number.isFinite(p.old) &&
+              Number.isFinite(p.price) &&
+              p.price >= 0 &&
+              p.old > p.price,
             lower = i < order,
             previous = expired && p.key === app.me?.previousPlan,
             rec = p.key === "silver" && current !== "gold" && !previous;
@@ -113,7 +118,7 @@ export function PlansPage() {
               </div>
               <div className="plan-price">
                 <div className="plan-old">
-                  {p.price ? (
+                  {hasDiscount ? (
                     <>
                       <s>{toman(p.old)}</s>
                       <span className="plan-off">
