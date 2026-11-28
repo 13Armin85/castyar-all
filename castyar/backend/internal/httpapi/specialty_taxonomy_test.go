@@ -208,6 +208,39 @@ func TestTaxonomyDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	payload := Specialty{Step: 2, Taxonomy: &SpecialtyTaxonomy{CategoryIDs: []int64{poetic.ID, byPath["بازیگر/بازیگر کودک"].ID}, ArtisticBio: "زندگی هنری", DirectingStyle: "رویکرد", Portfolio: "پروژه‌ها", Awards: "افتخارات", WorkLinks: []WorkLink{{Title: "اثر", URL: "https://example.com/work"}}}}
+
+	// A free or expired account may select exactly one path, even in a draft.
+	for _, submit := range []string{"", "?submit=true"} {
+		w = call(app.saveSpecialty, "POST", "/"+submit, payload, owner)
+		if w.Code != 403 {
+			t.Fatal("free multi-root category bypass", w.Code, w.Body.String())
+		}
+		sameRoot := Specialty{Step: 2, Taxonomy: &SpecialtyTaxonomy{CategoryIDs: []int64{poetic.ID, theatre.ID}}}
+		w = call(app.saveSpecialty, "POST", "/"+submit, sameRoot, owner)
+		if w.Code != 403 {
+			t.Fatal("free multiple children bypass", w.Code, w.Body.String())
+		}
+	}
+	single := Specialty{Step: 2, Taxonomy: &SpecialtyTaxonomy{CategoryIDs: []int64{poetic.ID}}}
+	w = call(app.saveSpecialty, "POST", "/?submit=true", single, other)
+	if w.Code != 200 {
+		t.Fatal("free single deep path rejected", w.Code, w.Body.String())
+	}
+	var freeSaved Specialty
+	if err = json.Unmarshal(w.Body.Bytes(), &freeSaved); err != nil {
+		t.Fatal(err)
+	}
+	exec(`UPDATE profiles SET plan='gold',plan_expires_at=now()-interval '1 day' WHERE id=$1`, other)
+	freeSaved.Taxonomy.CategoryIDs = []int64{poetic.ID, theatre.ID}
+	w = call(app.saveSpecialty, "PUT", "/?submit=true", freeSaved, other, "id", strconv.FormatInt(freeSaved.ID, 10))
+	if w.Code != 403 {
+		t.Fatal("expired plan multiple children bypass", w.Code, w.Body.String())
+	}
+	var untouched int
+	if err = db.QueryRow(ctx, `SELECT count(*) FROM specialty_category_links WHERE specialty_id=$1`, freeSaved.ID).Scan(&untouched); err != nil || untouched != 1 {
+		t.Fatal("rejected edit changed existing choices", err)
+	}
+	exec(`UPDATE profiles SET plan='gold',plan_expires_at=now()+interval '1 day' WHERE id=$1`, owner)
 	w = call(app.saveSpecialty, "POST", "/?submit=true", payload, owner)
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
@@ -244,10 +277,12 @@ func TestTaxonomyDatabase(t *testing.T) {
 	if w.Code != 422 {
 		t.Fatal("invented category", w.Code)
 	}
-	w = call(app.saveSpecialty, "POST", "/", payload, owner)
+	exec(`UPDATE profiles SET plan='free',plan_expires_at=NULL WHERE id=$1`, owner)
+	w = call(app.saveSpecialty, "POST", "/", single, owner)
 	if w.Code != 403 {
 		t.Fatal("plan quota bypassed", w.Code)
 	}
+	exec(`UPDATE profiles SET plan='gold',plan_expires_at=now()+interval '1 day' WHERE id=$1`, owner)
 	public := map[string]any{"id": float64(saved.ID), "catalog": map[string]any{}, "credits": []string{"stale"}}
 	if err = app.addPublicTaxonomy(ctx, public); err != nil {
 		t.Fatal(err)

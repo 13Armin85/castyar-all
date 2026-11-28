@@ -326,6 +326,10 @@ func (a *Application) saveTaxonomySpecialty(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	limits := membership.For(plan)
+	if membership.Exceeded(limits.SpecialtyRoles, len(s.Taxonomy.CategoryIDs)) {
+		apiError(w, 403, "در پلن رایگان فقط یک دسته‌بندی و یک زیرمجموعه قابل انتخاب است")
+		return
+	}
 	if id == 0 {
 		var count int
 		if err = tx.QueryRow(ctx, `SELECT count(*) FROM specialties WHERE profile_id=$1`, owner).Scan(&count); err != nil {

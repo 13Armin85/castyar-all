@@ -205,28 +205,10 @@
   .skill-upgrade .modal-body{padding:26px 20px}
 }
 @media(prefers-reduced-motion:reduce){.skill-sheet,.skill-stepper *{transition:none;animation:none}}
-.taxonomy-picker{display:grid;gap:18px;min-width:0}
-.taxonomy-roots{grid-template-columns:repeat(4,minmax(0,1fr))}
-.taxonomy-cascade{margin:0;display:grid;gap:16px}
-.taxonomy-breadcrumb{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--wizard-muted)}
-.taxonomy-breadcrumb button{background:none;color:inherit;text-align:start;line-height:1.9}
-.taxonomy-selects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.taxonomy-picker .field,.taxonomy-text-fields .field,.taxonomy-links .field{display:grid;gap:8px;min-width:0;font-size:13px;color:var(--wizard-text)}
-.taxonomy-picker .select{width:100%;text-align:start;white-space:normal}
+.taxonomy-text-fields .field,.taxonomy-links .field{display:grid;gap:8px;min-width:0;font-size:13px;color:var(--wizard-text)}
 .taxonomy-text-fields{display:grid;gap:24px}
 .taxonomy-text-fields small{color:var(--wizard-muted);font-size:11px}
 .taxonomy-text-fields textarea{resize:vertical;width:100%;min-height:150px;line-height:2}
-.taxonomy-tree-toggle{justify-self:start}
-.taxonomy-tree{list-style:none;border:1px solid var(--wizard-border);border-radius:14px;padding:16px;background:var(--wizard-surface);display:grid;gap:12px;overflow-wrap:anywhere}
-.taxonomy-tree ul{list-style:none;border-inline-start:1px solid var(--wizard-border);padding-inline-start:16px;margin-inline-start:8px;display:grid;gap:8px;margin-block:10px}
-.taxonomy-tree summary{cursor:pointer;padding:10px 0;line-height:1.8}
-.taxonomy-tree .skill-tag{max-width:100%;text-align:start;white-space:normal}
-.taxonomy-selected{display:grid;gap:12px;border-top:1px solid var(--wizard-border);padding-top:20px}
-.taxonomy-selected h3{font-size:14px}
-.taxonomy-results{display:grid;gap:10px;max-height:360px;overflow:auto}
-.taxonomy-result{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px;border:1px solid var(--wizard-border);border-radius:12px;background:var(--wizard-surface);font-size:12px;line-height:1.9;overflow-wrap:anywhere;min-width:0}
-.taxonomy-result>span{min-width:0}
-.taxonomy-result .skill-tag,.taxonomy-result .icon-btn{flex-shrink:0}
 .taxonomy-error{color:var(--red);font-size:12px;line-height:1.9;margin-block:12px}
 .taxonomy-links h3{margin-bottom:10px}
 .taxonomy-link-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:12px;align-items:end;margin-block:18px}
@@ -236,4 +218,4 @@
 .profile-work-links{display:grid;gap:12px;overflow-wrap:anywhere}
 .profile-work-links a{display:flex;align-items:center;gap:8px;color:var(--accent);line-height:2}
 .profile-work-links svg{width:18px;height:18px;flex-shrink:0}
-@media(max-width:640px){.taxonomy-roots{grid-template-columns:repeat(2,minmax(0,1fr))}.taxonomy-selects{grid-template-columns:1fr}.taxonomy-result{gap:8px;padding:10px}.taxonomy-link-row{grid-template-columns:minmax(0,1fr) auto}.taxonomy-link-row>.field:first-child{grid-column:1/-1}.taxonomy-tree{padding:12px}.taxonomy-tree ul{padding-inline-start:10px;margin-inline-start:4px}}
+@media(max-width:640px){.taxonomy-link-row{grid-template-columns:minmax(0,1fr) auto}.taxonomy-link-row>.field:first-child{grid-column:1/-1}}

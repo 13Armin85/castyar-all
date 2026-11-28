@@ -15,7 +15,7 @@ import {
 import { normaliseSpecialty, type Specialty } from "@/lib/types";
 
 const STEPS = [
-  "دسته‌بندی و تخصص",
+  "گروه و عنوان شغلی",
   "بیوگرافی و رویکرد",
   "پورتفولیو و افتخارات",
   "لینک‌ها و ثبت نهایی",
@@ -36,7 +36,10 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
       ? "لینک تکراری را حذف کنید."
       : "";
   const ready =
-    !busy && answers.categoryIds.length > 0 && (!isFinal || !linkError);
+    !busy &&
+    answers.categoryIds.length > 0 &&
+    (app.entitlements.id !== "free" || answers.categoryIds.length === 1) &&
+    (!isFinal || !linkError);
   function patch(update: Partial<Specialty>) {
     app.setSpecialtyEditor((prev) =>
       prev ? { ...prev, ...update, saved: false } : prev,
@@ -181,14 +184,18 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
             <h3>{STEPS[step - 1]}</h3>
             <p>
               {step === 1
-                ? "یک یا چند مسیر تخصصی را از دسته‌بندی‌ها انتخاب کنید."
+                ? "گروه کاری خود را انتخاب کنید."
                 : "اطلاعات این بخش اختیاری است."}
             </p>
           </div>
           <span className="wizard-stage-index">مرحلهٔ {fa(step)} از ۴</span>
         </div>
         {step === 1 && (
-          <SpecialtyCategoryPicker value={answers} onChange={patchTaxonomy} />
+          <SpecialtyCategoryPicker
+            value={answers}
+            onChange={patchTaxonomy}
+            free={app.entitlements.id === "free"}
+          />
         )}
         {step === 2 && (
           <section className="wizard-section taxonomy-text-fields">
@@ -324,11 +331,13 @@ export function SpecialtyWizard({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <span className="skill-next-hint" role="status">
-          {!answers.categoryIds.length
-            ? "حداقل یک مسیر تخصصی اضافه کنید."
-            : isFinal && linkError
-              ? linkError
-              : "انتخاب‌ها را تأیید و ادامه دهید."}
+          {app.entitlements.id === "free" && answers.categoryIds.length > 1
+            ? "در پلن رایگان فقط یک دسته‌بندی و یک زیرمجموعه انتخاب کنید."
+            : !answers.categoryIds.length
+              ? "حداقل یک مسیر تخصصی اضافه کنید."
+              : isFinal && linkError
+                ? linkError
+                : "انتخاب‌ها را تأیید و ادامه دهید."}
         </span>
       </footer>
     </Dialog>

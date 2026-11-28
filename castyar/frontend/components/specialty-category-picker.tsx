@@ -1,31 +1,30 @@
-"use client";
-import { useEffect, useMemo, useState } from "react";
+﻿"use client";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { request } from "@/lib/api";
-import {
-  categoryPath,
-  type SpecialtyCategory,
-  type SpecialtyTaxonomy,
+import type {
+  SpecialtyCategory,
+  SpecialtyTaxonomy,
 } from "@/lib/specialty-taxonomy";
-import { CenteredSelect } from "./centered-select";
 import { Icon } from "./icon";
-import { fa } from "@/lib/content";
+import { useApp } from "./app-provider";
 
 export function SpecialtyCategoryPicker({
   value,
   onChange,
+  free,
 }: {
   value: SpecialtyTaxonomy;
   onChange: (v: Partial<SpecialtyTaxonomy>) => void;
+  free: boolean;
 }) {
-  const [categories, setCategories] = useState<SpecialtyCategory[]>([]),
-    [loading, setLoading] = useState(true),
+  const app = useApp();
+  const [categories, setCategories] = useState<SpecialtyCategory[]>([]);
+  const [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [attempt, setAttempt] = useState(0);
-  const [trail, setTrail] = useState<number[]>(
-      value.categories[0]?.pathIds || [],
-    ),
-    [query, setQuery] = useState(""),
-    [tree, setTree] = useState(false);
+  const [rootId, setRootId] = useState<number | null>(
+    value.categories[0]?.rootId || null,
+  );
   useEffect(() => {
     let current = true;
     request<SpecialtyCategory[]>("/catalog/categories")
@@ -46,71 +45,69 @@ export function SpecialtyCategoryPicker({
     };
   }, [attempt]);
   const children = useMemo(() => {
-    const map = new Map<number | null, SpecialtyCategory[]>();
+    const out = new Map<number | null, SpecialtyCategory[]>();
     for (const c of categories)
-      map.set(c.parentId, [...(map.get(c.parentId) || []), c]);
-    return map;
+      out.set(c.parentId, [...(out.get(c.parentId) || []), c]);
+    return out;
   }, [categories]);
   const byId = new Map(categories.map((c) => [c.id, c]));
-  function add(c: SpecialtyCategory) {
-    if (
-      !c.parentId ||
-      value.categoryIds.includes(c.id) ||
-      value.categoryIds.length >= 100
-    )
-      return;
-    onChange({
-      categoryIds: [...value.categoryIds, c.id],
-      categories: [...value.categories, c],
-    });
+  const selectedCategories = value.categoryIds.flatMap((id) => {
+    const c = byId.get(id) || value.categories.find((item) => item.id === id);
+    return c ? [c] : [];
+  });
+  const selected = (c: SpecialtyCategory) =>
+    selectedCategories.some((item) => item.pathIds.includes(c.id));
+  function choose(c: SpecialtyCategory) {
+    let next: SpecialtyCategory[];
+    if (free) next = [c];
+    else if (selected(c))
+      next = selectedCategories.filter((item) => !item.pathIds.includes(c.id));
+    else
+      next = [
+        ...selectedCategories.filter(
+          (item) => item.rootId === c.rootId && !c.pathIds.includes(item.id),
+        ),
+        c,
+      ];
+    onChange({ categoryIds: next.map((item) => item.id), categories: next });
   }
-  function remove(id: number) {
-    onChange({
-      categoryIds: value.categoryIds.filter((n) => n !== id),
-      categories: value.categories.filter((c) => c.id !== id),
-    });
-  }
-  const normalize = (v: string) =>
-    v
-      .replace(/ي/g, "ی")
-      .replace(/ك/g, "ک")
-      .replace(/\u200c/g, " ")
-      .trim()
-      .toLowerCase();
-  const matches = categories.filter(
-    (c) =>
-      c.parentId &&
-      normalize(categoryPath(c) + " " + c.nameEn).includes(normalize(query)),
-  );
-  function choice(c: SpecialtyCategory) {
-    const selected = value.categoryIds.includes(c.id);
+  function related(parent: SpecialtyCategory) {
+    const items = children.get(parent.id) || [];
+    if (!items.length) return null;
     return (
-      <button
-        type="button"
-        className={`skill-tag${selected ? " selected" : ""}`}
-        aria-pressed={selected}
-        aria-label={(selected ? "حذف " : "انتخاب ") + categoryPath(c)}
-        onClick={() => (selected ? remove(c.id) : add(c))}
-      >
-        <Icon name={selected ? "check" : "plus"} />
-        {c.nameFa}
-      </button>
-    );
-  }
-  function branch(c: SpecialtyCategory) {
-    const sub = children.get(c.id) || [];
-    return (
-      <li key={c.id}>
-        {sub.length ? (
-          <details>
-            <summary>{c.nameFa}</summary>
-            {c.parentId && choice(c)}
-            <ul>{sub.map(branch)}</ul>
-          </details>
-        ) : (
-          choice(c)
-        )}
-      </li>
+      <Fragment key={parent.id}>
+        <div
+          className="job-roles"
+          id={parent.parentId === null ? "jobRoles" : `jobRoles-${parent.id}`}
+        >
+          <h3>عنوان‌های مرتبط با {parent.nameFa}</h3>
+          {free && parent.parentId === null && (
+            <p>در پلن رایگان فقط یک دسته‌بندی و یک زیرمجموعه را انتخاب کنید.</p>
+          )}
+          <div
+            className="skill-tags"
+            role={free ? "radiogroup" : "group"}
+            aria-label={`زیرمجموعه‌های ${parent.nameFa}`}
+          >
+            {items.map((c) => (
+              <button
+                type="button"
+                key={c.id}
+                className={`skill-tag ${selected(c) ? "selected" : ""}`}
+                role={free ? "radio" : undefined}
+                aria-checked={free ? selected(c) : undefined}
+                aria-pressed={free ? undefined : selected(c)}
+                data-role-tag={c.id}
+                onClick={() => choose(c)}
+              >
+                {c.nameFa}
+                <Icon name={selected(c) ? "check" : "plus"} />
+              </button>
+            ))}
+          </div>
+        </div>
+        {items.filter(selected).map(related)}
+      </Fragment>
     );
   }
   if (loading)
@@ -137,167 +134,47 @@ export function SpecialtyCategoryPicker({
     );
   if (!categories.length)
     return <p role="status">دسته‌بندی فعالی وجود ندارد.</p>;
-  const selected = trail.length ? byId.get(trail[trail.length - 1]) : undefined;
+  const root = rootId ? byId.get(rootId) : undefined;
   return (
-    <div className="taxonomy-picker">
-      <label className="field">
-        <span>جست‌وجو در تمام دسته‌بندی‌ها</span>
-        <input
-          type="search"
-          className="input"
-          value={query}
-          placeholder="نام تخصص یا مسیر آن…"
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </label>
-      {query.trim() ? (
-        <div className="taxonomy-results" aria-live="polite">
-          <p>{fa(matches.length)} نتیجه</p>
-          {matches.map((c) => (
-            <div className="taxonomy-result" key={c.id}>
-              <span>{categoryPath(c)}</span>
-              {choice(c)}
-            </div>
-          ))}
-          {!matches.length && <p>دسته‌بندی مطابق جست‌وجوی شما پیدا نشد.</p>}
-        </div>
-      ) : (
-        <>
-          <div
-            className="job-group-grid taxonomy-roots"
-            role="radiogroup"
-            aria-label="دسته‌های اصلی"
-          >
-            {(children.get(null) || []).map((c) => (
-              <button
-                type="button"
-                className="job-group-card"
-                key={c.id}
-                role="radio"
-                aria-checked={trail[0] === c.id}
-                onClick={() => setTrail([c.id])}
-              >
-                <span className="job-group-icon">
-                  <Icon
-                    name={
-                      c.group === "acting"
-                          ? "drama"
-                        : c.group === "directing"
-                          ? "clapperboard"
-                          : c.group === "production"
-                            ? "film"
-                              : "layout-grid"
-                    }
-                  />
-                </span>
-                <b>{c.nameFa}</b>
-                <span className="job-radio">
-                  {trail[0] === c.id && <Icon name="check" />}
-                </span>
-              </button>
-            ))}
-          </div>
-          {trail.length > 0 && (
-            <section className="job-roles taxonomy-cascade">
-              <nav aria-label="مسیر دسته‌بندی" className="taxonomy-breadcrumb">
-                {trail.map((id, i) => (
-                  <button
-                    type="button"
-                    key={id}
-                    onClick={() => setTrail(trail.slice(0, i + 1))}
-                  >
-                    {i > 0 && <span aria-hidden="true">← </span>}
-                    {byId.get(id)?.nameFa}
-                  </button>
-                ))}
-              </nav>
-              <div className="taxonomy-selects">
-                {trail.map((parentId, level) => {
-                  const options = children.get(parentId) || [];
-                  return options.length ? (
-                    <label className="field" key={parentId}>
-                      <span>زیرمجموعهٔ {byId.get(parentId)?.nameFa}</span>
-                      <CenteredSelect
-                        className="select"
-                        id={`taxonomy-level-${level}`}
-                        aria-label={`زیرمجموعهٔ ${byId.get(parentId)?.nameFa}`}
-                        value={trail[level + 1] || ""}
-                        onChange={(e) =>
-                          setTrail([
-                            ...trail.slice(0, level + 1),
-                            ...(e.target.value ? [Number(e.target.value)] : []),
-                          ])
-                        }
-                      >
-                        <option value="">انتخاب کنید</option>
-                        {options.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.nameFa}
-                          </option>
-                        ))}
-                      </CenteredSelect>
-                    </label>
-                  ) : null;
-                })}
-              </div>
-              {selected?.parentId && (
-                <button
-                  className="btn btn-accent"
-                  type="button"
-                  disabled={value.categoryIds.includes(selected.id)}
-                  onClick={() => add(selected)}
-                >
-                  <Icon name="plus" />
-                  {value.categoryIds.includes(selected.id)
-                    ? "این مسیر اضافه شده است"
-                    : "افزودن این مسیر به تخصص‌ها"}
-                </button>
-              )}
-            </section>
-          )}
+    <>
+      <div className="job-group-grid" role="radiogroup" aria-label="گروه شغلی">
+        {(children.get(null) || []).map((c) => (
           <button
-            className="btn taxonomy-tree-toggle"
             type="button"
-            aria-expanded={tree}
-            onClick={() => setTree(!tree)}
+            className="job-group-card"
+            key={c.id}
+            role="radio"
+            aria-checked={rootId === c.id}
+            data-job-group={c.group}
+            onClick={() => {
+              if (rootId === c.id) return;
+              setRootId(c.id);
+              onChange({ categoryIds: [], categories: [] });
+            }}
           >
-        <Icon name="layout-grid" />
-            {tree ? "بستن نمای درختی" : "نمایش درخت کامل دسته‌بندی‌ها"}
+            <span className="job-group-icon" aria-hidden="true">
+              {app.catalog?.groups.find((g) => g.id === c.group)?.icon || (
+                <Icon
+                  name={
+                    c.group === "acting"
+                      ? "drama"
+                      : c.group === "directing"
+                        ? "clapperboard"
+                        : c.group === "production"
+                          ? "film"
+                          : "layout-grid"
+                  }
+                />
+              )}
+            </span>
+            <b>{c.nameFa}</b>
+            <span className="job-radio" aria-hidden="true">
+              {rootId === c.id && <Icon name="check" />}
+            </span>
           </button>
-          {tree && (
-            <ul className="taxonomy-tree" aria-label="درخت دسته‌بندی‌ها">
-              {(children.get(null) || []).map(branch)}
-            </ul>
-          )}
-        </>
-      )}
-      <section className="taxonomy-selected" aria-label="تخصص‌های انتخاب‌شده">
-        <h3>مسیرهای انتخاب‌شده ({fa(value.categoryIds.length)})</h3>
-        {value.categoryIds.length ? (
-          value.categoryIds.map((id) => {
-            const c =
-              byId.get(id) || value.categories.find((item) => item.id === id);
-            return (
-              <div className="taxonomy-result" key={id}>
-                <span>
-                  {c ? categoryPath(c) : "دسته‌بندی " + fa(id)}
-                  {c && !c.isActive && " (غیرفعال)"}
-                </span>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={"حذف " + (c?.nameFa || fa(id))}
-                  onClick={() => remove(id)}
-                >
-                  <Icon name="x" />
-                </button>
-              </div>
-            );
-          })
-        ) : (
-          <p className="sheet-lead">یک یا چند مسیر را انتخاب و اضافه کنید.</p>
-        )}
-      </section>
-    </div>
+        ))}
+      </div>
+      {root && related(root)}
+    </>
   );
 }
