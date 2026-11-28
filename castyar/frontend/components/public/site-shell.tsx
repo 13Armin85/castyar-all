@@ -82,10 +82,12 @@ export function ProfileCreation({ children }: { children: ReactNode }) {
 }
 export function LiveSiteSearch({
   compact = false,
+  hero = false,
   initialQuery = "",
   onDone,
 }: {
   compact?: boolean;
+  hero?: boolean;
   initialQuery?: string;
   onDone?: () => void;
 }) {
@@ -139,7 +141,9 @@ export function LiveSiteSearch({
   }, []);
   return (
     <div
-      className={compact ? "site-search-area" : "hero-search m-in"}
+      className={
+        compact ? "site-search-area" : `hero-search${hero ? " m-in" : ""}`
+      }
       ref={area}
       onKeyDown={(e) => {
         if (e.key === "Escape") {

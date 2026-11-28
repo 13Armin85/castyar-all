@@ -64,7 +64,7 @@ export async function PublicHome() {
           <p className="m-lead m-in">
             نام هنرمند، تخصص، فراخوان یا گروه هنری را جست‌وجو کن.
           </p>
-          <LiveSiteSearch />
+          <LiveSiteSearch hero />
           <div className="m-hero-links m-in">
             <ProfileCreation>
               <Link prefetch={false} className="m-btn m-btn-ink" href="/login">
