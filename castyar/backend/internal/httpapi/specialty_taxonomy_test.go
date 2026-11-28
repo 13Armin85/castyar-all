@@ -73,6 +73,31 @@ func TestTaxonomyDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Exercise an upgrade with saved choices in the retired categories. Keep
+	// their IDs and links so users never get silently reassigned to new roles.
+	if version, e := migrator.Down(ctx); e != nil || version != 23 {
+		t.Fatal("cannot prepare pre-revision database", version, e)
+	}
+	legacyOwner, err := app.ensureProfile(ctx, &pb.User{Id: uuid.NewString(), FirstName: "Existing choices"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var retiredSpecialty int64
+	if err = db.QueryRow(ctx, `INSERT INTO specialties(profile_id,group_key,step) VALUES($1,'acting',2) RETURNING id`, legacyOwner).Scan(&retiredSpecialty); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO specialty_taxonomy_details(specialty_id,profile_id,artistic_bio) VALUES($1,$2,'preserved biography')`, retiredSpecialty, legacyOwner)
+	retiredIDs := []int64{10145, 10158, 10165, 10166}
+	for i, id := range retiredIDs {
+		exec(`INSERT INTO specialty_category_links(specialty_id,profile_id,category_id,position) VALUES($1,$2,$3,$4)`, retiredSpecialty, legacyOwner, id, i)
+	}
+	if versions, e := migrator.Up(ctx); e != nil || !reflect.DeepEqual(versions, []int64{23}) {
+		t.Fatal("category revision upgrade failed", versions, e)
+	}
+	legacyTaxonomy, err := readSpecialtyTaxonomy(ctx, db, retiredSpecialty)
+	if err != nil || legacyTaxonomy == nil || !reflect.DeepEqual(legacyTaxonomy.CategoryIDs, retiredIDs) || legacyTaxonomy.ArtisticBio != "preserved biography" || len(legacyTaxonomy.Categories) != 4 {
+		t.Fatal("revision lost existing choices or details", legacyTaxonomy, err)
+	}
 	all, err := readSpecialtyCategories(ctx, db)
 	if err != nil {
 		t.Fatal(err)
@@ -88,9 +113,16 @@ func TestTaxonomyDatabase(t *testing.T) {
 	if err = json.Unmarshal(taxonomySeedJSON, &seed); err != nil {
 		t.Fatal(err)
 	}
-	if len(seed) != 166 || len(all) != len(seed)+19 {
+	if len(seed) != 166 || len(all) != len(seed)+21 {
 		t.Fatal("missing or extra source categories", len(seed), len(all))
 	}
+	updatedNames := map[int64]string{
+		10137: "تهیه کننده", 10138: "سینمایی", 10139: "تلویزیونی", 10140: "تئاتر",
+		10141: "فیلم کوتاه", 10142: "پلتفرم", 10143: "رئالیتی شو", 10144: "سرمایه گذار",
+		10148: "مدیر پخش و اجرا", 10149: "مدیر امور بین‌المللی", 10150: "مجری طراح", 10153: "حمل و نقل", 10155: "صدا پیشه",
+	}
+	updatedOrders := map[int64]int{10159: 3, 10160: 4, 10161: 5, 10162: 6, 10163: 7, 10164: 8}
+	retired := map[int64]bool{10145: true, 10158: true, 10165: true, 10166: true}
 	byID := map[int64]*SpecialtyCategory{}
 	byPath := map[string]*SpecialtyCategory{}
 	roots := 0
@@ -100,14 +132,20 @@ func TestTaxonomyDatabase(t *testing.T) {
 		if c.ParentID == nil {
 			roots++
 		}
-		if !c.Active {
-			t.Fatal("confirmed category inactive", c)
+		if c.Active == retired[c.ID] {
+			t.Fatal("unexpected category activation", c)
 		}
 	}
 	if roots != 6 {
 		t.Fatal("wrong roots", roots)
 	}
 	for _, s := range seed {
+		if name, ok := updatedNames[s.ID]; ok {
+			s.Name = name
+		}
+		if order, ok := updatedOrders[s.ID]; ok {
+			s.Order = order
+		}
 		c := byID[s.ID]
 		if c == nil || c.NameFa != s.Name || c.Slug != s.Slug || c.SortOrder != s.Order || c.RootID != s.Root || !reflect.DeepEqual(c.ParentID, s.Parent) {
 			t.Fatal("seed mismatch", s, c)
@@ -118,7 +156,7 @@ func TestTaxonomyDatabase(t *testing.T) {
 		"گروه کارگردانی/کارگردان/فیلم/فیلم بلند/کمدی", "گروه کارگردانی/کارگردان/فیلم/مستند/شاعرانه",
 		"گروه کارگردانی/کارگردان/سریال/پلتفرم", "گروه کارگردانی/کارگردان/تئاتر/رئالیسم",
 		"گروه کارگردانی/کارگردان/تبلیغاتی/تیزر", "گروه کارگردانی/کارگردان/رئالیتی شو/کارگردان هنری",
-		"تیم تهیه و تولید/تهیه‌کننده/تهیه‌کننده سینمایی", "تیم تهیه و تولید/مدیر تولید/مدیر مالی", "بازیگر/بازیگر کودک",
+		"تیم تهیه و تولید/تهیه کننده/سینمایی", "تیم تهیه و تولید/مدیر تولید/مدیر مالی", "بازیگر/بازیگر کودک",
 		"انواع ژانر/مستند/مشاهیر", "گروه کارگردانی/کارگردان/تبلیغاتی/موشن گرافیک"}
 	for _, p := range expected {
 		if byPath[p] == nil {
@@ -152,6 +190,8 @@ func TestTaxonomyDatabase(t *testing.T) {
 	}{
 		{"گروه تصویربرداری", "cinematography", []string{"مدیر فیلم برداری", "اپراتور دوربین", "فکوس پولر", "مدیر نورپردازی", "کی گریپ", "دالی گریپ", "گریپ"}},
 		{"گروه نویسندگی", "writing", []string{"فیلم نامه نویس", "نمایشنامه نویس", "نویسنده تیزر تبلیغاتی و سوشال مدیا", "بازنویس و ادیت", "دیالوگ نویس", "طراح اولیه پژوهشگر"}},
+		{"تیم تهیه و تولید", "production", []string{"تهیه کننده", "سرمایه گذار", "تهیه کننده و سرمایه گذار", "مدیر تولید", "مجری طراح", "دستیار و جانشین", "تدارکات", "حمل و نقل"}},
+		{"بازیگر", "acting", []string{"صدا پیشه", "بازیگر سینما", "بازیگر تئاتر", "مجری بازیگر", "بازیگر کودک", "بازیگر نوجوان", "بازیگر تبلیغاتی", "هنرور", "مدل", "پرفورمر بدلکار"}},
 	}
 	for _, group := range newGroups {
 		root := byPath[group.name]
@@ -160,7 +200,7 @@ func TestTaxonomyDatabase(t *testing.T) {
 		}
 		var children []*SpecialtyCategory
 		for _, c := range all {
-			if c.ParentID != nil && *c.ParentID == root.ID {
+			if c.Active && c.ParentID != nil && *c.ParentID == root.ID {
 				children = append(children, c)
 			}
 		}
@@ -172,6 +212,27 @@ func TestTaxonomyDatabase(t *testing.T) {
 			if c.NameFa != name || c.SortOrder != i || c.RootID != root.ID || c.Group != group.group || len(c.Path) != 2 {
 				t.Fatal("new role parent, order or label mismatch", name, c)
 			}
+		}
+	}
+	for _, branch := range []struct {
+		path     string
+		children []string
+	}{
+		{"تیم تهیه و تولید/تهیه کننده", []string{"سینمایی", "تلویزیونی", "تئاتر", "فیلم کوتاه", "پلتفرم", "رئالیتی شو"}},
+		{"تیم تهیه و تولید/مدیر تولید", []string{"مدیر مالی", "مدیر پخش و اجرا", "مدیر امور بین‌المللی"}},
+	} {
+		parent := byPath[branch.path]
+		var names []string
+		for _, c := range all {
+			if c.Active && c.ParentID != nil && *c.ParentID == parent.ID {
+				if c.RootID != parent.RootID || c.Group != "production" || c.SortOrder != len(names) || len(c.Path) != 3 {
+					t.Fatal("production branch hierarchy mismatch", c)
+				}
+				names = append(names, c.NameFa)
+			}
+		}
+		if !reflect.DeepEqual(names, branch.children) {
+			t.Fatal("production branch labels mismatch", branch.path, names)
 		}
 	}
 	lighting := byPath["گروه تصویربرداری/مدیر نورپردازی"]
@@ -202,6 +263,11 @@ func TestTaxonomyDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec(strings.Split(string(newGroupMigration), "-- +goose Down")[0])
+	revisionMigration, err := os.ReadFile("../../migrations/00023_production_and_acting_revision.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(strings.Split(string(revisionMigration), "-- +goose Down")[0])
 	replay, err := readSpecialtyCategories(ctx, db)
 	if err != nil || !reflect.DeepEqual(all, replay) {
 		t.Fatal("non-idempotent seed", err)
@@ -221,7 +287,23 @@ func TestTaxonomyDatabase(t *testing.T) {
 		h(w, r)
 		return w
 	}
-	w := call(app.specialtyCategories, "GET", "/", nil, 0, "view", "roots")
+	w := call(app.specialtyCategories, "GET", "/", nil, 0)
+	var activeCategories []SpecialtyCategory
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &activeCategories) != nil || len(activeCategories) != 183 {
+		t.Fatal("active catalog includes retired choices", w.Code, w.Body.String())
+	}
+	for _, id := range retiredIDs {
+		w = call(app.specialtyCategories, "GET", "/", nil, 0, "id", strconv.FormatInt(id, 10))
+		if w.Code != 404 {
+			t.Fatal("retired role remains selectable", id, w.Code)
+		}
+		selection := Specialty{Step: 2, Version: 1, Taxonomy: &SpecialtyTaxonomy{CategoryIDs: []int64{id}}}
+		w = call(app.saveSpecialty, "PUT", "/?submit=true", selection, legacyOwner, "id", strconv.FormatInt(retiredSpecialty, 10))
+		if w.Code != 422 {
+			t.Fatal("server accepted retired choice", id, w.Code, w.Body.String())
+		}
+	}
+	w = call(app.specialtyCategories, "GET", "/", nil, 0, "view", "roots")
 	if w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
@@ -274,8 +356,8 @@ func TestTaxonomyDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Both new groups save and reload through the same server-owned taxonomy.
-	for _, selectedPath := range []string{"گروه تصویربرداری/مدیر نورپردازی/دستیار اول نور", "گروه نویسندگی/فیلم نامه نویس"} {
+	// New and revised groups save and reload through the server-owned taxonomy.
+	for _, selectedPath := range []string{"گروه تصویربرداری/مدیر نورپردازی/دستیار اول نور", "گروه نویسندگی/فیلم نامه نویس", "تیم تهیه و تولید/تهیه کننده/رئالیتی شو", "تیم تهیه و تولید/مدیر تولید/مدیر امور بین‌المللی", "تیم تهیه و تولید/تهیه کننده و سرمایه گذار", "بازیگر/پرفورمر بدلکار"} {
 		newOwner, e := app.ensureProfile(ctx, &pb.User{Id: uuid.NewString(), FirstName: "New group"})
 		if e != nil {
 			t.Fatal(e)
