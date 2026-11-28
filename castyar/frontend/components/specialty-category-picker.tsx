@@ -6,7 +6,15 @@ import type {
   SpecialtyTaxonomy,
 } from "@/lib/specialty-taxonomy";
 import { Icon } from "./icon";
-import { useApp } from "./app-provider";
+
+const groupIcons: Record<string, string> = {
+  genres: "film",
+  directing: "clapperboard",
+  production: "clipboard-check",
+  acting: "drama",
+  cinematography: "video",
+  writing: "file-pen-line",
+};
 
 export function SpecialtyCategoryPicker({
   value,
@@ -17,7 +25,6 @@ export function SpecialtyCategoryPicker({
   onChange: (v: Partial<SpecialtyTaxonomy>) => void;
   free: boolean;
 }) {
-  const app = useApp();
   const [categories, setCategories] = useState<SpecialtyCategory[]>([]);
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -153,27 +160,7 @@ export function SpecialtyCategoryPicker({
             }}
           >
             <span className="job-group-icon" aria-hidden="true">
-              {c.group === "cinematography" || c.group === "writing" ? (
-                <Icon
-                  name={
-                    c.group === "cinematography" ? "video" : "file-pen-line"
-                  }
-                />
-              ) : (
-                app.catalog?.groups.find((g) => g.id === c.group)?.icon || (
-                  <Icon
-                    name={
-                      c.group === "acting"
-                        ? "drama"
-                        : c.group === "directing"
-                          ? "clapperboard"
-                          : c.group === "production"
-                            ? "film"
-                            : "layout-grid"
-                    }
-                  />
-                )
-              )}
+              <Icon name={groupIcons[c.group] || "layout-grid"} />
             </span>
             <b>{c.nameFa}</b>
             <span className="job-radio" aria-hidden="true">

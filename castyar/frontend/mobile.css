@@ -128,16 +128,16 @@
   .job-group-card {
     min-height: 74px;
     padding: 12px 10px;
-    gap: 8px;
+    gap: 4px;
   }
   .job-group-card b {
     font-size: 12px;
     line-height: 1.6;
   }
-  .job-group-icon {
-    font-size: 19px;
-    height: 20px;
-    align-items: center;
+  .job-group-card[data-job-group] .job-group-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
   }
   .job-group-icon svg {
     width: 20px;

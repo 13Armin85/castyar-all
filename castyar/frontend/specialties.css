@@ -78,6 +78,21 @@
 .job-group-card[aria-checked="true"] .job-group-icon{color:var(--wizard-action)}
 .job-group-icon svg{width:24px;height:24px}
 .job-group-card b{font-weight:500;font-size:13px;line-height:1.7}
+/* One vector icon family, with a consistent colored tile for every group. */
+.job-group-card{--group-icon-color:var(--wizard-action)}
+.job-group-card[data-job-group="genres"]{--group-icon-color:#7c3aed}
+.job-group-card[data-job-group="directing"]{--group-icon-color:#c74612}
+.job-group-card[data-job-group="production"]{--group-icon-color:#a56b10}
+.job-group-card[data-job-group="acting"]{--group-icon-color:#c03470}
+.job-group-card[data-job-group="cinematography"]{--group-icon-color:#2563c9}
+.job-group-card[data-job-group="writing"]{--group-icon-color:#087f65}
+[data-theme="dark"] .job-group-card[data-job-group="genres"]{--group-icon-color:#c4a3ff}
+[data-theme="dark"] .job-group-card[data-job-group="directing"]{--group-icon-color:#ff9a69}
+[data-theme="dark"] .job-group-card[data-job-group="production"]{--group-icon-color:#f4cb75}
+[data-theme="dark"] .job-group-card[data-job-group="acting"]{--group-icon-color:#f69ec1}
+[data-theme="dark"] .job-group-card[data-job-group="cinematography"]{--group-icon-color:#8cbbff}
+[data-theme="dark"] .job-group-card[data-job-group="writing"]{--group-icon-color:#77d8ba}
+.job-group-card[data-job-group] .job-group-icon{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;color:var(--group-icon-color);background:color-mix(in srgb,var(--group-icon-color) 12%,var(--wizard-surface));border:1px solid color-mix(in srgb,var(--group-icon-color) 20%,var(--wizard-border));border-radius:10px}
 .job-radio{position:absolute;top:17px;inset-inline-end:16px;border:1px solid var(--wizard-border);width:18px;height:18px;border-radius:50%;display:grid;place-items:center}
 .job-group-card[aria-checked="true"] .job-radio{background:var(--wizard-action);border-color:transparent;color:var(--wizard-action-text)}
 .job-radio svg{width:12px;height:12px}
