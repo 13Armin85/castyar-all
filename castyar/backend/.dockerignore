@@ -15,3 +15,14 @@ docs/
 tests/
 # pgAdmin has its own image; its bootstrap is bind-mounted by Compose.
 docker/pgadmin/
+
+# Private operational material must never enter a build context.
+**/.cache
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.dump
+**/*.backup
+**/*.zip
+**/*.xlsx

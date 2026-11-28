@@ -13,3 +13,11 @@ README.md
 
 **/.next
 **/*.tsbuildinfo
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.dump
+**/*.backup
+**/*.zip
+**/*.xlsx

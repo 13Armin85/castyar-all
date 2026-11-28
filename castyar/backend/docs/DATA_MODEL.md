@@ -1,9 +1,16 @@
 # Database ownership and normalized storage
 
-The system has two independently deployable PostgreSQL databases. There is no
+The application and the optional legacy identity adapter have independently deployable PostgreSQL databases. There is no
 cross-database SQL, shared password table, application-side auth fallback, or
 foreign key into the identity service. API JSON is only the browser contract;
-application form state is stored in typed columns and relationship tables.
+application identity, ownership and relationships are stored in typed columns
+and foreign-key-backed tables. Dynamic forms also use validated, bounded JSONB.
+
+Deployment note (2026-11-28): the current SMS-only provider is external Actyar
+over HTTPS. Provider access/refresh tokens remain encrypted in the backend's
+session vault; no provider credentials or tokens are returned to the browser.
+The gRPC diagram below documents the optional legacy adapter, not the currently
+active login transport. Both adapters enforce server-side sessions.
 
 ```mermaid
 flowchart LR
@@ -49,7 +56,12 @@ birth, appearance, social links and contact email belong to its artist profile.
 Editing that contact email does not silently change the shared login address.
 Plans and application identity-verification workflow remain Castyar concerns.
 
-The global profile photo belongs to identity's **`avatar`** table: UUID, user UUID,
+With the current central HTTPS provider, Castyar profile photos are application
+media with ownership/revision checks, referenced by `central_profile_avatars`.
+They are not automatically shared with another consumer of the external provider.
+The following paragraph documents the optional legacy gRPC avatar adapter.
+
+In the legacy adapter, the global profile photo belongs to identity's **`avatar`** table: UUID, user UUID,
 JPEG/PNG bytes (`bytea`), MIME type, size, SHA-256 and modification timestamp.
 `AvatarService.SetAvatar/GetAvatar/DeleteAvatar` transfer it over authenticated
 gRPC. `User.avatar` contains metadata, so another registered application reads
@@ -82,8 +94,10 @@ The importer preserves canonical email and bcrypt hashes, and records a stable
 UUID mapping in `legacy_imports`. The finalizer verifies every identity through
 gRPC before removing `legacy_users` and old `castyar:session:*` /
 `castyar:auth:*` Redis keys. Application startup refuses an unfinished migration.
-There are no JSON/JSONB or password/session-token columns in the final Castyar
-schema. Infrastructure still uses its normal `goose_db_version` migration table.
+Password storage stays outside the application database. Later migrations add
+bounded JSONB for catalog answers, projects, forms and CMS settings, and an
+encrypted external-provider token vault. Infrastructure still uses its normal
+`goose_db_version` migration table.
 
 The old session cookies require a fresh login after this boundary change; user
 passwords and profile/media data are retained. Normalization and credential
@@ -99,6 +113,17 @@ verifies destination bytes with SHA-256, then deletes only verified source files
 and rows. Progress is resumable; source-reference imports are idempotent. On
 completion the staging table is dropped and the no-avatar constraint validated.
 Fresh installations have no staging table. See [avatar migration](AVATAR_MIGRATION.md).
+
+Current additions: `specialty_categories` stores the self-referencing tree;
+`specialty_category_links` references selected IDs with composite ownership
+foreign keys; `specialty_taxonomy_details` stores the four retained text fields
+and work links. `specialties.version` rejects stale edits. Runtime can read
+category definitions but cannot edit them. Imported source rows remain preserved.
+
+Membership display data is read from `site_settings.public_design.PLAN_DATA`.
+The same validated server contract feeds `/public/membership` and `/public/config`.
+It supplies finite prices, canonical ordering and computed discount percentages.
+Entitlements are derived from Go policy, never from editable feature descriptions.
 
 `00005_profile_catalog.sql` stores answers to the catalog API. `profile_catalog`
 holds one profile type with its subtype IDs and field values (JSON keyed by the

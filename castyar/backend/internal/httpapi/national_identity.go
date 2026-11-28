@@ -97,7 +97,7 @@ func (a *Application) verifyNationalIdentity(w http.ResponseWriter, r *http.Requ
 		apiError(w, 503, "سرویس استعلام هویت هنوز فعال نشده است؛ کمی بعد دوباره تلاش کنید.")
 		return
 	}
-	allowed, err := a.cache.SetNX(r.Context(), "castyar:identity-check:"+strconv.FormatInt(userID(r), 10), "1", time.Minute).Result()
+	allowed, err := a.cache.SetNX(r.Context(), "castyar:identity-check:"+strconv.FormatInt(ownerProfileID(r), 10), "1", time.Minute).Result()
 	if err != nil {
 		a.failure(w, err)
 		return

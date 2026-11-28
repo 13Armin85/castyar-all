@@ -1,19 +1,22 @@
 # Architecture
 
 Current storage and identity boundaries are described in [data model](DATA_MODEL.md).
-The independent Go gRPC identity service owns shared users, credentials and
-sessions in its own Docker project and database. Castyar persists domain fields
-and ordered collections in normalized relational tables and stores only the
-external identity UUID on a local profile. API JSON is not persisted as documents.
+The deployed login uses the external Actyar HTTPS/SMS identity provider; the
+independent gRPC identity project remains an explicitly configured legacy adapter.
+The Go backend owns authentication adaptation, authorization and domain writes.
+Next.js renders the UI and forwards same-origin API requests; it never grants a
+plan or verifies an OTP itself. Typed relational fields enforce identity,
+ownership and relationships. Bounded JSONB stores dynamic catalog answers,
+project details and application schemas; it is validated before persistence.
 
 ## Principles
 
 1. **Simplicity first.** Plain Go, standard library where it suffices, no DI
    framework, no generic repositories, no speculative layers.
-2. **Explicit dependencies.** Everything a component needs is passed to its
-   constructor. No package-level mutable state, no `init()` side effects
-   (the single, documented exception is go-redis's global logger hook,
-   `cache.RouteInternalLogs`).
+2. **Explicit dependencies.** Infrastructure dependencies are passed to
+   constructors. Request/session state is not kept in package globals.
+   Embedded policy/catalog definitions are parsed once at startup and treated
+   as immutable. The Redis logger hook is installed centrally.
 3. **Interfaces at the consumer.** Interfaces are declared by the package that
    uses them and kept to the methods it calls (see `mock.Store`). Platform
    packages return concrete types (`*pgxpool.Pool`, `*redis.Client`,
@@ -24,6 +27,19 @@ external identity UUID on a local profile. API JSON is not persisted as document
 5. **Prototype-driven domain.** Account/profile forms, acting specialties and
    uploads have durable storage and Chi v5 endpoints in `internal/httpapi`.
    Unfinished product modules remain deferred. See [API contract](API.md).
+6. **Server authority.** Prices and membership display data come from PostgreSQL
+   through a validated Go contract. Entitlements come from Go membership policy
+   and the effective stored expiry. Catalog descriptions and browser state
+   cannot grant privileges. Purchases fail closed until a real gateway exists.
+7. **Bounded execution.** JSON API reads carry a 30-second deadline, writes 45
+   seconds, and media requests 90 seconds. SQL/Redis/upstream calls share the
+   request context. Catalog database reads use the public Redis/IP budget;
+   authenticated writes reject a missing or unavailable limiter.
+
+The extracted `internal/membership` package owns offer parsing, safe integer
+prices, discount calculations, canonical plan ordering and access policy. HTTP
+handlers own transport, SQL loading and error mapping. Display permissions are
+convenience only; every protected operation checks the stored plan and owner.
 
 ## Package layout
 

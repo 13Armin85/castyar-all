@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/x509"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -219,5 +220,31 @@ func TestCentralBrowserDatabaseLifecycle(t *testing.T) {
 	}
 	if refreshes.Load() != 1 {
 		t.Fatal("crashed refresh was replayed")
+	}
+	// Switching an owned profile must not reset the authenticated account budget.
+	budgetOwner := time.Now().UnixMicro()
+	for _, tc := range []struct {
+		key        string
+		limit      int
+		middleware func(http.Handler) http.Handler
+		method     string
+	}{
+		{fmt.Sprintf("castyar:member-lookups:%d", budgetOwner), 30, app.limitMemberLookups, "GET"},
+		{fmt.Sprintf("castyar:writes:%d", budgetOwner), 120, app.limitMutations, "POST"},
+	} {
+		if err := cache.Set(ctx, tc.key, tc.limit, time.Minute).Err(); err != nil {
+			t.Fatal(err)
+		}
+		reached := false
+		h := tc.middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached = true; w.WriteHeader(204) }))
+		for _, selected := range []int64{budgetOwner + 1, budgetOwner + 2} {
+			r := httptest.NewRequest(tc.method, "/members/test", nil)
+			r = r.WithContext(context.WithValue(context.WithValue(r.Context(), userKey{}, selected), ownerProfileKey{}, budgetOwner))
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			if w.Code != 429 || reached {
+				t.Fatal("owned profile switch bypassed account budget", tc.key, w.Code)
+			}
+		}
 	}
 }

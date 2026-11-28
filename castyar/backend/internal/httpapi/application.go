@@ -55,13 +55,14 @@ func NewApplication(db *pgxpool.Pool, cache *redis.Client, objects *storage.Clie
 func (a *Application) Routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(browserRequests)
+	r.Use(requestDeadline)
 	r.Use(a.centralCSRF)
 	r.Get("/catalog/profile-types", serveCatalog(catalog.ProfileTypesJSON))
 	r.Get("/catalog/specialty-groups", serveCatalog(catalog.SpecialtyGroupsJSON))
-	r.Get("/catalog/categories", a.specialtyCategories)
-	r.Get("/catalog/categories/{view:roots|tree}", a.specialtyCategories)
-	r.Get("/catalog/categories/{id:[0-9]+}", a.specialtyCategories)
-	r.Get("/catalog/categories/{id:[0-9]+}/{view:children|descendants|path}", a.specialtyCategories)
+	r.With(a.limitPublicSite).Get("/catalog/categories", a.specialtyCategories)
+	r.With(a.limitPublicSite).Get("/catalog/categories/{view:roots|tree}", a.specialtyCategories)
+	r.With(a.limitPublicSite).Get("/catalog/categories/{id:[0-9]+}", a.specialtyCategories)
+	r.With(a.limitPublicSite).Get("/catalog/categories/{id:[0-9]+}/{view:children|descendants|path}", a.specialtyCategories)
 	r.Get("/plans", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, membership.All())
 	})
@@ -69,6 +70,7 @@ func (a *Application) Routes() http.Handler {
 	r.Route("/public", func(public chi.Router) {
 		public.Use(a.limitPublicSite)
 		public.Get("/config", a.publicSiteConfig)
+		public.Get("/membership", a.publicMembership)
 		public.Get("/cities", a.publicCities)
 		public.Get("/home", a.publicHome)
 		public.Get("/stats", a.publicSiteStats)

@@ -275,6 +275,7 @@ export interface SiteContent {
   };
 }
 export interface SitePlan {
+  discountPercent?: number;
   key: string;
   name: string;
   icon: string;

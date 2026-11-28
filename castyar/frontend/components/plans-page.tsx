@@ -1,60 +1,38 @@
 "use client";
+import { useEffect, useState } from "react";
+import { request } from "@/lib/api";
+import type { SitePlan } from "@/lib/public-site";
 import { useApp } from "./app-provider";
 import { Icon } from "./icon";
 import { ExpiredBanner } from "./expired-banner";
 import { fa } from "@/lib/content";
-const plans = [
-  {
-    key: "free",
-    name: "رایگان",
-    icon: "user-round",
-    desc: "برای شروع و دیده شدن در کست‌یار",
-    price: 0,
-    old: 0,
-    feats: [
-      ["ثبت ۱ تخصص", true],
-      ["۵ عکس برای نمونه‌کار", true],
-      ["نمایش پروفایل تخصصی در سایت", true],
-      ["دریافت دعوت به فراخوان", true],
-      ["شرکت در فراخوان‌ها", false],
-      ["ایجاد و معرفی گروه هنری", false],
-      ["ثبت پروژه و فراخوان", false],
-      ["دعوت دستی پروفایل‌ها به فراخوان", false],
-    ],
-  },
-  {
-    key: "silver",
-    name: "نقره‌ای",
-    icon: "medal",
-    desc: "برای هنرمندانی که دنبال فرصت همکاری هستند",
-    price: 1000000,
-    old: 0,
-    feats: [
-      ["همه امکانات پلن رایگان", true],
-      ["شرکت در فراخوان‌ها", true],
-      ["ایجاد گروه هنری", true],
-      ["معرفی گروه در بخش گروه‌های هنری سایت", true],
-      ["ثبت پروژه و فراخوان", false],
-      ["دعوت دستی پروفایل‌ها به فراخوان", false],
-    ],
-  },
-  {
-    key: "gold",
-    name: "طلایی",
-    icon: "crown",
-    desc: "برای تهیه‌کنندگان، کارگردانان و برگزارکنندگان",
-    price: 2000000,
-    old: 0,
-    feats: [
-      ["همه امکانات پلن نقره‌ای", true],
-      ["ثبت پروژه و فراخوان", true],
-      ["دعوت دستی پروفایل‌ها از لیست عوامل به فراخوان", true],
-      ["مدیریت درخواست‌های دریافتی فراخوان", true],
-    ],
-  },
-];
 const toman = (n: number) => fa(n.toLocaleString("en-US"));
 export function PlansPage() {
+  const [plans, setPlans] = useState<SitePlan[]>([]),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState(""),
+    [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    request<{ plans: SitePlan[]; paymentAvailable: boolean }>(
+      "/public/membership",
+    )
+      .then((data) => {
+        if (active) {
+          setPlans(data.plans);
+          setError("");
+        }
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
   const app = useApp(),
     expired = app.me?.plan === "expired",
     current = expired ? "free" : app.me?.plan || "free",
@@ -78,17 +56,29 @@ export function PlansPage() {
         extra="با تمدید پلن، تخصص‌ها، گروه هنری و پروژه‌های قبلی شما بدون نیاز به ثبت دوباره فعال می‌شوند."
         renew={false}
       />
+      {loading && <p role="status">در حال دریافت پلن‌ها…</p>}
+      {error && (
+        <div role="alert">
+          <p>{error}</p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setLoading(true);
+              setAttempt((v) => v + 1);
+            }}
+          >
+            تلاش دوباره
+          </button>
+        </div>
+      )}
       <div className="plans-grid">
         {plans.map((p, i) => {
           const isCurrent = p.key === current,
-            hasDiscount =
-              Number.isFinite(p.old) &&
-              Number.isFinite(p.price) &&
-              p.price >= 0 &&
-              p.old > p.price,
+            hasDiscount = !!p.discountPercent,
             lower = i < order,
             previous = expired && p.key === app.me?.previousPlan,
-            rec = p.key === "silver" && current !== "gold" && !previous;
+            rec = p.rec && current !== "gold" && !previous;
           return (
             <section
               key={p.key}
@@ -120,9 +110,9 @@ export function PlansPage() {
                 <div className="plan-old">
                   {hasDiscount ? (
                     <>
-                      <s>{toman(p.old)}</s>
+                      <s>{toman(p.old || 0)}</s>
                       <span className="plan-off">
-                        {fa(Math.round((1 - p.price / p.old) * 100))}٪ تخفیف
+                        {fa(p.discountPercent || 0)}٪ تخفیف
                       </span>
                     </>
                   ) : (

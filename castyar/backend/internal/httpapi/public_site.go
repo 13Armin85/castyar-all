@@ -318,13 +318,16 @@ func (a *Application) publicSiteConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		groups = append(groups, map[string]any{"id": g.ID, "name": display["name"], "icon": display["icon"], "count": counts[g.ID], "roles": g.Jobs})
 	}
-	prices := design["PLAN_DATA"].([]any)
 	design["profileGates"] = siteProfileGates()
-	plans := []map[string]any{}
-	for _, raw := range prices {
-		p := raw.(map[string]any)
-		p["entitlements"] = membership.For(p["key"].(string))
-		plans = append(plans, p)
+	priceData, err := json.Marshal(design["PLAN_DATA"])
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	plans, err := membership.ParseOffers(priceData)
+	if err != nil {
+		a.failure(w, err)
+		return
 	}
 	var overrides []byte
 	err = a.db.QueryRow(r.Context(), `SELECT data FROM site_content WHERE kind='config' AND slug='main' AND published AND NOT is_example`).Scan(&overrides)

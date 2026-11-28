@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Dialog } from "../dialog";
 import { Icon } from "../icon";
 import { siteNumber, type SiteConfig } from "@/lib/public-site";
@@ -16,6 +16,7 @@ export function ReferenceGate({
   onClose: () => void;
 }) {
   const path = usePathname(),
+    router = useRouter(),
     need = gate?.need || "login",
     content = config?.profileGates?.[need];
   const login = "/login?next=" + encodeURIComponent(path);
@@ -56,10 +57,9 @@ export function ReferenceGate({
             {!!plan.old && <s>{siteNumber(plan.old)}</s>}
             <b>{siteNumber(plan.price)}</b>
             <small>تومان / سالانه</small>
-            {!!plan.old && plan.old > plan.price && (
+            {!!plan.discountPercent && (
               <span className="plan-off">
-                {siteNumber(Math.round((1 - plan.price / plan.old) * 100))}٪
-                تخفیف
+                {siteNumber(plan.discountPercent || 0)}٪ تخفیف
               </span>
             )}
           </div>
@@ -91,7 +91,7 @@ export function ReferenceGate({
             disabled={!config?.paymentAvailable}
             onClick={() => {
               onClose();
-              location.assign("/membership");
+              router.push("/membership");
             }}
           >
             <Icon name={content.primary.icon} />
