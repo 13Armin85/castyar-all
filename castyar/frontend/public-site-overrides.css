@@ -232,6 +232,10 @@ html[data-site="public"] .hero-search,
 html[data-site="public"] .site-search-area {
   position: relative;
 }
+/* Keep results above the following hero links, which animate in their own layer. */
+html[data-site="public"] .hero-search {
+  z-index: 2;
+}
 html[data-site="public"] .hero-live {
   z-index: 30;
   position: absolute;
