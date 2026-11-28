@@ -1,4 +1,4 @@
-import {SitePager} from "./site-pager";
+import { SitePager } from "./site-pager";
 import { ReferenceProfile } from "./reference-profile";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -17,7 +17,12 @@ import {
   type SiteSearchParams,
 } from "@/lib/public-site";
 import { Icon } from "../icon";
-import { HeroSlider, LiveSiteSearch, SiteReveal } from "./site-shell";
+import {
+  HeroSlider,
+  LiveSiteSearch,
+  ProfileCreation,
+  SiteReveal,
+} from "./site-shell";
 import { ReferenceQuotes } from "./reference-quotes";
 
 import {
@@ -45,23 +50,27 @@ export async function PublicHome() {
     <SiteReveal>
       <section className="m-hero">
         <div className="s-wrap m-hero-in">
-          <h1 className="m-title" aria-label="پروفایل حرفه‌ای خودت را بساز">
+          <h1 className="m-title" aria-label="در کست‌یار جست‌وجو کن">
             {[
-              "پروفایل حرفه‌ای خودت را بساز",
-              "استعدادت رو به صحنه برسان",
-              "با حرفه‌ای‌ها همکاری کن",
+              "هنرمند مناسب پروژه‌ات را پیدا کن",
+              "فراخوان‌های هنری را جست‌وجو کن",
+              "گروه‌های هنری را کشف کن",
             ].map((t) => (
               <span className="m-title-text" key={t} aria-hidden="true">
                 {t}
               </span>
             ))}
           </h1>
-          <p className="m-lead m-in">پروفایل بساز، فراخوان ببین و دعوت بگیر.</p>
+          <p className="m-lead m-in">
+            نام هنرمند، تخصص، فراخوان یا گروه هنری را جست‌وجو کن.
+          </p>
           <LiveSiteSearch />
           <div className="m-hero-links m-in">
-            <Link prefetch={false} className="m-btn m-btn-ink" href="/login">
-              ساخت پروفایل رایگان
-            </Link>
+            <ProfileCreation>
+              <Link prefetch={false} className="m-btn m-btn-ink" href="/login">
+                ساخت پروفایل رایگان
+              </Link>
+            </ProfileCreation>
             <Link prefetch={false} className="m-link" href="/casting">
               دیدن فراخوان‌ها
               <Icon name="arrow-left" />
@@ -246,9 +255,11 @@ export async function PublicHome() {
         <div className="s-wrap reveal">
           <h2>صحنه منتظر توست.</h2>
           <div className="m-hero-links">
-            <Link prefetch={false} className="m-btn m-btn-ink" href="/login">
-              شروع کن
-            </Link>
+            <ProfileCreation>
+              <Link prefetch={false} className="m-btn m-btn-ink" href="/login">
+                شروع کن
+              </Link>
+            </ProfileCreation>
             <Link prefetch={false} className="m-link" href="/producers">
               برای کارگردان‌ها
               <Icon name="arrow-left" />
@@ -370,13 +381,15 @@ export async function PublicPlans() {
                 انتخاب {p.name}
               </button>
             ) : (
-              <Link
-                prefetch={false}
-                className="m-btn m-btn-ghost"
-                href="/login"
-              >
-                شروع رایگان
-              </Link>
+              <ProfileCreation>
+                <Link
+                  prefetch={false}
+                  className="m-btn m-btn-ghost"
+                  href="/login"
+                >
+                  شروع رایگان
+                </Link>
+              </ProfileCreation>
             )}
           </section>
         ))}
@@ -437,7 +450,7 @@ export {
   ReferenceLogin as PublicLogin,
 } from "./reference-static";
 export async function PublicSearch({ query }: { query: SiteSearchParams }) {
-  const q = value(query, "q");
+  const q = value(query, "q").trim();
   let results: {
     id: string;
     kind: string;
@@ -445,15 +458,18 @@ export async function PublicSearch({ query }: { query: SiteSearchParams }) {
     name?: string;
     city?: string;
   }[] = [];
-  let pagination={total:0,page:1,pageSize:12};
+  let pagination = { total: 0, page: 1, pageSize: 12 };
   let failed = false;
   try {
     if (q.length >= 2) {
-      const data = await publicSiteGet<{ results: typeof results;total:number;page:number;pageSize:number }>(
-        "/search?" + siteQuery({...query,limit:"12"}),
-      );
+      const data = await publicSiteGet<{
+        results: typeof results;
+        total: number;
+        page: number;
+        pageSize: number;
+      }>("/search?" + siteQuery({ ...query, limit: "12" }));
       results = data.results;
-      pagination=data;
+      pagination = data;
     }
   } catch {
     failed = true;
@@ -461,7 +477,7 @@ export async function PublicSearch({ query }: { query: SiteSearchParams }) {
   return (
     <div className="s-wrap">
       <SiteHeading title="جست‌وجو در کست‌یار" />
-      <LiveSiteSearch />
+      <LiveSiteSearch key={q} initialQuery={q} />
       {failed ? (
         <SiteUnavailable />
       ) : q.length < 2 ? (

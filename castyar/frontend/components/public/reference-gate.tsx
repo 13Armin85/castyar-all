@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Dialog } from "../dialog";
 import { Icon } from "../icon";
+import { useApp } from "../app-provider";
 import { siteNumber, type SiteConfig } from "@/lib/public-site";
 
 export type ProfileGate = { need: "login" | "gold"; context: string };
@@ -15,13 +16,19 @@ export function ReferenceGate({
   config: SiteConfig | null;
   onClose: () => void;
 }) {
+  const app = useApp();
   const path = usePathname(),
     router = useRouter(),
     need = gate?.need || "login",
     content = config?.profileGates?.[need];
   const login = "/login?next=" + encodeURIComponent(path);
   const plan = config?.plans.find((p) => p.key === "gold");
-  if (!content) return null;
+  if (
+    !gate ||
+    !content ||
+    (need === "login" && app.me && app.phase !== "anonymous")
+  )
+    return null;
   return (
     <Dialog
       id="profile-access"

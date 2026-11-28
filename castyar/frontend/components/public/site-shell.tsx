@@ -74,15 +74,23 @@ interface SearchResult {
   image?: string;
   img?: string;
 }
+// Wait for the server-backed session check before offering profile creation.
+// An existing profile must never briefly see registration while boot loads.
+export function ProfileCreation({ children }: { children: ReactNode }) {
+  const app = useApp();
+  return app.phase === "anonymous" ? children : null;
+}
 export function LiveSiteSearch({
   compact = false,
+  initialQuery = "",
   onDone,
 }: {
   compact?: boolean;
+  initialQuery?: string;
   onDone?: () => void;
 }) {
   const router = useRouter();
-  const [q, setQ] = useState(""),
+  const [q, setQ] = useState(initialQuery),
     [open, setOpen] = useState(false),
     [results, setResults] = useState<SearchResult[]>([]),
     [busy, setBusy] = useState(false),
@@ -91,7 +99,7 @@ export function LiveSiteSearch({
     input = useRef<HTMLInputElement>(null);
   const id = compact ? "header-search" : "home-search";
   useEffect(() => {
-    if (q.trim().length < 2) {
+    if (!open || q.trim().length < 2) {
       return;
     }
     const controller = new AbortController();
@@ -109,7 +117,7 @@ export function LiveSiteSearch({
         );
         if (!response.ok) throw new Error("جست‌وجو در دسترس نیست");
         const data = await response.json();
-        setResults(data.results.slice(0, 6));
+        if (!controller.signal.aborted) setResults(data.results.slice(0, 6));
       } catch (err) {
         if (!controller.signal.aborted)
           setError(err instanceof Error ? err.message : "جست‌وجو ممکن نشد");
@@ -121,7 +129,7 @@ export function LiveSiteSearch({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [q]);
+  }, [q, open]);
   useEffect(() => {
     const close = (e: PointerEvent) => {
       if (!area.current?.contains(e.target as Node)) setOpen(false);
@@ -150,11 +158,13 @@ export function LiveSiteSearch({
     >
       <form
         id={id}
+        action="/search"
+        method="get"
         className="s-search-form"
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
-          if (q.trim()) {
+          if (q.trim().length >= 2) {
             setOpen(false);
             onDone?.();
             router.push("/search?q=" + encodeURIComponent(q.trim()));
@@ -168,11 +178,15 @@ export function LiveSiteSearch({
         <input
           ref={input}
           id={id + "-q"}
+          name="q"
           type="search"
           value={q}
+          required
+          minLength={2}
           maxLength={80}
           onChange={(e) => {
             setResults([]);
+            setError("");
             setBusy(e.target.value.trim().length >= 2);
             setQ(e.target.value);
             setOpen(true);
@@ -294,45 +308,47 @@ export function PublicSiteShell({
       ))}
     </nav>
   );
-  const auth =
-    app.phase === "ready" ? (
-      <>
-        {app.me?.plan !== "gold" && (
-          <Link
-            prefetch={false}
-            href="/membership"
-            className="btn btn-sm hide-sm"
-          >
-            <Icon name="crown" />
-            ارتقا
-          </Link>
-        )}
+  const hasProfile = !!app.me && app.phase !== "anonymous";
+  const auth = hasProfile ? (
+    <>
+      {app.me?.plan !== "gold" && (
         <Link
           prefetch={false}
-          href="/dashboard"
-          className="s-user"
-          title="ورود به پنل کاربری"
+          href="/membership"
+          className="btn btn-sm hide-sm"
         >
-          <img src={app.profile.avatar || DEFAULT_AVATAR} alt="" />
-          <span className="hide-sm">
-            {[app.account.first, app.account.last].filter(Boolean).join(" ") ||
-              "پنل من"}
-          </span>
-          <PlanBadge plan={app.me?.plan || "free"} />
+          <Icon name="crown" />
+          ارتقا
         </Link>
-      </>
-    ) : (
-      <>
-        <Link prefetch={false} href="/login" className="btn btn-ghost">
-          ورود
-        </Link>
+      )}
+      <Link
+        prefetch={false}
+        href="/dashboard"
+        className="s-user"
+        title="ورود به پنل کاربری"
+      >
+        <img src={app.profile.avatar || DEFAULT_AVATAR} alt="" />
+        <span className="hide-sm">
+          {[app.account.first, app.account.last].filter(Boolean).join(" ") ||
+            "پنل من"}
+        </span>
+        <PlanBadge plan={app.me?.plan || "free"} />
+      </Link>
+    </>
+  ) : (
+    <>
+      <Link prefetch={false} href="/login" className="btn btn-ghost">
+        ورود
+      </Link>
+      <ProfileCreation>
         <Link prefetch={false} href="/login" className="btn btn-accent">
           <Icon name="sparkles" />
           <span className="hide-sm">ثبت‌نام رایگان</span>
           <span className="show-sm">ثبت‌نام</span>
         </Link>
-      </>
-    );
+      </ProfileCreation>
+    </>
+  );
   return (
     <SiteActionsProvider key={app.me?.userId || "guest"} config={config}>
       <ReferenceInteractions />
@@ -390,29 +406,31 @@ export function PublicSiteShell({
         {path !== "/login" && (
           <footer className="s-footer">
             <div className="s-wrap">
-              <div className="s-foot-cta">
-                <div>
-                  <b>استعدادت را پنهان نکن.</b>
-                  <p>پروفایل خود را بساز و مسیر حرفه‌ای‌ات را شروع کن.</p>
+              <ProfileCreation>
+                <div className="s-foot-cta">
+                  <div>
+                    <b>استعدادت را پنهان نکن.</b>
+                    <p>پروفایل خود را بساز و مسیر حرفه‌ای‌ات را شروع کن.</p>
+                  </div>
+                  <div className="s-foot-cta-btns">
+                    <Link
+                      prefetch={false}
+                      className="btn btn-accent btn-lg"
+                      href="/login"
+                    >
+                      <Icon name="sparkles" />
+                      ساخت پروفایل رایگان
+                    </Link>
+                    <Link
+                      prefetch={false}
+                      className="btn btn-lg"
+                      href="/membership"
+                    >
+                      مقایسه پلن‌ها
+                    </Link>
+                  </div>
                 </div>
-                <div className="s-foot-cta-btns">
-                  <Link
-                    prefetch={false}
-                    className="btn btn-accent btn-lg"
-                    href="/login"
-                  >
-                    <Icon name="sparkles" />
-                    ساخت پروفایل رایگان
-                  </Link>
-                  <Link
-                    prefetch={false}
-                    className="btn btn-lg"
-                    href="/membership"
-                  >
-                    مقایسه پلن‌ها
-                  </Link>
-                </div>
-              </div>
+              </ProfileCreation>
               <div className="s-foot-grid">
                 <div className="s-foot-brand">
                   <SiteBrand />
@@ -463,9 +481,11 @@ export function PublicSiteShell({
                 </div>
                 <div>
                   <h4>برای شما</h4>
-                  <Link prefetch={false} href="/login">
-                    ساخت پروفایل
-                  </Link>
+                  <ProfileCreation>
+                    <Link prefetch={false} href="/login">
+                      ساخت پروفایل
+                    </Link>
+                  </ProfileCreation>
                   <Link prefetch={false} href="/producers">
                     ثبت فراخوان
                   </Link>
@@ -520,7 +540,7 @@ export function PublicSiteShell({
         </div>
         {nav(true)}
         <div className="s-drawer-foot">
-          {app.phase === "ready" ? (
+          {hasProfile ? (
             <Link
               prefetch={false}
               href="/dashboard"
@@ -531,14 +551,16 @@ export function PublicSiteShell({
             </Link>
           ) : (
             <>
-              <Link
-                prefetch={false}
-                href="/login"
-                className="btn btn-accent btn-lg"
-              >
-                <Icon name="sparkles" />
-                ثبت‌نام رایگان
-              </Link>
+              <ProfileCreation>
+                <Link
+                  prefetch={false}
+                  href="/login"
+                  className="btn btn-accent btn-lg"
+                >
+                  <Icon name="sparkles" />
+                  ثبت‌نام رایگان
+                </Link>
+              </ProfileCreation>
               <Link prefetch={false} href="/login" className="btn btn-lg">
                 ورود
               </Link>
@@ -573,6 +595,8 @@ export function PublicSiteShell({
 }
 
 export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
+  const app = useApp();
+  const canCreateProfile = app.phase === "anonymous";
   const [active, setActive] = useState(0),
     [rotating, setRotating] = useState(false),
     [paused, setPaused] = useState(false),
@@ -681,21 +705,25 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
             <h2>{slide.title}</h2>
             <p>{slide.copy}</p>
             <div className="m-slide-actions">
-              <Link
-                prefetch={false}
-                className="m-slide-primary"
-                href={i === 1 ? "/membership" : "/login"}
-              >
-                {i === 1 ? "مشاهده پلن‌ها" : "ساخت پروفایل رایگان"}
-                <Icon name="arrow-left" />
-              </Link>
-              <Link
-                prefetch={false}
-                className="m-slide-secondary"
-                href={i === 1 ? "/login" : "/membership"}
-              >
-                {i === 1 ? "ساخت پروفایل رایگان" : "مشاهده پلن‌ها"}
-              </Link>
+              {(i === 1 || canCreateProfile) && (
+                <Link
+                  prefetch={false}
+                  className="m-slide-primary"
+                  href={i === 1 ? "/membership" : "/login"}
+                >
+                  {i === 1 ? "مشاهده پلن‌ها" : "ساخت پروفایل رایگان"}
+                  <Icon name="arrow-left" />
+                </Link>
+              )}
+              {(i !== 1 || canCreateProfile) && (
+                <Link
+                  prefetch={false}
+                  className="m-slide-secondary"
+                  href={i === 1 ? "/login" : "/membership"}
+                >
+                  {i === 1 ? "ساخت پروفایل رایگان" : "مشاهده پلن‌ها"}
+                </Link>
+              )}
             </div>
           </div>
         </article>
