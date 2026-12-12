@@ -18,6 +18,7 @@ export function isPublicPath(path: string) {
     roots.has(path) ||
     ![
       "dashboard",
+      "admin",
       "account",
       "profile",
       "skills",

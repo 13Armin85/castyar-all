@@ -28,6 +28,7 @@ Commands:
   identity-finalize          verify imported users via gRPC and remove legacy credentials
   avatar-migrate             copy and verify legacy avatars via privileged gRPC
   plan set <profile-id> <id>  assign free, silver or gold (operator only)
+  admin bootstrap <handle>   grant the first owner role (operator only)
   migrate up                 apply all pending migrations
   migrate down [-yes]        roll back the most recent migration (-yes required in production)
   migrate status             list migrations and whether they are applied
@@ -102,6 +103,13 @@ func run(args []string, stdout, stderr io.Writer) error {
 		})
 	case "site":
 		return withRuntime(stderr, bootstrap.Requirements{Database: true}, func(ctx context.Context, rt deps) error { return siteCommand(ctx, rt, args[1:], stdout) })
+	case "admin":
+		if len(args) != 3 || args[1] != "bootstrap" {
+			return errUsage
+		}
+		return withRuntime(stderr, bootstrap.Requirements{Database: true}, func(ctx context.Context, rt deps) error {
+			return bootstrapAdmin(ctx, rt, args[2], stdout)
+		})
 	case "plan":
 		profileID, plan, err := parsePlanArgs(args[1:])
 		if err != nil {

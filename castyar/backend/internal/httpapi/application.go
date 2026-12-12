@@ -100,6 +100,9 @@ func (a *Application) Routes() http.Handler {
 		r.Use(a.authenticate)
 		r.Use(a.limitMutations)
 		r.Use(a.limitUploads)
+		r.Get("/admin/access", a.adminAccess)
+		r.Get("/admin/{section}", a.adminList)
+		r.Patch("/admin/{section}/{id:[0-9]+}", a.adminWrite)
 		r.Get("/site/publication", a.sitePublication)
 		r.Put("/site/publication", a.saveSitePublication)
 		r.Get("/site/bookmarks", a.siteBookmarks)
@@ -232,6 +235,9 @@ func (a *Application) authenticate(next http.Handler) http.Handler {
 		id, err := a.ensureProfile(r.Context(), user)
 		if err != nil {
 			a.failure(w, err)
+			return
+		}
+		if !a.adminAccountAllowed(w, r, id) {
 			return
 		}
 		selected, err := a.selectedProfile(r.Context(), r, id)

@@ -1,0 +1,232 @@
+.admin-page {
+  max-width: 1440px;
+  margin-inline: auto;
+}
+.admin-heading,
+.admin-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.admin-heading {
+  justify-content: flex-start;
+  margin-block-end: 22px;
+}
+.admin-heading h1 {
+  font-size: clamp(24px, 3vw, 36px);
+}
+.admin-heading p,
+.admin-section-heading p,
+.admin-record-title small {
+  color: var(--text-2);
+}
+.admin-symbol {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.admin-symbol svg {
+  width: 26px;
+  height: 26px;
+}
+.admin-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 215px) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.admin-nav {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+}
+.admin-nav button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 7px 10px;
+  text-align: start;
+  border-radius: 10px;
+  color: var(--text-2);
+}
+.admin-nav button:hover,
+.admin-nav button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.admin-nav svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.admin-workspace {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 24px);
+}
+.admin-section-heading h2 {
+  font-size: 19px;
+}
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 16px;
+}
+.admin-filters input {
+  flex: 1 1 190px;
+  width: auto;
+  min-width: 0;
+}
+.admin-filters select {
+  flex: 0 1 160px;
+  width: auto;
+  min-width: 0;
+}
+.admin-filters .btn {
+  flex: 0 0 auto;
+}
+.admin-records {
+  padding: 0;
+  list-style: none;
+}
+.admin-records li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content max-content;
+  align-items: center;
+  gap: 10px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--line);
+}
+.admin-record-title {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-status {
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.admin-status:is(
+  [data-status="active"],
+  [data-status="published"],
+  [data-status="approved"]
+) {
+  color: var(--green);
+  background: var(--green-soft);
+}
+.admin-status:is([data-status="suspended"], [data-status="rejected"]) {
+  color: var(--red);
+  background: var(--red-soft);
+}
+.admin-role {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.admin-records .btn,
+.admin-pager .btn {
+  min-height: 44px;
+}
+.admin-pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-block-start: 16px;
+}
+.admin-empty,
+.admin-notice {
+  padding: 16px 0;
+}
+.admin-notice {
+  color: var(--green);
+}
+.admin-details {
+  display: grid;
+  gap: 10px;
+}
+.admin-details div {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.admin-details dt {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.admin-details dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.admin-link-text {
+  overflow-wrap: anywhere;
+}
+.admin-actions {
+  flex-wrap: wrap;
+}
+.admin-fields .input,
+.admin-fields .select,
+.admin-fields .textarea {
+  width: 100%;
+}
+.admin-fields .field {
+  min-width: 0;
+}
+.admin-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.admin-error {
+  color: var(--red);
+}
+@media (max-width: 1050px) {
+  .admin-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 540px) {
+  .admin-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-nav button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .admin-records li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .admin-record-title {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .admin-status {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .admin-role {
+    grid-column: 1;
+  }
+  .admin-records .btn {
+    grid-column: 2;
+    justify-self: end;
+  }
+}

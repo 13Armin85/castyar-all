@@ -15,6 +15,7 @@ import { Overlays } from "./overlays";
 import { ROUTES, fa } from "@/lib/content";
 import { PlanBadge } from "./plan-badge";
 import { OwnedProfileSelect } from "./owned-profile-select";
+import { AdminNavLink } from "./admin-console";
 const nav = [
   "dashboard",
   "account",
@@ -123,7 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         ? "dashboard"
         : requested,
     current = ROUTES[key] || ROUTES.dashboard,
-    title = key === "skills" && submitted ? "تخصص‌های من" : current.title;
+    title = key === "admin" ? "مدیریت سامانه" : key === "skills" && submitted ? "تخصص‌های من" : current.title;
   useEffect(() => {
     const redirect = () => {
       const hash = window.location.hash.replace(/^#\/?/, "");
@@ -287,6 +288,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Link>
               ),
             )}
+            <AdminNavLink active={key === "admin"} onClick={navigate} />
             <button
               type="button"
               className="nav-logout"

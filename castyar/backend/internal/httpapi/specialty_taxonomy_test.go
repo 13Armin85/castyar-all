@@ -75,8 +75,10 @@ func TestTaxonomyDatabase(t *testing.T) {
 	}
 	// Exercise an upgrade with saved choices in the retired categories. Keep
 	// their IDs and links so users never get silently reassigned to new roles.
-	if version, e := migrator.Down(ctx); e != nil || version != 23 {
-		t.Fatal("cannot prepare pre-revision database", version, e)
+	for _, expected := range []int64{24, 23} {
+		if version, e := migrator.Down(ctx); e != nil || version != expected {
+			t.Fatal("cannot prepare pre-revision database", version, e)
+		}
 	}
 	legacyOwner, err := app.ensureProfile(ctx, &pb.User{Id: uuid.NewString(), FirstName: "Existing choices"})
 	if err != nil {
@@ -91,7 +93,7 @@ func TestTaxonomyDatabase(t *testing.T) {
 	for i, id := range retiredIDs {
 		exec(`INSERT INTO specialty_category_links(specialty_id,profile_id,category_id,position) VALUES($1,$2,$3,$4)`, retiredSpecialty, legacyOwner, id, i)
 	}
-	if versions, e := migrator.Up(ctx); e != nil || !reflect.DeepEqual(versions, []int64{23}) {
+	if versions, e := migrator.Up(ctx); e != nil || !reflect.DeepEqual(versions, []int64{23, 24}) {
 		t.Fatal("category revision upgrade failed", versions, e)
 	}
 	legacyTaxonomy, err := readSpecialtyTaxonomy(ctx, db, retiredSpecialty)

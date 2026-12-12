@@ -323,8 +323,12 @@ func (a *Application) centralVerify(w http.ResponseWriter, r *http.Request) {
 		a.centralError(w, err)
 		return
 	}
-	if _, _, err = a.centralProfile(ctx, validation.User); err != nil {
+	_, ownerID, err := a.centralProfile(ctx, validation.User)
+	if err != nil {
 		a.centralError(w, err)
+		return
+	}
+	if !a.adminAccountAllowed(w, r, ownerID) {
 		return
 	}
 	token, err := randomBrowserToken()
@@ -443,6 +447,9 @@ func (a *Application) centralAuthenticate(next http.Handler) http.Handler {
 		user, id, err := a.centralProfile(r.Context(), valid.User)
 		if err != nil {
 			a.centralError(w, err)
+			return
+		}
+		if !a.adminAccountAllowed(w, r, id) {
 			return
 		}
 		selected, err := a.selectedProfile(r.Context(), r, id)
